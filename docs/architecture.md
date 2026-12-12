@@ -24,4 +24,4 @@ Use extensionless imports for platform modules with a portable default and `.ios
 
 Knip checks unused files, exports and dependencies. Include app routes and colocated tests as entries when `src/` exists. During Expo bootstrap, run Expo Doctor and add app-level checks using Expo's Jest setup and React Native Testing Library. When the first native user journey exists, add a simulator or device test for that journey. Keep the existing Node suite for the harness and pure validation code. [Knip Expo support](https://knip.dev/reference/plugins/expo) · [Expo tools](https://docs.expo.dev/develop/tools/) · [Expo unit testing](https://docs.expo.dev/develop/unit-testing/)
 
-Pure calculations may reuse platform-independent utilities from `src/shared/pure/`. The dependency graph also checks indirect imports from these utilities into UI, storage and other infrastructure.
+Pure calculations may reuse platform-independent utilities from `src/shared/pure/`. The dependency graph also checks indirect imports from these utilities into UI, storage, other infrastructure and platform-suffixed modules.

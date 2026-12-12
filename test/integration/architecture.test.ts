@@ -135,3 +135,20 @@ test("pure models can share pure utilities but cannot reach UI or storage indire
   );
   assert.match(blocked.output, /domain-models-are-platform-independent.*src\/shared\/ui\/date\.ts/);
 });
+
+test("pure models reject transitive platform variants", () => {
+  const files = {
+    "src/domain/sleep/index.ts": 'export { date } from "@/shared/pure/date";',
+    "src/shared/pure/date.ts": 'export { date } from "./clock";',
+    "src/shared/pure/clock.ts": "export const date = '2025-01-01';",
+    "src/shared/pure/clock.ios.ts": "export const date = '2025-01-02';",
+  };
+  const ios = cruise(files);
+  assert.notEqual(ios.status, 0, ios.output);
+  assert.match(
+    ios.output,
+    /pure-models-have-no-platform-variants.*src\/shared\/pure\/clock\.ios\.ts/,
+  );
+  const web = cruise(files, "web");
+  assert.equal(web.status, 0, web.output);
+});

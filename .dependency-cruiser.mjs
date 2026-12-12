@@ -57,6 +57,15 @@ export default {
       },
     },
     {
+      name: "pure-models-have-no-platform-variants",
+      severity: "error",
+      from: { path: "^src/(?:domain/|features/[^/]+/model/)", pathNot: testFile },
+      to: {
+        path: String.raw`^src/.*\.(?:ios|android|native|web)\.[jt]sx?$`,
+        reachable: true,
+      },
+    },
+    {
       name: "native-health-access-via-platform",
       severity: "error",
       from: { path: "^src/", pathNot: "^src/shared/platform/" },

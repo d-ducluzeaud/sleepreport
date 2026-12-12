@@ -1,6 +1,6 @@
 # GitHub configuration
 
-A repository administrator applies these settings after the initial harness setup. Use Settings → Rules → Rulesets or classic branch protection for `main`.
+A repository administrator applies these settings after the initial harness setup. Use Settings → Rules → Rulesets or classic branch protection for `main`. For a public repository on GitHub Free, an active branch ruleset with **Require a pull request before merging** and an empty bypass list blocks direct updates to `main`.
 
 1. Require pull requests, formal human approval, CODEOWNERS review, dismissal of stale approvals on pushes, approval of the most recent reviewable push by someone else, and conversation resolution. Restrict direct pushes and disallow force pushes, deletions and bypasses, including for the review identity. Ensure a second eligible maintainer is available when the owner authors a protected PR.
 2. Require the branches to be up to date. Track `Quality`, `Dependency audit`, and `Secret scan` for feedback. During manual rollout, verify equivalent CI evidence for the exact revision in a credential-free environment using independently vetted test and workflow definitions. PR job names and green conclusions alone do not establish which checks ran. This rollout uses the normal PR flow without a merge queue. A merge queue needs explicit `merge_group` check support before activation.
