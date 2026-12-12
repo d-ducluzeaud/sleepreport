@@ -21,7 +21,13 @@ trap 'rm -rf "$work"' EXIT
 xcrun swiftc -module-cache-path "$work/module-cache" \
   "$script_dir/ios-simulator-heading.swift" -o "$work/check-heading"
 xcrun simctl install "$simulator" "$app"
-xcrun simctl launch --terminate-running-process "$simulator" "$bundle_id"
+launch="$(xcrun simctl launch --terminate-running-process "$simulator" "$bundle_id")"
+printf '%s\n' "$launch"
+pid="${launch##*: }"
+if [[ ! $pid =~ ^[1-9][0-9]*$ ]]; then
+  printf 'Could not identify the launched app process.\n' >&2
+  exit 2
+fi
 
 for ((attempt = 1; attempt <= 15; attempt++)); do
   xcrun simctl io "$simulator" screenshot "$work/home.png" >/dev/null 2>&1 || {
@@ -29,6 +35,14 @@ for ((attempt = 1; attempt <= 15; attempt++)); do
     exit 2
   }
   if "$work/check-heading" "$work/home.png"; then
+    if ! xcrun simctl spawn "$simulator" launchctl list |
+      awk -v pid="$pid" -v label="UIKitApplication:$bundle_id[" '
+        $1 == pid && index($3, label) == 1 { found = 1 }
+        END { exit !found }
+      '; then
+      printf 'The app process exited before the smoke check completed.\n' >&2
+      exit 1
+    fi
     printf 'iOS simulator smoke passed: SleepReport heading is visible.\n'
     exit 0
   else

@@ -28,7 +28,7 @@ bash scripts/ios-simulator-smoke.sh "$IOS_SIMULATOR_UUID" \
   "$IOS_SMOKE_BUILD/Build/Products/Release-iphonesimulator/SleepReport.app"
 ```
 
-The simulator Release build includes the JavaScript bundle and runs without Metro or Apple developer credentials. The smoke check installs the app, launches it, and uses Apple Vision to check for the visible `SleepReport` heading on the home screen. It checks up to 15 screenshots, removes them on exit, and exits nonzero if the heading never appears or a tool fails. Record the commit, simulator runtime and result in the draft PR.
+The simulator Release build includes the JavaScript bundle and runs without Metro or Apple developer credentials. The smoke check installs the app, launches it, and uses Apple Vision to check for the visible `SleepReport` heading on the home screen, then verifies that the launched app process is still running. It checks up to 15 screenshots, removes them on exit, and exits nonzero if the heading never appears or a tool fails. Record the commit, simulator runtime and result in the draft PR.
 
 ## Test coverage and mutation
 
