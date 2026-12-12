@@ -18,6 +18,8 @@
   "ignorePatterns": [
     "**",
     "!scripts/**/*.ts",
+    "!scripts/ios-simulator-smoke.sh",
+    "!app.json",
     "!test/integration/validate-fixtures.test.ts",
     "!fixtures/medical/**",
     "!package.json"
