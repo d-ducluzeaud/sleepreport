@@ -6,7 +6,22 @@ SleepReport is bootstrapping its development harness. Work from a GitHub issue o
 2. Start a separate Developer session on the feature branch. Run `npm ci --ignore-scripts` and `npm run verify`, then open a draft PR with the head commit and verification evidence.
 3. Run the independent review loop after the PR opens. Follow the [operating guide](docs/development.md) and [approval policy](docs/security/approval-policy.md).
 
-Role skills and the [official Expo skills](docs/expo-skills.md) live in `.agents/skills/`. Follow the [Expo architecture](docs/architecture.md) for routing, capability boundaries and native adapters. Use synthetic health fixtures only. Keep real health data, credentials and production access out of Codex sessions, CI and GitHub. Escalate when security or medical validation is uncertain. Preserve branch protection and required approvals.
+Follow the [Expo architecture](docs/architecture.md) for routing, capability boundaries and native adapters. Use synthetic health fixtures only. Keep real health data, credentials and production access out of Codex sessions, CI and GitHub. Escalate when security or medical validation is uncertain. Preserve branch protection and required approvals.
+
+## Agent and Skill Selection
+
+- Use the Planner and Developer in separate sessions, and run the Independent Reviewer in a fresh read-only session using the requirements, complete base-to-head diff, and CI evidence for that revision. Use the Fixer for actionable review findings within the existing review loop. Keep the required checks and human approvals in force at every effort level.
+- Read the relevant `SKILL.md` before starting. Use the role skill and any domain skill whose scope matches the work. Role skills and the [official Expo skills](docs/expo-skills.md) live in `.agents/skills/`. For Expo work, start with `expo-overview` and follow the vendored skills it identifies for the task.
+- Delegate independent work in parallel when useful. Give each agent a clear scope and expected output. Assign one owner per file and use separate worktrees for independent edits when needed.
+
+Set reasoning effort for each session when the client and model support it. Increase effort if the work reveals more complexity or risk.
+
+| Effort                        | Use for                                                                                                                               |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `low`                         | Bounded lookups or mechanical changes.                                                                                                |
+| `medium`                      | Routine planning, implementation, and testing.                                                                                        |
+| `high`                        | Independent review, ambiguous architecture, complex debugging, or decisions involving security, HealthKit, health data, or CI policy. |
+| Above `high`, where supported | Unusually difficult analysis that requires deeper investigation.                                                                      |
 
 ## Testing Rules
 
