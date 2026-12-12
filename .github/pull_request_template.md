@@ -13,5 +13,5 @@
 ## Security and approval
 
 - Affected data, permissions, native dependencies, workflows or calculations
-- Human approval required and why
+- Human authorization required and why
 - Remaining risks, open findings or escalation
