@@ -1,0 +1,9 @@
+# Organize Expo features by capability and enforce their boundaries
+
+Status: Accepted
+
+We use Expo Router for navigation, feature modules for screen code and business workflows, and typed ports for health-data and device boundaries. A shared domain module is introduced when separate capabilities need the same rules. This preserves Expo's route layout and platform resolution while making module visibility and ownership enforceable. [Expo structure guidance](https://expo.dev/blog/expo-app-folder-structure-best-practices) · [Mobile modularization principles](https://developer.android.com/topic/modularization)
+
+We evaluated the Expo starter's technical folders and Feature-Sliced Design. The starter gives a practical small-app layout. FSD contributes useful public entry points and directional imports that we apply here. SleepReport uses a smaller module structure centered on product capabilities so each route can reach the screen and workflow it owns without traversing several app-level layers. See the [architecture guide](../architecture.md). [Feature-Sliced Design overview](https://fsd.how/docs/get-started/overview/)
+
+We exercised Biome and Oxc on the harness. Oxlint plus Oxfmt retains formatting coverage for TypeScript, JSON, Markdown and workflow YAML and provides React and accessibility rules. Strict TypeScript remains a separate compiler gate. Dependency-cruiser is responsible for multi-file architecture checks, Knip for unused code and dependencies, and actionlint for GitHub Actions validation. This keeps the architecture contract independent of a particular lint engine. [Biome language support](https://biomejs.dev/introduction/language-support/) · [Oxlint plugins](https://oxc.rs/docs/guide/usage/linter/plugins) · [Oxfmt language support](https://oxc.rs/docs/guide/usage/formatter/language-support)

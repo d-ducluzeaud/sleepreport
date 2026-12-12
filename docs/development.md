@@ -1,0 +1,38 @@
+# Development workflow
+
+Use Node.js 24 and run:
+
+```sh
+npm ci --ignore-scripts
+npm run verify
+```
+
+`npm run verify` runs Oxfmt, Oxlint, strict TypeScript, architecture checks, Knip, unit and integration tests, and synthetic medical fixture validation. Run `npm run format` to apply formatting. CI additionally runs actionlint, the dependency audit, and Gitleaks. Follow the [mobile architecture](architecture.md) when adding the Expo application and the [official Expo skills](expo-skills.md) for Expo-specific work.
+
+## Start from a GitHub issue
+
+1. Start a fresh Codex session with the Planner skill and the originating issue. Record acceptance criteria and approval classification with the issue. Write an ADR when an architectural decision needs one.
+2. Start a separate Codex session with the Developer skill and the requirements. Use a dedicated checkout on a `codex/*` branch. Implement, verify and open a draft PR using the template.
+3. On the dedicated review host, start the controller from a trusted checkout of the harness on `main`.
+
+```sh
+npm run review:pr -- --exclusive-draft-control --trusted-ci-evidence <trusted-evidence.json> <PR-number> <issue-number>
+```
+
+For a PR that originated outside GitHub, save the original acceptance criteria to a local Markdown file and run `npm run review:pr -- --exclusive-draft-control --trusted-ci-evidence <trusted-evidence.json> <PR-number> --requirements-file <file>`. The controller binds that run to the file contents.
+
+The controller accepts open draft, same-repository `codex/*` PRs against `main`. It waits up to 30 minutes per iteration for the three quality jobs and any other configured required CI checks, apart from the review evidence job. Fork PRs and failed CI go to maintainer triage. The Independent Reviewer reads the issue, complete diff, surrounding code, and GitHub check results in a new read-only Codex session. Each submitted report records the full base and head commit IDs, verdict, and findings.
+
+Actionable blockers on an eligible change trigger a fresh Fixer session. The controller checks that the correction is a child of the reviewed commit, protects the update with the expected remote head, waits for CI and starts a fresh independent review. It persists each attempt before invoking the Fixer and permits at most three attempts, including failed attempts. A successful third correction still receives review. CI failure, concurrent branch movement, protected changes with blockers, and security findings route to a maintainer.
+
+Use one controller host per repository. The per-PR lock and run ledger live under `~/.local/state/sleepreport-review/`. A failed run can resume with the same requirements contents, base, and head. An edited issue, edited requirements file or legacy ledger requires maintainer reconciliation while preserving the attempt count. For a stale lock, first verify the original process has exited. A new base or external push requires a maintainer to reconcile the ledger against GitHub and preserve the correction count. Keep the escalation details with the PR.
+
+## Evidence and handoff
+
+The controller submits a GitHub review with the `COMMENT` event. The advisory evidence workflow checks the reporter account ID and review commit against the PR. Maintainers verify the linked report in a trusted context before approval. The solo owner authorizes a merge in the active session for the exact revision. With multiple maintainers, obtain formal GitHub approval when required. Resolve review conversations after confirming their findings were addressed. See the [GitHub configuration](github-settings.md) for activation and the [threat model](security/threat-model.md) for the review-host boundary.
+
+The operator who starts the controller has exclusive control of PR state for that run. Use the acknowledgement flag only after coordinating with other maintainers and automations. Before marking a PR ready, stop the controller and confirm it is idle. If exclusive control is unavailable, the maintainer performs publication and corrections after their own exact-head checks. GitHub evaluates the draft read and subsequent write as separate operations.
+
+Provide CI evidence from a trusted path outside the candidate checkout. A maintainer records successful checks run with independently vetted definitions in a credential-free environment. The JSON file contains `head`, `base`, `requirements` (the canonical key), and a `checks` object with verification details for `Quality`, `Dependency audit`, and `Secret scan`. The controller re-reads this file before publishing. Each correction needs independently vetted evidence for its new commit. If the file has yet to be updated, the controller stops and a maintainer can resume on the same ledger after supplying it. The PR's own CI jobs are advisory.
+
+The Fixer receives separate original and editable source exports without Git metadata. The controller applies the returned patch to a temporary index, checks affected paths and file modes, then adopts the validated index and publishes only from its private checkout.
