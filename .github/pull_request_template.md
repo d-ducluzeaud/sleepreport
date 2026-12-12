@@ -6,9 +6,16 @@
 ## Verification
 
 - Exact PR head and CI run links
-- Formatting, lint, strict typecheck, import boundaries, Knip, unit and integration test results
+- Commands run and results, including unit, integration and smoke tests when relevant
+- Formatting, lint, strict typecheck, import boundaries, Knip and coverage or mutation checks when relevant
+- Checks not run and why
 - Fixture validation and scanner results
 - Independent review link for the current PR head
+
+## Visual evidence
+
+- When the change affects the UI or a capture helps verify the result, attach screenshots of the relevant states and identify the platform or simulator.
+- Use synthetic data and exclude private information. If relevant evidence is unavailable, state why.
 
 ## Security and approval
 

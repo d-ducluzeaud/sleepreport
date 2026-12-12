@@ -58,6 +58,8 @@ Use one controller host per repository. The per-PR lock and run ledger live unde
 
 ## Evidence and handoff
 
+For each PR, record the test commands and results for the current revision, including relevant unit, integration and smoke tests. Link the CI runs and explain any skipped or blocked check. If a change affects visible behavior or an image makes the result easier to verify, attach focused screenshots to the PR and name the platform or simulator. Include before and after views when the comparison matters. Capture only synthetic data and exclude credentials, personal information and production content. Keep screenshots alongside test results.
+
 The controller submits a GitHub review with the `COMMENT` event. The advisory evidence workflow checks the reporter account ID and review commit against the PR. Maintainers verify the linked report in a trusted context before approval. The solo owner authorizes a merge in the active session for the exact revision. With multiple maintainers, obtain formal GitHub approval when required. Resolve review conversations after confirming their findings were addressed. See the [GitHub configuration](github-settings.md) for activation and the [threat model](security/threat-model.md) for the review-host boundary.
 
 The operator who starts the controller has exclusive control of PR state for that run. Use the acknowledgement flag only after coordinating with other maintainers and automations. Before marking a PR ready, stop the controller and confirm it is idle. If exclusive control is unavailable, the maintainer performs publication and corrections after their own exact-head checks. GitHub evaluates the draft read and subsequent write as separate operations.
