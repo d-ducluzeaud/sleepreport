@@ -4,7 +4,7 @@ Status: Proposed
 
 Linux CI checks the Expo bundles, types, architecture, and tests. An iOS simulator adds evidence that the built app installs, launches, and renders its home screen. Pilot an on-demand GitHub-hosted macOS job as an advisory check. A required native check would make macOS runner availability and test reliability conditions for merging, so consider it only after evaluating the pilot. [GitHub-hosted runner reference](https://docs.github.com/en/actions/reference/runners/github-hosted-runners#standard-github-hosted-runners-for-public-repositories)
 
-Neither this ADR nor local verification depends on PR #3 merging. Use the proposed local smoke check as a starting point for a separately reviewed procedure. While PR #3 is open, run a reviewed copy of the script from a separate directory or follow separately reviewed manual steps. Record the procedure and its reviewed revision or reference. Build from a clean checkout of the exact candidate SHA and apply the procedure to that artifact, or use a Release build that meets the reuse requirements below. [Local smoke check proposal](https://github.com/d-ducluzeaud/sleepreport/pull/3)
+Local verification can proceed while PR #3 is open. Run the smoke script from a separately reviewed tooling checkout that contains its required Expo configuration, or follow separately reviewed manual steps. Confirm the tooling uses the candidate's configured iOS bundle identifier. Record the procedure and its reviewed revision or reference. Build from a clean checkout of the exact candidate SHA and apply the procedure to that artifact, or use a Release build that meets the reuse requirements below. [Local smoke check proposal](https://github.com/d-ducluzeaud/sleepreport/pull/3)
 
 ## Evidence
 
