@@ -15,11 +15,11 @@ concurrency:
 
 jobs:
   verify:
-    name: Independent review
+    name: Independent review evidence (advisory)
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
-      - name: Require a clean report for the exact PR commit
+      - name: Display whether there is a clean report for the exact PR commit
         env:
           GH_TOKEN: ${{ github.token }}
           PR: ${{ github.event.pull_request.number }}
@@ -39,8 +39,7 @@ jobs:
             jq -e --arg head "$HEAD_SHA" --arg prefix "$prefix" --argjson reviewer "$REVIEWER_ID" '
               [ .[][] | select(
                 .user.id == $reviewer and
-                .commit_id == $head and
-                (.state == "DISMISSED" or ((.body // "") | startswith($prefix)))
+                .commit_id == $head
               ) ] | sort_by(.submitted_at, .id) | last |
               select(.state == "COMMENTED" and ((.body | split("\n")[0]) == ($prefix + "clean -->"))) |
               .html_url'

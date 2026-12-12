@@ -114,3 +114,24 @@ test("only the platform boundary can import a native health SDK", () => {
   assert.notEqual(blocked.status, 0, blocked.output);
   assert.match(blocked.output, /native-health-access-via-platform/);
 });
+
+test("pure models can share pure utilities but cannot reach UI or storage indirectly", () => {
+  const files = {
+    "src/domain/sleep/index.ts": 'export { date } from "@/shared/pure/date";',
+    "src/shared/pure/date.ts": "export const date = '2025-01-01';",
+  };
+  const allowed = cruise(files);
+  assert.equal(allowed.status, 0, allowed.output);
+  const blocked = cruise({
+    ...files,
+    "src/shared/pure/date.ts": 'export { date } from "../storage/date";',
+    "src/shared/storage/date.ts": 'export { date } from "../ui/date";',
+    "src/shared/ui/date.ts": "export const date = '2025-01-01';",
+  });
+  assert.notEqual(blocked.status, 0, blocked.output);
+  assert.match(
+    blocked.output,
+    /domain-models-are-platform-independent.*src\/shared\/storage\/date\.ts/,
+  );
+  assert.match(blocked.output, /domain-models-are-platform-independent.*src\/shared\/ui\/date\.ts/);
+});

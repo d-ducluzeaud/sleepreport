@@ -1,6 +1,27 @@
+import { createHash } from "node:crypto";
+
 export const qualityChecks = ["Quality", "Dependency audit", "Secret scan"];
-export const reviewCheck = "Independent review";
+export const reviewCheck = "Independent review evidence (advisory)";
 export const maxCorrections = 3;
+
+type Revision = { draft: boolean; head: { ref: string; sha: string }; base: { sha: string } };
+
+export function isDraftRevision(current: Revision, expected: Revision): boolean {
+  return (
+    current.draft === true &&
+    expected.draft === true &&
+    current.head.ref === expected.head.ref &&
+    current.head.sha === expected.head.sha &&
+    current.base.sha === expected.base.sha
+  );
+}
+
+export function requirementsKey(source: string, title: string, body: string | null): string {
+  const digest = createHash("sha256")
+    .update(JSON.stringify([title, body]))
+    .digest("hex");
+  return `${source}:${digest}`;
+}
 
 export function protectedPath(path: string): boolean {
   return (

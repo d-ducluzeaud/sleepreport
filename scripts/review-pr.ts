@@ -1,5 +1,4 @@
 import { spawnSync } from "node:child_process";
-import { createHash } from "node:crypto";
 import {
   mkdirSync,
   mkdtempSync,
@@ -12,6 +11,8 @@ import {
 import { homedir } from "node:os";
 import { join } from "node:path";
 import {
+  isDraftRevision,
+  requirementsKey,
   maxCorrections,
   nextStep,
   protectedPath,
@@ -74,6 +75,7 @@ function readPull(number: string): Pull {
   const pr = github<Pull>(`repos/${repository}/pulls/${number}`);
   if (
     pr.state !== "open" ||
+    pr.draft !== true ||
     pr.base.repo.full_name !== repository ||
     pr.base.ref !== "main" ||
     pr.head.repo?.full_name !== repository ||
@@ -81,17 +83,15 @@ function readPull(number: string): Pull {
     !shaPattern.test(pr.head.sha) ||
     !shaPattern.test(pr.base.sha)
   )
-    throw new Error("Escalation: expected an open same-repository codex/* PR targeting main.");
+    throw new Error(
+      "Escalation: expected an open draft same-repository codex/* PR targeting main.",
+    );
   return pr;
 }
 
 function ensureCurrent(number: string, reviewed: Pull): void {
   const current = readPull(number);
-  if (
-    current.head.ref !== reviewed.head.ref ||
-    current.head.sha !== reviewed.head.sha ||
-    current.base.sha !== reviewed.base.sha
-  ) {
+  if (!isDraftRevision(current, reviewed)) {
     throw new Error(
       "Escalation: PR changed while processing. Reconcile the current commit with the run ledger.",
     );
@@ -246,14 +246,18 @@ function readRequirements(source: RequirementSource): {
     if (!body.trim() || body.length > 65_536) {
       throw new Error("Requirements file must contain 1–65,536 characters.");
     }
-    const digest = createHash("sha256").update(body).digest("hex");
-    return { title: "Maintainer-provided requirements", body, key: `file:${digest}` };
+    const title = "Maintainer-provided requirements";
+    return { title, body, key: requirementsKey("file", title, body) };
   }
   const issue = github<{ title: string; body: string | null; pull_request?: unknown }>(
     `repos/${repository}/issues/${source.issue}`,
   );
   if (issue.pull_request !== undefined) throw new Error("Requirements reference must be an issue.");
-  return { title: issue.title, body: issue.body, key: source.issue };
+  return {
+    title: issue.title,
+    body: issue.body,
+    key: requirementsKey(`issue:${source.issue}`, issue.title, issue.body),
+  };
 }
 
 async function run(number: string, source: RequirementSource): Promise<void> {
@@ -274,6 +278,13 @@ async function run(number: string, source: RequirementSource): Promise<void> {
     }
     let pr = readPull(number);
     const requirement = readRequirements(source);
+    function ensureRequirementsCurrent(): void {
+      if (readRequirements(source).key !== requirement.key) {
+        throw new Error(
+          "Escalation: requirements changed during review. Reconcile the run ledger.",
+        );
+      }
+    }
     let state: State;
     try {
       state = JSON.parse(readFileSync(ledger, "utf8")) as State;
@@ -352,6 +363,7 @@ CI result data: ${JSON.stringify(ci)}
       const step = nextStep(review, changedPaths, state.attempts);
       const humanApproval =
         review.humanApprovalRequired || changedPaths.some(protectedPath) || step === "escalate";
+      ensureRequirementsCurrent();
       console.log(report(number, pr, review, step, humanApproval, state.attempts));
       if (step === "clean") return;
       if (step === "escalate")
@@ -397,6 +409,7 @@ Findings data: ${JSON.stringify(review.findings.filter((finding) => finding.seve
       if (git(snapshot, ["rev-parse", "HEAD^"]) !== pr.head.sha)
         throw new Error("Unexpected correction parent.");
       ensureCurrent(number, pr);
+      ensureRequirementsCurrent();
       const ref = `refs/heads/${pr.head.ref}`;
       git(snapshot, [
         "-c",

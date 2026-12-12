@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  isDraftRevision,
+  requirementsKey,
   maxCorrections,
   nextStep,
   protectedPath,
@@ -70,4 +72,21 @@ test("sensitive paths and even advisory security findings escalate", () => {
     ),
     "escalate",
   );
+});
+
+test("binds issue-backed reviews to the exact title and body", () => {
+  const key = requirementsKey("issue:1", "Title", "Criteria");
+  assert.equal(key, requirementsKey("issue:1", "Title", "Criteria"));
+  assert.notEqual(key, requirementsKey("issue:1", "Edited title", "Criteria"));
+  assert.notEqual(key, requirementsKey("issue:1", "Title", "Edited criteria"));
+  assert.notEqual(key, requirementsKey("issue:2", "Title", "Criteria"));
+});
+
+test("rejects ready PRs at entry and when the snapshot transitions out of draft", () => {
+  const draft = { draft: true, head: { ref: "codex/task", sha: "head" }, base: { sha: "base" } };
+  const ready = { ...draft, draft: false };
+  assert.equal(isDraftRevision(draft, draft), true);
+  assert.equal(isDraftRevision(ready, ready), false);
+  assert.equal(isDraftRevision(ready, draft), false);
+  assert.equal(isDraftRevision({ ...draft, head: { ...draft.head, sha: "new" } }, draft), false);
 });

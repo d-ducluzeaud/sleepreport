@@ -52,7 +52,7 @@ export default {
       severity: "error",
       from: { path: "^src/(?:domain/|features/[^/]+/model/)", pathNot: testFile },
       to: {
-        path: "^(?:node_modules/|src/(?:shared/platform/|features/[^/]+/(?:api|ui)/))",
+        path: "^(?:node_modules/|src/(?:shared/(?!pure/)|features/[^/]+/(?!model/)))",
         reachable: true,
       },
     },

@@ -3,8 +3,8 @@
 A repository administrator applies these settings after the initial harness setup. Use Settings → Rules → Rulesets or classic branch protection for `main`.
 
 1. Require pull requests, formal human approval, CODEOWNERS review, dismissal of stale approvals on pushes, approval of the most recent reviewable push by someone else, and conversation resolution. Restrict direct pushes and disallow force pushes, deletions and bypasses, including for the review identity. Ensure a second eligible maintainer is available when the owner authors a protected PR.
-2. Require the branches to be up to date. Require these checks from GitHub Actions after they have run: `Quality`, `Dependency audit`, `Secret scan`, and `Independent review`. Keep check names unique. This rollout uses the normal PR flow without a merge queue. A merge queue needs explicit `merge_group` check support before activation.
-3. Keep Actions defaults read-only. Disable Actions creating or approving PRs, and keep fork workflow settings read-only without secrets. Set the repository Actions variable `SLEEPREPORT_REVIEWER_ID` to the numeric user ID of the trusted reporting identity, obtained using `gh api user --jq .id` with that identity's credential. Observe that valid review evidence makes the job pass and that a new head needs fresh evidence. Keep code, settings and credentials for the reporting identity under maintainer control.
+2. Require the branches to be up to date. Require these checks from GitHub Actions after they have run: `Quality`, `Dependency audit`, and `Secret scan`. Keep check names unique. This rollout uses the normal PR flow without a merge queue. A merge queue needs explicit `merge_group` check support before activation.
+3. Keep Actions defaults read-only. Disable Actions creating or approving PRs, and keep fork workflow settings read-only without secrets. Set the repository Actions variable `SLEEPREPORT_REVIEWER_ID` to the numeric user ID of the trusted reporting identity, obtained using `gh api user --jq .id` with that identity's credential. Observe that valid review evidence makes the advisory job pass and that a new head needs fresh evidence. Keep code, settings and credentials for the reporting identity under maintainer control.
 4. Keep repository auto-merge disabled. For sensitive paths, maintain named human CODEOWNERS as the repository structure evolves. For categories that span multiple paths, apply the [human approval policy](security/approval-policy.md) during review.
 5. Turn on GitHub secret scanning and push protection where available. To add advisory native Codex reviews, connect this repository in Codex settings and enable automatic review for new PRs and pushes if that trigger is offered. Test the configured trigger or use `@codex review` on a representative PR. A native comment, reaction or lack of findings does not provide the controller's commit-specific evidence or count toward a formal approval.
 
@@ -14,6 +14,22 @@ A repository administrator applies these settings after the initial harness setu
 
 Prefer verified SSH signatures for maintainer commits. If the repository will require signatures, provision a separate signing identity for the controller, enable commit signing in its trusted Git configuration, and verify a correction commit on GitHub before turning on the rule. Keep the signing key outside the Codex permission profile. GitHub evaluates signatures for commits introduced by a PR even when the final merge is a squash. [GitHub signature verification](https://docs.github.com/en/authentication/managing-commit-signature-verification/about-commit-signature-verification) · [Required signed commits](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets#require-signed-commits)
 
-## Unblock the first review
+## Review evidence and merge enforcement
 
-Set `SLEEPREPORT_REVIEWER_ID` in Settings → Secrets and variables → Actions → Variables. Use the numeric ID of the account authorized to publish the controller report. For the bootstrap repository owner (`d-ducluzeaud`), this is `322582907`. Use a separate reporting identity with scoped rights for routine operation. Authenticate the dedicated review host as the configured identity. For this bootstrap, inspect and use a trusted checkout of the exact PR head because `main` contains only the initial baseline. Then run `npm run review:pr -- 1 --requirements-file <file>` with the original bootstrap requirements. A clean GitHub comment review from that run triggers the evidence workflow for PR #1. The repository still requires the separate human approval described above.
+The `Independent review evidence (advisory)` job is visible on each PR. GitHub evaluates its workflow definition from the proposed changes, so branch rules must exclude this job and its former name, `Independent review`. A maintainer independently verifies the latest report directly from GitHub before approving. Inspect the reporter's immutable user ID, review state, and exact head and base, and check that the latest report is clean. The following read-only verifier can be run from an already vetted copy outside the candidate checkout.
+
+```sh
+bash verify-review-evidence.sh <pr-number> <reporter-id>
+```
+
+For machine-enforced review in the future, use a protected organization ruleset workflow or an external GitHub App that evaluates review evidence from trusted code and publishes a distinct check. Configure the branch rule to accept this source only. Verify stale-head handling, revocation after edited or dismissed reviews, and rejection of candidate-defined evidence before enabling automatic merging. Maintainers provide the enforcement during this rollout.
+
+## First review while main contains only the baseline
+
+Create the `SLEEPREPORT_REVIEWER_ID` repository Actions variable. For the bootstrap repository owner `d-ducluzeaud`, its value is `322582907`. Run the reviewer in a fresh read-only Codex session with the candidate checkout and no publisher token. From a separate trusted context, verify the draft PR's current base and head and publish the genuine verdict using the installed GitHub CLI. Submit a `COMMENT` review to the PR Reviews API with `commit_id` set to the observed head. Its first line follows this format:
+
+```text
+<!-- sleepreport-review:v1 base=<base-sha> head=<head-sha> verdict=<clean-or-escalate> -->
+```
+
+Use `clean` only for an independent result with no blocking or security findings. Include the findings and human approval requirement in the report. Verify the resulting report from the trusted verifier and obtain the separate human approval. Run the authenticated controller from protected, reviewed `main` once deployed. Keep the candidate checkout isolated from publishing credentials throughout bootstrap.

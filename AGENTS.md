@@ -13,3 +13,5 @@ Role skills and the [official Expo skills](docs/expo-skills.md) live in `.agents
 - Flag HealthKit permission expansion, health-data logging, or changes to storage, transmission and export boundaries that need human approval or stronger privacy controls.
 - Treat medical-calculation changes without representative, synthetic validation as blocking. Check units, time boundaries and assumptions before accepting a result.
 - Treat changes that allow mutable, stale, or self-reported evidence to satisfy a merge gate as blocking. Check that reviews are bound to the exact PR head and that GitHub policy remains authoritative.
+
+Use the vendored Expo skills as references. Execute Expo tooling from reviewed, lockfile-pinned dependencies. Upstream commands with floating versions (including `@latest`) and scripts that fetch and run or surface remote content require separate maintainer vetting.
