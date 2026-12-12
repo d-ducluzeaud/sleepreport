@@ -179,6 +179,7 @@ test("keeps repository-control files protected while allowing ordinary feature c
     ".codex/config.toml",
     "knip.config.ts",
     "tsconfig.json",
+    "tsconfig.harness.json",
     "app.config.ts",
     "app.json",
     "eas.json",

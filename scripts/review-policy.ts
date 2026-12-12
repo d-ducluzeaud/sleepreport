@@ -61,7 +61,7 @@ export function protectedPath(path: string): boolean {
     /(^|\/)(?:AGENTS\.md|Podfile(?:\.lock)?|Package\.resolved|[^/]+\.entitlements|[^/]+\.plist)$/i.test(
       path,
     ) ||
-    /^(?:scripts\/|package(?:-lock)?\.json$|tsconfig\.json$|\.ox(?:lint|fmt)rc\.json$|\.dependency-cruiser\.mjs$|knip\.config\.ts$|jest\.config\.cjs$|stryker\.config\.json$|app(?:\.config\.[^/]+|\.json)$|eas\.json$|src\/shared\/platform\/|\.node-version$|\.npmrc$|\.gitmodules$|\.gitattributes$|\.codex\/)/.test(
+    /^(?:scripts\/|package(?:-lock)?\.json$|tsconfig(?:\.harness)?\.json$|\.ox(?:lint|fmt)rc\.json$|\.dependency-cruiser\.mjs$|knip\.config\.ts$|jest\.config\.cjs$|stryker\.config\.json$|app(?:\.config\.[^/]+|\.json)$|eas\.json$|src\/shared\/platform\/|\.node-version$|\.npmrc$|\.gitmodules$|\.gitattributes$|\.codex\/)/.test(
       path,
     )
   );

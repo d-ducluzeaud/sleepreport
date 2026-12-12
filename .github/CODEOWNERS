@@ -21,6 +21,7 @@
 /eas.json @d-ducluzeaud
 /src/shared/platform/ @d-ducluzeaud
 /tsconfig.json @d-ducluzeaud
+/tsconfig.harness.json @d-ducluzeaud
 /ios/ @d-ducluzeaud
 /android/ @d-ducluzeaud
 /native/ @d-ducluzeaud
