@@ -13,8 +13,25 @@ fi
 
 simulator="$1"
 app="$(cd -- "$2" && pwd -P)"
-bundle_id="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.plist")"
 script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
+if ! expected_bundle_id="$(node --input-type=commonjs -e '
+  const { readFileSync } = require("node:fs");
+  const config = JSON.parse(readFileSync(process.argv[1], "utf8"));
+  const identifier = config.expo?.ios?.bundleIdentifier;
+  if (typeof identifier !== "string" || identifier.length === 0) process.exit(1);
+  process.stdout.write(identifier);
+' "$script_dir/../app.json")"; then
+  printf 'Could not read the configured SleepReport identifier from app.json.\n' >&2
+  exit 2
+fi
+
+bundle_id="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.plist")"
+if [[ "$bundle_id" != "$expected_bundle_id" ]]; then
+  printf 'Bundle identifier %s does not match the configured SleepReport identifier %s.\n' \
+    "$bundle_id" "$expected_bundle_id" >&2
+  exit 2
+fi
+
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 
