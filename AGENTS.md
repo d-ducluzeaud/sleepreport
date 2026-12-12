@@ -12,7 +12,8 @@ Follow the [Expo architecture](docs/architecture.md) for routing, capability bou
 
 - Use the Planner and Developer in separate sessions, and run the Independent Reviewer in a fresh read-only session using the requirements, complete base-to-head diff, and CI evidence for that revision. Use the Fixer for actionable review findings within the existing review loop. Keep the required checks and human approvals in force at every effort level.
 - Read the relevant `SKILL.md` before starting. Use the role skill and any domain skill whose scope matches the work. Role skills and the [official Expo skills](docs/expo-skills.md) live in `.agents/skills/`. For Expo work, start with `expo-overview` and follow the vendored skills it identifies for the task.
-- Delegate independent work in parallel when useful. Give each agent a clear scope and expected output. Assign one owner per file and use separate worktrees for independent edits when needed.
+- Run independent work in parallel by default. Give each agent a clear scope and expected output, assign one owner per file, and sequence tasks that depend on each other or edit the same files.
+- Use a dedicated Git worktree for feature work and a separate worktree for each concurrent writer whenever possible. If worktrees are unavailable, use an isolated checkout or keep one writer in a clean checkout and run independent read-only work in parallel. Preserve existing local edits.
 
 Set reasoning effort for each session when the client and model support it. Increase effort if the work reveals more complexity or risk.
 
