@@ -37,10 +37,7 @@ test("allows three corrections while still reviewing the final corrected head", 
 
 test("inconsistent reviews cannot produce a clean outcome", () => {
   assert.equal(nextStep({ ...blockers, verdict: "clean" }, [], 0), "escalate");
-  assert.equal(
-    nextStep({ ...clean, verdict: "changes_requested" }, [], 0),
-    "escalate",
-  );
+  assert.equal(nextStep({ ...clean, verdict: "changes_requested" }, [], 0), "escalate");
 });
 
 test("sensitive paths and even advisory security findings escalate", () => {

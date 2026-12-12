@@ -1,0 +1,13 @@
+{
+  "$schema": "./node_modules/oxfmt/configuration_schema.json",
+  "ignorePatterns": [
+    ".agents/skills/expo-*/**",
+    ".agents/skills/eas-workflows/**",
+    "package-lock.json",
+    ".expo/**",
+    "coverage/**",
+    "dist/**",
+    "ios/**",
+    "android/**"
+  ]
+}

@@ -20,10 +20,7 @@ test("fails CI for an empty fixture directory or unexpected content without prin
   const directory = mkdtempSync(join(tmpdir(), "sleepreport-fixtures-"));
   try {
     assert.equal(run(directory).status, 1);
-    writeFileSync(
-      join(directory, "synthetic-invalid.json"),
-      '{"patient":"do-not-print-this"}',
-    );
+    writeFileSync(join(directory, "synthetic-invalid.json"), '{"patient":"do-not-print-this"}');
     const invalid = run(directory);
     assert.equal(invalid.status, 1);
     assert.doesNotMatch(invalid.stderr, /do-not-print-this/);

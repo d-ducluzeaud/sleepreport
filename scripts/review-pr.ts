@@ -1,12 +1,5 @@
 import { spawnSync } from "node:child_process";
-import {
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  renameSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import {
@@ -30,7 +23,7 @@ type Pull = {
   base: { ref: string; sha: string; repo: { full_name: string } };
   head: { ref: string; sha: string; repo: { full_name: string } | null };
 };
-type Check = { name: string; bucket: string; link: string };
+type Check = { name: string; bucket: string; link: string; workflow: string };
 type State = { head: string; base: string; issue: string; attempts: number };
 
 function command(
@@ -79,9 +72,7 @@ function readPull(number: string): Pull {
     !shaPattern.test(pr.head.sha) ||
     !shaPattern.test(pr.base.sha)
   )
-    throw new Error(
-      "Escalation: expected an open same-repository codex/* PR targeting main.",
-    );
+    throw new Error("Escalation: expected an open same-repository codex/* PR targeting main.");
   return pr;
 }
 
@@ -108,15 +99,14 @@ function checks(number: string, requiredOnly = false): Check[] {
       "-R",
       repository,
       "--json",
-      "name,bucket,link",
+      "name,bucket,link,workflow",
       ...(requiredOnly ? ["--required"] : []),
     ],
     { encoding: "utf8", timeout: 60_000 },
   );
   if (result.error || ![0, 1, 8].includes(result.status ?? -1))
     throw new Error("Could not read GitHub checks.");
-  if (!result.stdout && /no (?:required )?checks reported/i.test(result.stderr))
-    return [];
+  if (!result.stdout && /no (?:required )?checks reported/i.test(result.stderr)) return [];
   return JSON.parse(result.stdout) as Check[];
 }
 
@@ -125,27 +115,21 @@ async function waitForCI(number: string, pr: Pull): Promise<Check[]> {
   while (Date.now() < deadline) {
     ensureCurrent(number, pr);
     const all = checks(number);
-    const required = checks(number, true).filter(
-      (check) => check.name !== reviewCheck,
+    const required = checks(number, true).filter((check) => check.name !== reviewCheck);
+    const selected = all.filter(
+      (check) =>
+        qualityChecks.includes(check.name) &&
+        check.workflow === "CI" &&
+        check.link.startsWith(`https://github.com/${repository}/actions/runs/`),
     );
-    const selected = all.filter((check) => qualityChecks.includes(check.name));
-    if (
-      qualityChecks.some(
-        (name) => selected.filter((check) => check.name === name).length > 1,
-      )
-    ) {
+    if (qualityChecks.some((name) => selected.filter((check) => check.name === name).length > 1)) {
       throw new Error("Escalation: duplicate quality check names.");
     }
     const ci = [...selected, ...required];
     if (ci.some((check) => !["pass", "pending"].includes(check.bucket))) {
-      throw new Error(
-        "Escalation: a CI check failed, was cancelled, or was skipped.",
-      );
+      throw new Error("Escalation: a CI check failed, was cancelled, or was skipped.");
     }
-    if (
-      selected.length === qualityChecks.length &&
-      ci.every((check) => check.bucket === "pass")
-    ) {
+    if (selected.length === qualityChecks.length && ci.every((check) => check.bucket === "pass")) {
       ensureCurrent(number, pr);
       return ci;
     }
@@ -217,33 +201,23 @@ function report(
   const findings = [
     review.explanation,
     ...review.findings.map(
-      (item) =>
-        `[${item.severity} / ${item.category}] ${item.location} — ${item.evidence}`,
+      (item) => `[${item.severity} / ${item.category}] ${item.location} — ${item.evidence}`,
     ),
   ]
     .join("\n\n")
     .replaceAll("@", "＠")
     .replaceAll("`", "＇")
     .slice(0, 40_000);
-  const result = github<{ html_url: string }>(
-    `repos/${repository}/pulls/${number}/reviews`,
-    {
-      event: "COMMENT",
-      commit_id: pr.head.sha,
-      body: `${marker}\n## Independent Codex review\n\nReviewed commit: \`${pr.head.sha}\`\n\nOutcome: **${step}**\n\nAutomatic correction attempts used: **${attempts}/${maxCorrections}**\n\nHuman approval required by policy: **${humanApproval ? "yes" : "no"}**\n\n\`\`\`text\n${findings}\n\`\`\``,
-    },
-  );
+  const result = github<{ html_url: string }>(`repos/${repository}/pulls/${number}/reviews`, {
+    event: "COMMENT",
+    commit_id: pr.head.sha,
+    body: `${marker}\n## Independent Codex review\n\nReviewed commit: \`${pr.head.sha}\`\n\nOutcome: **${step}**\n\nAutomatic correction attempts used: **${attempts}/${maxCorrections}**\n\nHuman approval required by policy: **${humanApproval ? "yes" : "no"}**\n\n\`\`\`text\n${findings}\n\`\`\``,
+  });
   return result.html_url;
 }
 
 async function run(number: string, issue: string): Promise<void> {
-  const directory = join(
-    homedir(),
-    ".local",
-    "state",
-    "sleepreport-review",
-    number,
-  );
+  const directory = join(homedir(), ".local", "state", "sleepreport-review", number);
   const ledger = join(directory, "state.json");
   const lock = join(directory, "lock");
   mkdirSync(directory, { recursive: true, mode: 0o700 });
@@ -263,12 +237,7 @@ async function run(number: string, issue: string): Promise<void> {
     try {
       state = JSON.parse(readFileSync(ledger, "utf8")) as State;
     } catch (error) {
-      if (!(
-        error &&
-        typeof error === "object" &&
-        "code" in error &&
-        error.code === "ENOENT"
-      ))
+      if (!(error && typeof error === "object" && "code" in error && error.code === "ENOENT"))
         throw error;
       state = { head: pr.head.sha, base: pr.base.sha, issue, attempts: 0 };
     }
@@ -286,9 +255,7 @@ async function run(number: string, issue: string): Promise<void> {
       state.attempts < 0 ||
       state.attempts > maxCorrections
     ) {
-      throw new Error(
-        "Escalation: PR head or correction count does not match the run ledger.",
-      );
+      throw new Error("Escalation: PR head or correction count does not match the run ledger.");
     }
     save();
     const requirement = github<{
@@ -307,14 +274,7 @@ async function run(number: string, issue: string): Promise<void> {
     const schema = join(scratch, "schema.json");
     const output = join(scratch, "review.json");
     writeFileSync(schema, JSON.stringify(reviewSchema));
-    git(scratch, [
-      "clone",
-      "--no-checkout",
-      "--no-tags",
-      "--",
-      remote,
-      snapshot,
-    ]);
+    git(scratch, ["clone", "--no-checkout", "--no-tags", "--", remote, snapshot]);
     while (true) {
       const ci = await waitForCI(number, pr);
       git(snapshot, [
@@ -357,17 +317,11 @@ CI result data: ${JSON.stringify(ci)}
       const review = JSON.parse(readFileSync(output, "utf8")) as Review;
       const step = nextStep(review, changedPaths, state.attempts);
       const humanApproval =
-        review.humanApprovalRequired ||
-        changedPaths.some(protectedPath) ||
-        step === "escalate";
-      console.log(
-        report(number, pr, review, step, humanApproval, state.attempts),
-      );
+        review.humanApprovalRequired || changedPaths.some(protectedPath) || step === "escalate";
+      console.log(report(number, pr, review, step, humanApproval, state.attempts));
       if (step === "clean") return;
       if (step === "escalate")
-        throw new Error(
-          "Escalation: see the independent review and human approval policy.",
-        );
+        throw new Error("Escalation: see the independent review and human approval policy.");
 
       state.attempts += 1;
       save();
@@ -387,13 +341,9 @@ Findings data: ${JSON.stringify(review.findings.filter((finding) => finding.seve
       if (git(snapshot, ["rev-parse", "HEAD"]) !== pr.head.sha)
         throw new Error("Fixer changed the checkout commit.");
       git(snapshot, ["add", "--all"]);
-      const staged = git(snapshot, [
-        "diff",
-        "--cached",
-        "--no-renames",
-        "--name-only",
-        "-z",
-      ]).split("\0");
+      const staged = git(snapshot, ["diff", "--cached", "--no-renames", "--name-only", "-z"]).split(
+        "\0",
+      );
       if (!staged[0] || staged.some(protectedPath)) {
         throw new Error(
           "Escalation: fixer produced no staged changes or touched a protected path.",
@@ -433,9 +383,7 @@ Findings data: ${JSON.stringify(review.findings.filter((finding) => finding.seve
         pr.head.ref !== previous.head.ref ||
         pr.base.sha !== previous.base.sha
       ) {
-        throw new Error(
-          "Escalation: PR changed unexpectedly after the fix push.",
-        );
+        throw new Error("Escalation: PR changed unexpectedly after the fix push.");
       }
     }
   } finally {
@@ -445,24 +393,14 @@ Findings data: ${JSON.stringify(review.findings.filter((finding) => finding.seve
 }
 
 const [number, issue, ...extra] = process.argv.slice(2);
-if (
-  !number ||
-  !issue ||
-  !/^[1-9]\d*$/.test(number) ||
-  !/^[1-9]\d*$/.test(issue) ||
-  extra.length
-) {
+if (!number || !issue || !/^[1-9]\d*$/.test(number) || !/^[1-9]\d*$/.test(issue) || extra.length) {
   console.error("Usage: npm run review:pr -- <PR number> <issue number>");
   process.exitCode = 1;
 } else {
   try {
     await run(number, issue);
   } catch (error) {
-    console.error(
-      error instanceof Error
-        ? error.message
-        : "Escalation: review loop failed.",
-    );
+    console.error(error instanceof Error ? error.message : "Escalation: review loop failed.");
     process.exitCode = 1;
   }
 }

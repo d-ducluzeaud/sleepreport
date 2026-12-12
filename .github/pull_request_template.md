@@ -6,7 +6,7 @@
 ## Verification
 
 - Exact PR head and CI run links
-- Formatting, lint, strict typecheck, unit and integration test results
+- Formatting, lint, strict typecheck, import boundaries, Knip, unit and integration test results
 - Fixture validation and scanner results
 - Independent review link for the current PR head
 

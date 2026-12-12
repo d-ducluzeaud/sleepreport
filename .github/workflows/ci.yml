@@ -27,6 +27,16 @@ jobs:
           package-manager-cache: false
       - run: npm ci --ignore-scripts --no-audit
       - run: npm run verify
+      - name: Lint GitHub Actions workflows
+        run: |
+          set -euo pipefail
+          scanner="$(mktemp -d)"
+          curl --proto '=https' --tlsv1.2 --fail --silent --show-error --location \
+            https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_linux_amd64.tar.gz \
+            --output "$scanner/actionlint.tar.gz"
+          echo "8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8  $scanner/actionlint.tar.gz" | sha256sum --check
+          tar -xzf "$scanner/actionlint.tar.gz" -C "$scanner" actionlint
+          "$scanner/actionlint"
 
   dependency:
     name: Dependency audit

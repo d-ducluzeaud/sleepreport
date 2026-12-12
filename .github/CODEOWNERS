@@ -9,7 +9,15 @@
 /package.json @d-ducluzeaud
 /package-lock.json @d-ducluzeaud
 /.node-version @d-ducluzeaud
-/eslint.config.js @d-ducluzeaud
+/.oxlintrc.json @d-ducluzeaud
+/.oxfmtrc.json @d-ducluzeaud
+/.dependency-cruiser.mjs @d-ducluzeaud
+/knip.config.ts @d-ducluzeaud
+/docs/github-settings.md @d-ducluzeaud
+/app.json @d-ducluzeaud
+/app.config.* @d-ducluzeaud
+/eas.json @d-ducluzeaud
+/src/shared/platform/ @d-ducluzeaud
 /tsconfig.json @d-ducluzeaud
 /ios/ @d-ducluzeaud
 /android/ @d-ducluzeaud

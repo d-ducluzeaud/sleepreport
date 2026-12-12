@@ -1,0 +1,18 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["eslint", "typescript", "unicorn", "oxc", "react", "jsx-a11y"],
+  "rules": {
+    "typescript/no-explicit-any": "error",
+    "react/rules-of-hooks": "error",
+    "react/exhaustive-deps": "warn"
+  },
+  "ignorePatterns": [
+    ".agents/skills/expo-*/**",
+    ".agents/skills/eas-workflows/**",
+    ".expo/**",
+    "coverage/**",
+    "dist/**",
+    "ios/**",
+    "android/**"
+  ]
+}

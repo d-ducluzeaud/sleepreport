@@ -5,10 +5,7 @@ import { pathToFileURL } from "node:url";
 const stages = new Set(["awake", "core", "deep", "rem", "unspecified"]);
 const timestamp = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
 
-function hasFields(
-  value: unknown,
-  fields: string[],
-): value is Record<string, unknown> {
+function hasFields(value: unknown, fields: string[]): value is Record<string, unknown> {
   return (
     typeof value === "object" &&
     value !== null &&
@@ -61,29 +58,19 @@ export function validateFixtureDirectory(directory: string): number {
   const fixtures = readdirSync(directory, { withFileTypes: true });
   if (fixtures.length === 0) throw new Error("No medical fixtures found");
   for (const fixture of fixtures) {
-    if (
-      !fixture.isFile() ||
-      !/^synthetic-[a-z0-9-]+\.json$/.test(fixture.name)
-    ) {
+    if (!fixture.isFile() || !/^synthetic-[a-z0-9-]+\.json$/.test(fixture.name)) {
       throw new Error("Unexpected entry in the medical fixture directory");
     }
     try {
-      validateFixture(
-        JSON.parse(readFileSync(join(directory, fixture.name), "utf8")),
-      );
+      validateFixture(JSON.parse(readFileSync(join(directory, fixture.name), "utf8")));
     } catch {
-      throw new Error(
-        "Invalid medical fixture. Inspect locally without sharing fixture contents.",
-      );
+      throw new Error("Invalid medical fixture. Inspect locally without sharing fixture contents.");
     }
   }
   return fixtures.length;
 }
 
-if (
-  process.argv[1] &&
-  import.meta.url === pathToFileURL(process.argv[1]).href
-) {
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   console.log(
     `Validated ${validateFixtureDirectory(process.argv[2] ?? "fixtures/medical")} synthetic medical fixture(s).`,
   );

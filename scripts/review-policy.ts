@@ -10,7 +10,7 @@ export function protectedPath(path: string): boolean {
     /(^|\/)(?:AGENTS\.md|Podfile(?:\.lock)?|Package\.resolved|[^/]+\.entitlements|[^/]+\.plist)$/i.test(
       path,
     ) ||
-    /^(?:scripts\/|package(?:-lock)?\.json$|tsconfig\.json$|eslint\.config\.js$|\.node-version$|\.npmrc$|\.gitmodules$|\.gitattributes$|\.codex\/)/.test(
+    /^(?:scripts\/|package(?:-lock)?\.json$|tsconfig\.json$|\.ox(?:lint|fmt)rc\.json$|\.dependency-cruiser\.mjs$|knip\.config\.ts$|app(?:\.config\.[^/]+|\.json)$|eas\.json$|src\/shared\/platform\/|\.node-version$|\.npmrc$|\.gitmodules$|\.gitattributes$|\.codex\/)/.test(
       path,
     )
   );
@@ -63,9 +63,7 @@ export function nextStep(
   if (
     !review.explanation.trim() ||
     typeof review.humanApprovalRequired !== "boolean" ||
-    !["clean", "changes_requested", "human_required"].includes(
-      review.verdict,
-    ) ||
+    !["clean", "changes_requested", "human_required"].includes(review.verdict) ||
     review.verdict === "human_required" ||
     review.findings.some(
       (finding) =>
@@ -76,9 +74,7 @@ export function nextStep(
     )
   )
     return "escalate";
-  const blocking = review.findings.some(
-    (finding) => finding.severity === "blocking",
-  );
+  const blocking = review.findings.some((finding) => finding.severity === "blocking");
   if (review.verdict === "clean" && !blocking) return "clean";
   if (
     review.verdict === "changes_requested" &&

@@ -3,27 +3,29 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "engines": {
-    "node": "^24.0.0"
-  },
   "scripts": {
-    "format": "prettier --write .",
-    "format:check": "prettier --check .",
-    "lint": "eslint . --max-warnings=0",
+    "format": "oxfmt --write .",
+    "format:check": "oxfmt --check .",
+    "lint": "oxlint --deny-warnings .",
     "typecheck": "tsc --noEmit",
     "test": "npm run test:unit && npm run test:integration",
     "test:unit": "node --test test/unit/*.test.ts",
     "test:integration": "node --test test/integration/*.test.ts",
     "fixtures:validate": "node scripts/validate-fixtures.ts",
-    "verify": "npm run format:check && npm run lint && npm run typecheck && npm test && npm run fixtures:validate",
-    "review:pr": "node scripts/review-pr.ts"
+    "verify": "npm run format:check && npm run lint && npm run typecheck && npm run architecture:check && npm run knip && npm test && npm run fixtures:validate",
+    "review:pr": "node scripts/review-pr.ts",
+    "architecture:check": "node scripts/check-architecture.ts",
+    "knip": "knip --no-progress"
   },
   "devDependencies": {
-    "@eslint/js": "10.0.1",
     "@types/node": "24.19.5",
-    "eslint": "10.17.0",
-    "prettier": "3.10.2",
-    "typescript": "6.0.3",
-    "typescript-eslint": "8.75.0"
+    "dependency-cruiser": "18.9.1",
+    "knip": "6.55.0",
+    "oxfmt": "0.82.0",
+    "oxlint": "1.97.0",
+    "typescript": "6.0.3"
+  },
+  "engines": {
+    "node": "^24.0.0"
   }
 }

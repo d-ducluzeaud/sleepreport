@@ -6,7 +6,7 @@ SleepReport is bootstrapping its development harness. Work from a GitHub issue o
 2. Start a separate Developer session on the feature branch. Run `npm ci --ignore-scripts` and `npm run verify`, then open a draft PR with the head commit and verification evidence.
 3. Run the independent review loop after the PR opens. Follow the [operating guide](docs/development.md) and [approval policy](docs/security/approval-policy.md).
 
-Role skills live in `.agents/skills/`. Use synthetic health fixtures only. Keep real health data, credentials and production access out of Codex sessions, CI and GitHub. Escalate when security or medical validation is uncertain. Preserve branch protection and required approvals.
+Role skills and the [official Expo skills](docs/expo-skills.md) live in `.agents/skills/`. Follow the [Expo architecture](docs/architecture.md) for routing, capability boundaries and native adapters. Use synthetic health fixtures only. Keep real health data, credentials and production access out of Codex sessions, CI and GitHub. Escalate when security or medical validation is uncertain. Preserve branch protection and required approvals.
 
 ## Code Review Rules
 

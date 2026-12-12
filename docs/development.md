@@ -7,7 +7,7 @@ npm ci --ignore-scripts
 npm run verify
 ```
 
-`npm run verify` runs Prettier, ESLint, TypeScript strict checking, unit and integration tests, and synthetic medical fixture validation. Run `npm run format` to apply formatting. CI additionally runs the dependency audit and Gitleaks. Future application code belongs under `src/`. Extend the compiler and test commands when adding another source layout or native platform.
+`npm run verify` runs Oxfmt, Oxlint, strict TypeScript, architecture checks, Knip, unit and integration tests, and synthetic medical fixture validation. Run `npm run format` to apply formatting. CI additionally runs actionlint, the dependency audit, and Gitleaks. Follow the [mobile architecture](architecture.md) when adding the Expo application and the [official Expo skills](expo-skills.md) for Expo-specific work.
 
 ## Start from a GitHub issue
 

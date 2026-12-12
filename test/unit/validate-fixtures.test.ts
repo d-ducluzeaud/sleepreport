@@ -16,9 +16,7 @@ test("accepts chronological synthetic samples without identifiers", () => {
 test("rejects provenance and schema violations", () => {
   assert.throws(() => validateFixture({ ...fixture, kind: "export" }));
   assert.throws(() => validateFixture({ ...fixture, subject: "identifier" }));
-  assert.throws(() =>
-    validateFixture({ ...fixture, samples: [{ ...sample, stage: "other" }] }),
-  );
+  assert.throws(() => validateFixture({ ...fixture, samples: [{ ...sample, stage: "other" }] }));
 });
 
 test("rejects invalid dates, reversed intervals and overlapping samples", () => {
