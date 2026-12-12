@@ -1,12 +1,12 @@
 const layers = ["app", "composition", "features", "domain", "shared"];
 const slicedLayers = ["features", "domain"];
 const sourceExtensions = [".ts", ".tsx", ".js", ".jsx", ".json"];
+const extensionPattern = sourceExtensions.map((extension) => extension.slice(1)).join("|");
 const platform = process.env.SLEEPREPORT_CRUISE_PLATFORM;
 const platformSuffixes = { ios: ["ios", "native"], android: ["android", "native"], web: ["web"] };
 const activeSuffixes = platformSuffixes[platform] ?? [];
-const otherSuffixes = ["ios", "android", "native", "web"].filter(
-  (suffix) => !activeSuffixes.includes(suffix),
-);
+const allSuffixes = ["ios", "android", "native", "web"];
+const otherSuffixes = allSuffixes.filter((suffix) => !activeSuffixes.includes(suffix));
 const nativeHealthPackages =
   "^node_modules/(?:@kingstinct/react-native-healthkit|react-native-health(?:-connect)?)(?:/|$)";
 
@@ -61,7 +61,7 @@ export default {
       severity: "error",
       from: { path: "^src/(?:domain/|features/[^/]+/model/)", pathNot: testFile },
       to: {
-        path: String.raw`^src/.*\.(?:ios|android|native|web)\.[jt]sx?$`,
+        path: String.raw`^src/.*\.(?:${allSuffixes.join("|")})\.(?:${extensionPattern})$`,
         reachable: true,
       },
     },
@@ -86,7 +86,9 @@ export default {
   ],
   options: {
     ...(platform && {
-      exclude: { path: String.raw`^src/.*\.(?:${otherSuffixes.join("|")})\.[jt]sx?$` },
+      exclude: {
+        path: String.raw`^src/.*\.(?:${otherSuffixes.join("|")})\.(?:${extensionPattern})$`,
+      },
     }),
     doNotFollow: { path: "node_modules" },
     tsPreCompilationDeps: true,

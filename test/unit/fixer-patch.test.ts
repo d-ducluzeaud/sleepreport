@@ -9,7 +9,7 @@ import { stageFixerPatch } from "../../scripts/fixer-patch.ts";
 function fixture(
   change: (dir: string) => void,
   verify: (
-    git: (args: string[], input?: string) => string,
+    git: (args: string[], input?: string, index?: string) => string,
     controller: string,
     patch: string,
   ) => void,
@@ -23,11 +23,12 @@ function fixture(
     mkdirSync(controller);
     mkdirSync(original, { recursive: true });
     mkdirSync(editable);
-    const git = (args: string[], input?: string) =>
+    const git = (args: string[], input?: string, index?: string) =>
       execFileSync("git", ["-c", "core.hooksPath=/dev/null", ...args], {
         cwd: controller,
         encoding: "utf8",
         ...(input === undefined ? {} : { input }),
+        ...(index === undefined ? {} : { env: { ...process.env, GIT_INDEX_FILE: index } }),
       });
     git(["init", "-q"]);
     writeFileSync(join(controller, "report.ts"), "export const total = 1;\n");
@@ -73,7 +74,7 @@ test("stages a correction from a metadata-free tree without changing the control
   fixture(
     (dir) => writeFileSync(join(dir, "report.ts"), "export const total = 2;\n"),
     (git, controller, patch) => {
-      stageFixerPatch(patch, git);
+      stageFixerPatch(patch, git(["rev-parse", "HEAD"]).trim(), git);
       assert.equal(git(["show", ":report.ts"]), "export const total = 2;\n");
       assert.equal(
         readFileSync(join(controller, "report.ts"), "utf8"),
@@ -92,7 +93,11 @@ test("rejects symlinks and protected settings in a Fixer patch", () => {
     },
   ]) {
     fixture(change, (git, _controller, patch) => {
-      assert.throws(() => stageFixerPatch(patch, git), /protected paths or file modes/);
+      const head = git(["rev-parse", "HEAD"]).trim();
+      const before = git(["write-tree"]);
+      assert.throws(() => stageFixerPatch(patch, head, git), /protected paths or file modes/);
+      assert.equal(git(["write-tree"]), before);
+      git(["diff", "--cached", "--quiet"]);
     });
   }
 });

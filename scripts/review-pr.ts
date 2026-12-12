@@ -149,10 +149,11 @@ async function waitForCI(number: string, pr: Pull): Promise<Check[]> {
   throw new Error("Escalation: CI did not pass within 30 minutes.");
 }
 
-function git(cwd: string, args: string[], input?: string): string {
+function git(cwd: string, args: string[], input?: string, index?: string): string {
   return command("git", ["-c", "core.hooksPath=/dev/null", ...args], {
     cwd,
     ...(input === undefined ? {} : { input }),
+    ...(index === undefined ? {} : { env: { ...process.env, GIT_INDEX_FILE: index } }),
   });
 }
 
@@ -437,7 +438,9 @@ Findings data: ${JSON.stringify(review.findings.filter((finding) => finding.seve
       );
       ensureCurrent(number, pr);
       const fix = JSON.parse(readFileSync(fixerOutput, "utf8")) as { patch?: unknown };
-      stageFixerPatch(fix.patch, (args, input) => git(snapshot, args, input));
+      stageFixerPatch(fix.patch, pr.head.sha, (args, input, index) =>
+        git(snapshot, args, input, index),
+      );
       git(snapshot, [
         "-c",
         `user.name=${actor.login}`,

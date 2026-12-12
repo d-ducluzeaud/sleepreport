@@ -152,3 +152,20 @@ test("pure models reject transitive platform variants", () => {
   const web = cruise(files, "web");
   assert.equal(web.status, 0, web.output);
 });
+
+test("pure models reject transitive platform-specific JSON", () => {
+  const files = {
+    "src/domain/sleep/index.ts": 'export { date } from "@/shared/pure/date";',
+    "src/shared/pure/date.ts": 'export { default as date } from "./clock";',
+    "src/shared/pure/clock.json": '{"date":"2025-01-01"}',
+    "src/shared/pure/clock.ios.json": '{"date":"2025-01-02"}',
+  };
+  const ios = cruise(files);
+  assert.notEqual(ios.status, 0, ios.output);
+  assert.match(
+    ios.output,
+    /pure-models-have-no-platform-variants.*src\/shared\/pure\/clock\.ios\.json/,
+  );
+  const web = cruise(files, "web");
+  assert.equal(web.status, 0, web.output);
+});
