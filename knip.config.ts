@@ -7,7 +7,9 @@ export default {
   entry: [
     "scripts/{check-architecture,review-pr,validate-fixtures}.ts",
     "test/**/*.test.ts",
-    ...(appExists ? ["src/app/**/*.{ts,tsx}", "test/app/**/*.test.tsx"] : []),
+    ...(appExists
+      ? ["src/app/**/*.{ts,tsx}", "src/**/*.test.{ts,tsx}", "test/app/**/*.test.tsx"]
+      : []),
   ],
   project: [
     "scripts/**/*.ts",
