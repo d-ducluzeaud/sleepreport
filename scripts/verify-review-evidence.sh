@@ -3,10 +3,28 @@ set -euo pipefail
 
 pr=${1:-}
 reporter=${2:-}
-if [[ ! "$pr" =~ ^[1-9][0-9]*$ || ! "$reporter" =~ ^[1-9][0-9]*$ || $# -ne 2 ]]; then
-  echo 'Usage: bash verify-review-evidence.sh <pr-number> <reporter-id>' >&2
+if [[ ! "$pr" =~ ^[1-9][0-9]*$ || ! "$reporter" =~ ^[1-9][0-9]*$ || $# -ne 4 ]]; then
+  echo 'Usage: bash verify-review-evidence.sh <pr-number> <reporter-id> <--issue number | --requirements-file file>' >&2
   exit 2
 fi
+requirements_key() {
+  local normalized source digest
+  case "$3" in
+    --issue)
+      [[ "$4" =~ ^[1-9][0-9]*$ ]] || return 2
+      source="issue:$4"
+      normalized="$(gh api "repos/d-ducluzeaud/sleepreport/issues/$4" |
+        jq -cer 'select(has("pull_request") | not) | [.title, .body]')"
+      ;;
+    --requirements-file)
+      source=file
+      normalized="$(jq -cn --rawfile body "$4" '["Maintainer-provided requirements", $body]')"
+      ;;
+    *) return 2 ;;
+  esac
+  digest="$(printf '%s' "$normalized" | shasum -a 256)"
+  printf '%s:%s\n' "$source" "${digest%% *}"
+}
 endpoint="repos/d-ducluzeaud/sleepreport/pulls/$pr"
 snapshot() {
   gh api "$endpoint" | jq -cer '
@@ -17,7 +35,8 @@ snapshot() {
 before="$(snapshot)"
 head="$(jq -er .head <<< "$before")"
 base="$(jq -er .base <<< "$before")"
-prefix="<!-- sleepreport-review:v1 base=$base head=$head verdict="
+key="$(requirements_key "$@")"
+prefix="<!-- sleepreport-review:v2 base=$base head=$head requirements=$key verdict="
 report="$(gh api --paginate --slurp "$endpoint/reviews?per_page=100" |
   jq -er --arg head "$head" --arg prefix "$prefix" --argjson reporter "$reporter" '
     [ .[][] | select(.user.id == $reporter and .commit_id == $head) ] |
@@ -25,4 +44,5 @@ report="$(gh api --paginate --slurp "$endpoint/reviews?per_page=100" |
     select(.state == "COMMENTED" and ((.body | split("\n")[0]) == ($prefix + "clean -->"))) |
     .html_url')"
 test "$before" = "$(snapshot)"
+test "$key" = "$(requirements_key "$@")"
 printf 'Independent review verified for %s\n%s\n' "$head" "$report"

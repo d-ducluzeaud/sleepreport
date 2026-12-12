@@ -20,3 +20,5 @@ A clean independent review documents the technical result. CODEOWNERS and formal
 ## Health data
 
 Use hand-generated, synthetic fixtures under `fixtures/medical/`. No patient exports, production snapshots, identifiable records, or values copied from real patients belong in the repository or in CI and agent output. Fixture validation checks names, declared provenance, allowed fields, stages and timestamp ordering. Reviewers verify actual provenance and the adequacy of calculation validation. If data or credentials leak, stop publication and follow the maintainer's incident response and rotation process.
+
+Immediately before merging, the maintainer revalidates the current head, base and requirements with the trusted review verifier, checks trusted CI evidence and confirms all required human approvals and conversation resolutions still apply. An invalidated review stops the merge. Condition the merge on the exact verified head.

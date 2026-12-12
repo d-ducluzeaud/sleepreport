@@ -213,9 +213,10 @@ function report(
   step: ReturnType<typeof nextStep>,
   humanApproval: boolean,
   attempts: number,
+  requirements: string,
 ): string {
   ensureCurrent(number, pr);
-  const marker = `<!-- sleepreport-review:v1 base=${pr.base.sha} head=${pr.head.sha} verdict=${step} -->`;
+  const marker = `<!-- sleepreport-review:v2 base=${pr.base.sha} head=${pr.head.sha} requirements=${requirements} verdict=${step} -->`;
   const findings = [
     review.explanation,
     ...review.findings.map(
@@ -364,7 +365,7 @@ CI result data: ${JSON.stringify(ci)}
       const humanApproval =
         review.humanApprovalRequired || changedPaths.some(protectedPath) || step === "escalate";
       ensureRequirementsCurrent();
-      console.log(report(number, pr, review, step, humanApproval, state.attempts));
+      console.log(report(number, pr, review, step, humanApproval, state.attempts, requirement.key));
       if (step === "clean") return;
       if (step === "escalate")
         throw new Error("Escalation: see the independent review and human approval policy.");
@@ -439,16 +440,16 @@ Findings data: ${JSON.stringify(review.findings.filter((finding) => finding.seve
   }
 }
 
-const [number, option, argument, ...extra] = process.argv.slice(2);
+const [handoff, number, option, argument, ...extra] = process.argv.slice(2);
 const source =
   option === "--requirements-file" && argument && extra.length === 0
     ? { file: argument }
     : option && /^[1-9]\d*$/.test(option) && argument === undefined
       ? { issue: option }
       : undefined;
-if (!number || !/^[1-9]\d*$/.test(number) || !source) {
+if (handoff !== "--exclusive-draft-control" || !number || !/^[1-9]\d*$/.test(number) || !source) {
   console.error(
-    "Usage: npm run review:pr -- <PR number> <issue number> | <PR number> --requirements-file <file>",
+    "Usage: npm run review:pr -- --exclusive-draft-control <PR number> <issue number | --requirements-file file>",
   );
   process.exitCode = 1;
 } else {

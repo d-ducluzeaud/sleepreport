@@ -30,18 +30,19 @@ jobs:
           set -euo pipefail
           [[ "$PR" =~ ^[1-9][0-9]*$ && "$HEAD_SHA" =~ ^([0-9a-f]{40}|[0-9a-f]{64})$ && "$BASE_SHA" =~ ^([0-9a-f]{40}|[0-9a-f]{64})$ ]]
           if ! [[ "$REVIEWER_ID" =~ ^[1-9][0-9]*$ ]]; then
-            echo "Configure SLEEPREPORT_REVIEWER_ID before requiring this check."
+            echo "Configure SLEEPREPORT_REVIEWER_ID before evaluating review evidence."
             exit 1
           fi
           endpoint="repos/$GITHUB_REPOSITORY/pulls/$PR"
-          prefix="<!-- sleepreport-review:v1 base=$BASE_SHA head=$HEAD_SHA verdict="
+          prefix="<!-- sleepreport-review:v2 base=$BASE_SHA head=$HEAD_SHA requirements="
           gh api --paginate --slurp "$endpoint/reviews?per_page=100" |
             jq -e --arg head "$HEAD_SHA" --arg prefix "$prefix" --argjson reviewer "$REVIEWER_ID" '
               [ .[][] | select(
                 .user.id == $reviewer and
                 .commit_id == $head
               ) ] | sort_by(.submitted_at, .id) | last |
-              select(.state == "COMMENTED" and ((.body | split("\n")[0]) == ($prefix + "clean -->"))) |
+              select(.state == "COMMENTED" and ((.body // "" | split("\n")[0]) | startswith($prefix))) |
+              select((.body | split("\n")[0] | .[($prefix | length):]) | test("^(file:|issue:[1-9][0-9]*:)[a-f0-9]{64} verdict=clean -->$")) |
               .html_url'
           gh api "$endpoint" | jq -e --arg head "$HEAD_SHA" --arg base "$BASE_SHA" '
             .state == "open" and .head.sha == $head and .base.sha == $base'
