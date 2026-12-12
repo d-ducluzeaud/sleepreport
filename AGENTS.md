@@ -1,0 +1,15 @@
+# SleepReport engineering instructions
+
+SleepReport is bootstrapping its development harness. Work from a GitHub issue on a `codex/*` feature branch and keep changes within its acceptance criteria.
+
+1. Start a Planner session for the issue. Record the acceptance criteria, risk classification and any ADR in the issue or PR.
+2. Start a separate Developer session on the feature branch. Run `npm ci --ignore-scripts` and `npm run verify`, then open a draft PR with the head commit and verification evidence.
+3. Run the independent review loop after the PR opens. Follow the [operating guide](docs/development.md) and [approval policy](docs/security/approval-policy.md).
+
+Role skills live in `.agents/skills/`. Use synthetic health fixtures only. Keep real health data, credentials and production access out of Codex sessions, CI and GitHub. Escalate when security or medical validation is uncertain. Preserve branch protection and required approvals.
+
+## Code Review Rules
+
+- Flag HealthKit permission expansion, health-data logging, or changes to storage, transmission and export boundaries that need human approval or stronger privacy controls.
+- Treat medical-calculation changes without representative, synthetic validation as blocking. Check units, time boundaries and assumptions before accepting a result.
+- Treat changes that allow mutable, stale, or self-reported evidence to satisfy a merge gate as blocking. Check that reviews are bound to the exact PR head and that GitHub policy remains authoritative.

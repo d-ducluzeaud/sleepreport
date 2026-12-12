@@ -1,0 +1,48 @@
+name: Review evidence
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, reopened, ready_for_review, synchronize]
+  pull_request_review:
+    types: [submitted, edited, dismissed]
+
+permissions:
+  pull-requests: read
+
+concurrency:
+  group: review-evidence-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Independent review
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Require a clean report for the exact PR commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          REVIEWER_ID: ${{ vars.SLEEPREPORT_REVIEWER_ID }}
+        run: |
+          set -euo pipefail
+          [[ "$PR" =~ ^[1-9][0-9]*$ && "$HEAD_SHA" =~ ^([0-9a-f]{40}|[0-9a-f]{64})$ && "$BASE_SHA" =~ ^([0-9a-f]{40}|[0-9a-f]{64})$ ]]
+          if ! [[ "$REVIEWER_ID" =~ ^[1-9][0-9]*$ ]]; then
+            echo "Configure SLEEPREPORT_REVIEWER_ID before requiring this check."
+            exit 1
+          fi
+          endpoint="repos/$GITHUB_REPOSITORY/pulls/$PR"
+          prefix="<!-- sleepreport-review:v1 base=$BASE_SHA head=$HEAD_SHA verdict="
+          gh api --paginate --slurp "$endpoint/reviews?per_page=100" |
+            jq -e --arg head "$HEAD_SHA" --arg prefix "$prefix" --argjson reviewer "$REVIEWER_ID" '
+              [ .[][] | select(
+                .user.id == $reviewer and
+                .commit_id == $head and
+                (.state == "DISMISSED" or ((.body // "") | startswith($prefix)))
+              ) ] | sort_by(.submitted_at, .id) | last |
+              select(.state == "COMMENTED" and ((.body | split("\n")[0]) == ($prefix + "clean -->"))) |
+              .html_url'
+          gh api "$endpoint" | jq -e --arg head "$HEAD_SHA" --arg base "$BASE_SHA" '
+            .state == "open" and .head.sha == $head and .base.sha == $base'

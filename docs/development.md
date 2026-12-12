@@ -1,0 +1,30 @@
+# Development workflow
+
+Use Node.js 24 and run:
+
+```sh
+npm ci --ignore-scripts
+npm run verify
+```
+
+`npm run verify` runs Prettier, ESLint, TypeScript strict checking, unit and integration tests, and synthetic medical fixture validation. Run `npm run format` to apply formatting. CI additionally runs the dependency audit and Gitleaks. Future application code belongs under `src/`. Extend the compiler and test commands when adding another source layout or native platform.
+
+## Start from a GitHub issue
+
+1. Start a fresh Codex session with the Planner skill and the originating issue. Record acceptance criteria and approval classification with the issue. Write an ADR when an architectural decision needs one.
+2. Start a separate Codex session with the Developer skill and the requirements. Use a dedicated checkout on a `codex/*` branch. Implement, verify and open a draft PR using the template.
+3. On the dedicated review host, start the controller from a trusted checkout of the harness on `main`.
+
+```sh
+npm run review:pr -- <PR-number> <issue-number>
+```
+
+The controller accepts open, same-repository `codex/*` PRs against `main`. It waits up to 30 minutes per iteration for the three quality jobs and any other configured required CI checks, apart from the review evidence job. Fork PRs and failed CI go to maintainer triage. The Independent Reviewer reads the issue, complete diff, surrounding code, and GitHub check results in a new read-only Codex session. Each submitted report records the full base and head commit IDs, verdict, and findings.
+
+Actionable blockers on an eligible change trigger a fresh Fixer session. The controller checks that the correction is a child of the reviewed commit, protects the update with the expected remote head, waits for CI and starts a fresh independent review. It persists each attempt before invoking the Fixer and permits at most three attempts, including failed attempts. A successful third correction still receives review. CI failure, concurrent branch movement, protected changes with blockers, and security findings route to a maintainer.
+
+Use one controller host per repository. The per-PR lock and run ledger live under `~/.local/state/sleepreport-review/`. A failed run can resume with the same issue, base, and head. For a stale lock, first verify the original process has exited. A new base or external push requires a maintainer to reconcile the ledger against GitHub and preserve the correction count. Keep the escalation details with the PR.
+
+## Evidence and handoff
+
+The controller submits a GitHub review with the `COMMENT` event. The evidence workflow checks the reporter account ID and review commit against the PR. Its result and the linked report document independent review. A human approver uses GitHub's formal approval controls and resolves any open conversations after confirming their findings were addressed. See the [GitHub configuration](github-settings.md) for activation and the [threat model](security/threat-model.md) for the review-host boundary.
