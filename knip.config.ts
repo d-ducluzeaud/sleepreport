@@ -7,7 +7,11 @@ export default {
   entry: [
     "scripts/{check-architecture,review-pr,validate-fixtures}.ts",
     "test/**/*.test.ts",
-    ...(appExists ? ["src/app/**/*.{ts,tsx}", "src/**/*.test.{ts,tsx}"] : []),
+    ...(appExists ? ["src/app/**/*.{ts,tsx}", "test/app/**/*.test.tsx"] : []),
   ],
-  project: ["scripts/**/*.ts", "test/**/*.ts", ...(appExists ? ["src/**/*.{ts,tsx}"] : [])],
+  project: [
+    "scripts/**/*.ts",
+    "test/**/*.ts",
+    ...(appExists ? ["src/**/*.{ts,tsx}", "test/app/**/*.tsx"] : []),
+  ],
 } satisfies KnipConfig;

@@ -1,6 +1,7 @@
 node_modules/
 coverage/
 .expo/
+expo-env.d.ts
 dist/
 .env
 .env.*

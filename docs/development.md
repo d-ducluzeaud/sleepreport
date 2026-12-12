@@ -5,9 +5,10 @@ Use Node.js 24 and run:
 ```sh
 npm ci --ignore-scripts
 npm run verify
+npm run verify:expo
 ```
 
-`npm run verify` runs Oxfmt, Oxlint, strict TypeScript, architecture checks, Knip, unit and integration tests, and synthetic medical fixture validation. Run `npm run format` to apply formatting. CI additionally runs actionlint, the dependency audit, and Gitleaks. Follow the [mobile architecture](architecture.md) when adding the Expo application and the [official Expo skills](expo-skills.md) for Expo-specific work.
+`npm run verify` runs Oxfmt, Oxlint, strict TypeScript, architecture checks, Knip, unit and integration tests, and synthetic medical fixture validation. `npm run verify:expo` runs Expo Doctor and exports the iOS, Android and web bundles. Run `npm run format` to apply formatting. CI additionally runs actionlint, the dependency audit, and Gitleaks. Follow the [mobile architecture](architecture.md) and the [official Expo skills](expo-skills.md) for Expo-specific work.
 
 ## Start from a GitHub issue
 

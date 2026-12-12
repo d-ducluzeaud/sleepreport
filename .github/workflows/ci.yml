@@ -27,6 +27,9 @@ jobs:
           package-manager-cache: false
       - run: npm ci --ignore-scripts --no-audit
       - run: npm run verify
+      - run: npm run verify:expo
+        env:
+          EXPO_NO_TELEMETRY: "1"
       - run: bash scripts/verify-expo-skills.sh
       - name: Lint GitHub Actions workflows
         run: |
