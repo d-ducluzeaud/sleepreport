@@ -19,6 +19,7 @@ import {
   qualityChecks,
   reviewCheck,
   reviewSchema,
+  trustedCIChecks,
   type Review,
 } from "./review-policy.ts";
 
@@ -261,7 +262,11 @@ function readRequirements(source: RequirementSource): {
   };
 }
 
-async function run(number: string, source: RequirementSource): Promise<void> {
+async function run(
+  number: string,
+  source: RequirementSource,
+  ciEvidenceFile: string,
+): Promise<void> {
   const directory = join(homedir(), ".local", "state", "sleepreport-review", number);
   const ledger = join(directory, "state.json");
   const lock = join(directory, "lock");
@@ -323,6 +328,14 @@ async function run(number: string, source: RequirementSource): Promise<void> {
     git(scratch, ["clone", "--no-checkout", "--no-tags", "--", remote, snapshot]);
     while (true) {
       const ci = await waitForCI(number, pr);
+      const readTrustedCI = () =>
+        trustedCIChecks(
+          JSON.parse(readFileSync(ciEvidenceFile, "utf8")),
+          pr.head.sha,
+          pr.base.sha,
+          requirement.key,
+        );
+      const trustedCI = readTrustedCI();
       git(snapshot, [
         "fetch",
         "--no-tags",
@@ -356,7 +369,8 @@ Return clean only if no blocking or security findings remain. Use changes_reques
 Set humanApprovalRequired for any repository human-approval category or uncertainty about classification.
 Return human_required for any unresolved security concern or material gap in the review. Cite paths, lines, impact, and evidence. Keep findings actionable.
 Requirements data: ${JSON.stringify({ title: requirement.title, body: requirement.body })}
-CI result data: ${JSON.stringify(ci)}
+GitHub PR CI (advisory): ${JSON.stringify(ci)}
+Separately vetted CI evidence for this exact revision: ${JSON.stringify(trustedCI)}
 `,
         ["--output-schema", schema, "--output-last-message", output],
       );
@@ -365,6 +379,9 @@ CI result data: ${JSON.stringify(ci)}
       const humanApproval =
         review.humanApprovalRequired || changedPaths.some(protectedPath) || step === "escalate";
       ensureRequirementsCurrent();
+      if (JSON.stringify(readTrustedCI()) !== JSON.stringify(trustedCI)) {
+        throw new Error("Escalation: trusted CI evidence changed during review.");
+      }
       console.log(report(number, pr, review, step, humanApproval, state.attempts, requirement.key));
       if (step === "clean") return;
       if (step === "escalate")
@@ -440,21 +457,29 @@ Findings data: ${JSON.stringify(review.findings.filter((finding) => finding.seve
   }
 }
 
-const [handoff, number, option, argument, ...extra] = process.argv.slice(2);
+const [handoff, evidenceFlag, evidenceFile, number, option, argument, ...extra] =
+  process.argv.slice(2);
 const source =
   option === "--requirements-file" && argument && extra.length === 0
     ? { file: argument }
     : option && /^[1-9]\d*$/.test(option) && argument === undefined
       ? { issue: option }
       : undefined;
-if (handoff !== "--exclusive-draft-control" || !number || !/^[1-9]\d*$/.test(number) || !source) {
+if (
+  handoff !== "--exclusive-draft-control" ||
+  evidenceFlag !== "--trusted-ci-evidence" ||
+  !evidenceFile ||
+  !number ||
+  !/^[1-9]\d*$/.test(number) ||
+  !source
+) {
   console.error(
-    "Usage: npm run review:pr -- --exclusive-draft-control <PR number> <issue number | --requirements-file file>",
+    "Usage: npm run review:pr -- --exclusive-draft-control --trusted-ci-evidence <file> <PR number> <issue number | --requirements-file file>",
   );
   process.exitCode = 1;
 } else {
   try {
-    await run(number, source);
+    await run(number, source, evidenceFile);
   } catch (error) {
     console.error(error instanceof Error ? error.message : "Escalation: review loop failed.");
     process.exitCode = 1;

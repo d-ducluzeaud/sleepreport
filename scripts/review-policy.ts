@@ -23,8 +23,38 @@ export function requirementsKey(source: string, title: string, body: string | nu
   return `${source}:${digest}`;
 }
 
+type TrustedCI = {
+  head: string;
+  base: string;
+  requirements: string;
+  checks: Record<string, string>;
+};
+
+export function trustedCIChecks(value: unknown, head: string, base: string, key: string): string[] {
+  const evidence = value as Partial<TrustedCI> | null;
+  if (
+    !evidence ||
+    evidence.head !== head ||
+    evidence.base !== base ||
+    evidence.requirements !== key ||
+    !evidence.checks ||
+    typeof evidence.checks !== "object" ||
+    Array.isArray(evidence.checks)
+  ) {
+    throw new Error("Trusted CI evidence does not match the reviewed head, base and requirements.");
+  }
+  return qualityChecks.map((name) => {
+    const details = evidence.checks?.[name];
+    if (typeof details !== "string" || !details.trim()) {
+      throw new Error(`Trusted CI evidence is missing verification details for ${name}.`);
+    }
+    return `${name}: ${details}`;
+  });
+}
+
 export function protectedPath(path: string): boolean {
   return (
+    path === "docs/github-settings.md" ||
     /(^|\/)(?:\.github|\.agents|security|ios|android|native|healthkit|medical|health[-_]?data|storage|export|transmission|calculations)(\/|[.-]|$)/i.test(
       path,
     ) ||

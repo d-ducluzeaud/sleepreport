@@ -3,6 +3,7 @@ import { test } from "node:test";
 import {
   isDraftRevision,
   requirementsKey,
+  trustedCIChecks,
   maxCorrections,
   nextStep,
   protectedPath,
@@ -89,4 +90,22 @@ test("rejects ready PRs at entry and when the snapshot transitions out of draft"
   assert.equal(isDraftRevision(ready, ready), false);
   assert.equal(isDraftRevision(ready, draft), false);
   assert.equal(isDraftRevision({ ...draft, head: { ...draft.head, sha: "new" } }, draft), false);
+});
+
+test("trusted CI must cover the exact revision and every quality gate", () => {
+  const evidence = {
+    head: "head",
+    base: "base",
+    requirements: "criteria",
+    checks: {
+      Quality: "trusted test run",
+      "Dependency audit": "trusted scan",
+      "Secret scan": "trusted scan",
+    },
+  };
+  assert.equal(trustedCIChecks(evidence, "head", "base", "criteria").length, 3);
+  assert.throws(() => trustedCIChecks(evidence, "new-head", "base", "criteria"));
+  assert.throws(() => trustedCIChecks(evidence, "head", "base", "new-criteria"));
+  assert.throws(() => trustedCIChecks({ ...evidence, checks: {} }, "head", "base", "criteria"));
+  assert.equal(protectedPath("docs/github-settings.md"), true);
 });

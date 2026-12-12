@@ -16,10 +16,10 @@ npm run verify
 3. On the dedicated review host, start the controller from a trusted checkout of the harness on `main`.
 
 ```sh
-npm run review:pr -- --exclusive-draft-control <PR-number> <issue-number>
+npm run review:pr -- --exclusive-draft-control --trusted-ci-evidence <trusted-evidence.json> <PR-number> <issue-number>
 ```
 
-For a PR that originated outside GitHub, save the original acceptance criteria to a local Markdown file and run `npm run review:pr -- --exclusive-draft-control <PR-number> --requirements-file <file>`. The controller binds that run to the file contents.
+For a PR that originated outside GitHub, save the original acceptance criteria to a local Markdown file and run `npm run review:pr -- --exclusive-draft-control --trusted-ci-evidence <trusted-evidence.json> <PR-number> --requirements-file <file>`. The controller binds that run to the file contents.
 
 The controller accepts open draft, same-repository `codex/*` PRs against `main`. It waits up to 30 minutes per iteration for the three quality jobs and any other configured required CI checks, apart from the review evidence job. Fork PRs and failed CI go to maintainer triage. The Independent Reviewer reads the issue, complete diff, surrounding code, and GitHub check results in a new read-only Codex session. Each submitted report records the full base and head commit IDs, verdict, and findings.
 
@@ -32,3 +32,5 @@ Use one controller host per repository. The per-PR lock and run ledger live unde
 The controller submits a GitHub review with the `COMMENT` event. The advisory evidence workflow checks the reporter account ID and review commit against the PR. Maintainers verify the linked report in a trusted context before approval. A human approver uses GitHub's formal approval controls and resolves any open conversations after confirming their findings were addressed. See the [GitHub configuration](github-settings.md) for activation and the [threat model](security/threat-model.md) for the review-host boundary.
 
 The operator who starts the controller has exclusive control of PR state for that run. Use the acknowledgement flag only after coordinating with other maintainers and automations. Before marking a PR ready, stop the controller and confirm it is idle. If exclusive control is unavailable, the maintainer performs publication and corrections after their own exact-head checks. GitHub evaluates the draft read and subsequent write as separate operations.
+
+Provide CI evidence from a trusted path outside the candidate checkout. A maintainer records successful checks run with independently vetted definitions in a credential-free environment. The JSON file contains `head`, `base`, `requirements` (the canonical key), and a `checks` object with verification details for `Quality`, `Dependency audit`, and `Secret scan`. The controller re-reads this file before publishing. Each correction needs independently vetted evidence for its new commit. If the file has yet to be updated, the controller stops and a maintainer can resume on the same ledger after supplying it. The PR's own CI jobs are advisory.

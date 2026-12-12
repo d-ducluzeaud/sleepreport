@@ -37,12 +37,16 @@ head="$(jq -er .head <<< "$before")"
 base="$(jq -er .base <<< "$before")"
 key="$(requirements_key "$@")"
 prefix="<!-- sleepreport-review:v2 base=$base head=$head requirements=$key verdict="
-report="$(gh api --paginate --slurp "$endpoint/reviews?per_page=100" |
+latest_report() {
+  gh api --paginate --slurp "$endpoint/reviews?per_page=100" |
   jq -er --arg head "$head" --arg prefix "$prefix" --argjson reporter "$reporter" '
     [ .[][] | select(.user.id == $reporter and .commit_id == $head) ] |
     sort_by(.submitted_at, .id) | last |
     select(.state == "COMMENTED" and ((.body | split("\n")[0]) == ($prefix + "clean -->"))) |
-    .html_url')"
+    {url: .html_url, id, body}'
+}
+report="$(latest_report)"
 test "$before" = "$(snapshot)"
 test "$key" = "$(requirements_key "$@")"
-printf 'Independent review verified for %s\n%s\n' "$head" "$report"
+test "$report" = "$(latest_report)"
+printf 'Independent review verified for %s\n%s\n' "$head" "$(jq -er .url <<< "$report")"
