@@ -1,0 +1,22 @@
+{
+  "expo": {
+    "name": "SleepReport",
+    "slug": "sleepreport",
+    "scheme": "sleepreport",
+    "version": "0.1.0",
+    "userInterfaceStyle": "automatic",
+    "updates": {
+      "enabled": false
+    },
+    "plugins": ["expo-router"],
+    "ios": {
+      "bundleIdentifier": "com.dducluzeaud.sleepreport"
+    },
+    "android": {
+      "package": "com.dducluzeaud.sleepreport"
+    },
+    "web": {
+      "output": "static"
+    }
+  }
+}

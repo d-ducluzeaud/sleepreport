@@ -94,6 +94,7 @@ export default {
     tsPreCompilationDeps: true,
     tsConfig: { fileName: "tsconfig.json" },
     enhancedResolveOptions: {
+      exportsFields: ["exports"],
       conditionNames: [
         ...(platform === "web" ? ["browser"] : platform ? ["react-native"] : []),
         "import",

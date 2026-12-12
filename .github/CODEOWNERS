@@ -13,12 +13,15 @@
 /.oxfmtrc.json @d-ducluzeaud
 /.dependency-cruiser.mjs @d-ducluzeaud
 /knip.config.ts @d-ducluzeaud
+/jest.config.cjs @d-ducluzeaud
+/stryker.config.json @d-ducluzeaud
 /docs/github-settings.md @d-ducluzeaud
 /app.json @d-ducluzeaud
 /app.config.* @d-ducluzeaud
 /eas.json @d-ducluzeaud
 /src/shared/platform/ @d-ducluzeaud
 /tsconfig.json @d-ducluzeaud
+/tsconfig.harness.json @d-ducluzeaud
 /ios/ @d-ducluzeaud
 /android/ @d-ducluzeaud
 /native/ @d-ducluzeaud

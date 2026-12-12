@@ -1,0 +1,29 @@
+{
+  "testRunner": "command",
+  "commandRunner": {
+    "command": "node --test \"scripts/**/*.test.ts\" test/integration/validate-fixtures.test.ts"
+  },
+  "coverageAnalysis": "off",
+  "mutate": ["scripts/{fixer-patch,review-policy,validate-fixtures}.ts"],
+  "concurrency": 4,
+  "reporters": ["clear-text", "progress", "json"],
+  "jsonReporter": {
+    "fileName": "coverage/mutation/mutation.json"
+  },
+  "thresholds": {
+    "high": 95,
+    "low": 80,
+    "break": 85
+  },
+  "ignorePatterns": [
+    "**",
+    "!scripts/**/*.ts",
+    "!test/integration/validate-fixtures.test.ts",
+    "!fixtures/medical/**",
+    "!package.json"
+  ],
+  "clearTextReporter": {
+    "reportMutants": false,
+    "reportTests": false
+  }
+}
