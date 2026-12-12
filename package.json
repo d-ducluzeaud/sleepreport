@@ -10,7 +10,7 @@
     "lint": "oxlint --deny-warnings .",
     "typecheck": "tsc --noEmit -p tsconfig.harness.json && tsc --noEmit",
     "test": "npm run test:unit && npm run test:integration && npm run test:app",
-    "test:unit": "node --test test/unit/*.test.ts",
+    "test:unit": "node --test \"scripts/**/*.test.ts\"",
     "test:integration": "node --test test/integration/*.test.ts",
     "fixtures:validate": "node scripts/validate-fixtures.ts",
     "verify": "npm run format:check && npm run lint && npm run typecheck && npm run architecture:check && npm run dependencies:check && npm test && npm run fixtures:validate",

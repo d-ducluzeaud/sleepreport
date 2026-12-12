@@ -8,7 +8,7 @@ import {
   nextStep,
   protectedPath,
   type Review,
-} from "../../scripts/review-policy.ts";
+} from "./review-policy.ts";
 
 const clean: Review = {
   verdict: "clean",

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { validateFixture } from "../../scripts/validate-fixtures.ts";
+import { validateFixture } from "./validate-fixtures.ts";
 
 const sample = {
   start: "2025-01-10T23:00:00.000Z",
