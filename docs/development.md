@@ -10,6 +10,14 @@ npm run verify:expo
 
 `npm run verify` runs Oxfmt, Oxlint, strict TypeScript, architecture checks, Knip, unit and integration tests, and synthetic medical fixture validation. `npm run verify:expo` runs Expo Doctor and exports the iOS, Android and web bundles. Run `npm run format` to apply formatting. CI additionally runs actionlint, the dependency audit, and Gitleaks. Follow the [mobile architecture](architecture.md) and the [official Expo skills](expo-skills.md) for Expo-specific work.
 
+## Test coverage and mutation
+
+`npm run test:coverage` checks the app with Jest and the critical Node modules with Node's test runner. The app gate requires 90% for each of lines, statements, branches and functions. The Node gate requires 98% of lines, 95% of branches and 100% of functions across the fixture validator, review policy and Fixer patch staging. The reports describe these scopes; operating the full review controller and exercising native device behavior require separate validation.
+
+`npm run test:mutation` runs Stryker against those three critical Node modules. The baseline tests must pass and the mutation score must be at least 85%. Check `coverage/mutation/mutation.json` for surviving mutants. Expand the configured scope and runner as new critical decisions are introduced. A surviving mutation that changes a security or medical validation decision needs a regression test before merge.
+
+Both gates run in the existing **Quality** CI job. An administrator can require that job in the rules for `main`.
+
 ## Start from a GitHub issue
 
 1. Start a fresh Codex session with the Planner skill and the originating issue. Record acceptance criteria and approval classification with the issue. Write an ADR when an architectural decision needs one.

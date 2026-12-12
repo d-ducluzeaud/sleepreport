@@ -9,11 +9,11 @@
     "format:check": "oxfmt --check .",
     "lint": "oxlint --deny-warnings .",
     "typecheck": "tsc --noEmit -p tsconfig.harness.json && tsc --noEmit",
-    "test": "npm run test:unit && npm run test:integration && npm run test:app",
+    "test": "npm run test:coverage",
     "test:unit": "node --test \"scripts/**/*.test.ts\"",
     "test:integration": "node --test test/integration/*.test.ts",
     "fixtures:validate": "node scripts/validate-fixtures.ts",
-    "verify": "npm run format:check && npm run lint && npm run typecheck && npm run architecture:check && npm run dependencies:check && npm test && npm run fixtures:validate",
+    "verify": "npm run format:check && npm run lint && npm run typecheck && npm run architecture:check && npm run dependencies:check && npm test && npm run fixtures:validate && npm run test:mutation",
     "review:pr": "node scripts/review-pr.ts",
     "architecture:check": "node scripts/check-architecture.ts",
     "dependencies:check": "knip --no-progress",
@@ -21,7 +21,10 @@
     "test:app": "jest --ci --runInBand",
     "expo:doctor": "expo-doctor",
     "expo:export": "expo export --platform all",
-    "verify:expo": "npm run expo:doctor && npm run expo:export"
+    "verify:expo": "npm run expo:doctor && npm run expo:export",
+    "test:coverage": "npm run test:coverage:harness && npm run test:app -- --coverage",
+    "test:coverage:harness": "node --test --experimental-test-coverage --test-coverage-include=scripts/fixer-patch.ts --test-coverage-include=scripts/review-policy.ts --test-coverage-include=scripts/validate-fixtures.ts --test-coverage-lines=98 --test-coverage-branches=95 --test-coverage-functions=100 \"scripts/**/*.test.ts\" \"test/integration/*.test.ts\"",
+    "test:mutation": "stryker run"
   },
   "dependencies": {
     "@expo/metro-runtime": "58.0.19",
@@ -40,9 +43,11 @@
   "devDependencies": {
     "@jest/globals": "30.5.2",
     "@react-native/jest-preset": "0.88.2",
+    "@stryker-mutator/core": "10.1.1",
     "@testing-library/react-native": "14.1.1",
     "@types/node": "24.19.5",
     "@types/react": "19.3.3",
+    "ajv": "8.20.0",
     "dependency-cruiser": "18.9.1",
     "expo-doctor": "1.21.9",
     "jest": "30.5.2",
@@ -56,7 +61,10 @@
   "overrides": {
     "glob@>=9 <14.0.6": "14.0.6",
     "minimatch@>=7 <11.0.10": "11.0.10",
-    "test-exclude@6": "7.0.2"
+    "test-exclude@6": "7.0.2",
+    "typed-rest-client@2.3.1": {
+      "qs": "6.16.1"
+    }
   },
   "engines": {
     "node": "^24.0.0"

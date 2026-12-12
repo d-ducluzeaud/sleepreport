@@ -101,3 +101,62 @@ test("rejects symlinks and protected settings in a Fixer patch", () => {
     });
   }
 });
+
+test("rejects empty or stale corrections before changing the index", () => {
+  fixture(
+    (dir) => writeFileSync(join(dir, "report.ts"), "export const total = 2;\n"),
+    (git, _controller, patch) => {
+      const head = git(["rev-parse", "HEAD"]).trim();
+      const before = git(["write-tree"]);
+      for (const empty of [null, "", " \n "]) {
+        assert.throws(() => stageFixerPatch(empty, head, git), /did not return a Git patch/);
+      }
+      assert.throws(() => stageFixerPatch(patch, "stale-head", git), /not at the reviewed commit/);
+      assert.equal(git(["write-tree"]), before);
+    },
+  );
+});
+
+test("does not overwrite existing staged work", () => {
+  fixture(
+    (dir) => writeFileSync(join(dir, "report.ts"), "export const total = 2;\n"),
+    (git, controller, patch) => {
+      const head = git(["rev-parse", "HEAD"]).trim();
+      writeFileSync(join(controller, "report.ts"), "export const total = 7;\n");
+      git(["add", "--", "report.ts"]);
+      assert.throws(() => stageFixerPatch(patch, head, git));
+      assert.equal(git(["show", ":report.ts"]), "export const total = 7;\n");
+    },
+  );
+});
+
+test("stages additions and deletions alongside edits", () => {
+  for (const [change, status] of [
+    [(dir: string) => writeFileSync(join(dir, "additional.ts"), "export const total = 2;\n"), "A"],
+    [(dir: string) => rmSync(join(dir, "report.ts")), "D"],
+  ] as const) {
+    fixture(change, (git, _controller, patch) => {
+      stageFixerPatch(patch, git(["rev-parse", "HEAD"]).trim(), git);
+      assert.match(git(["diff", "--cached", "--name-status"]), new RegExp(`^${status}\\t`));
+    });
+  }
+});
+
+test("keeps the original index when staged metadata is missing or malformed", () => {
+  fixture(
+    (dir) => writeFileSync(join(dir, "report.ts"), "export const total = 2;\n"),
+    (git, _controller, patch) => {
+      const head = git(["rev-parse", "HEAD"]).trim();
+      const before = git(["write-tree"]);
+      for (const metadata of ["", "unexpected\0", "metadata\0path\0unterminated"]) {
+        const gitWithBadMetadata: typeof git = (args, input, index) =>
+          args.includes("--raw") ? metadata : git(args, input, index);
+        assert.throws(
+          () => stageFixerPatch(patch, head, gitWithBadMetadata),
+          /unexpected staged patch format/,
+        );
+        assert.equal(git(["write-tree"]), before);
+      }
+    },
+  );
+});

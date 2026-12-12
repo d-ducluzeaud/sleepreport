@@ -1,8 +1,21 @@
-import { expect, test } from "@jest/globals";
+import { expect, jest, test } from "@jest/globals";
 import { render, screen } from "@testing-library/react-native";
+import { useColorScheme } from "react-native";
 import { HomeScreen } from "./home-screen";
 
-test("exposes the app name as a visible, accessible heading", async () => {
+jest.mock("react-native", () =>
+  Object.defineProperty(Object.create(jest.requireActual("react-native")), "useColorScheme", {
+    value: jest.fn(),
+  }),
+);
+
+test.each([
+  ["light", "#152239"],
+  ["dark", "#f3f6ff"],
+] as const)("exposes the app name as a visible heading in %s mode", async (scheme, color) => {
+  jest.mocked(useColorScheme).mockReturnValue(scheme);
   await render(<HomeScreen />);
-  expect(screen.getByRole("header", { name: "SleepReport" })).toBeVisible();
+  const heading = screen.getByRole("header", { name: "SleepReport" });
+  expect(heading).toBeVisible();
+  expect(heading).toHaveStyle({ color });
 });
