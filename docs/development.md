@@ -8,7 +8,7 @@ npm run verify
 npm run verify:expo
 ```
 
-`npm run verify` runs Oxfmt, Oxlint, strict TypeScript, architecture checks, Knip, unit and integration tests, and synthetic medical fixture validation. `npm run verify:expo` runs Expo Doctor and exports the iOS, Android and web bundles. Run `npm run format` to apply formatting. CI additionally runs actionlint, the dependency audit, and Gitleaks. Follow the [mobile architecture](architecture.md) and the [official Expo skills](expo-skills.md) for Expo-specific work.
+`npm run verify` runs `npm run verify:code` followed by mutation tests. `npm run verify:code` runs Oxfmt, Oxlint, strict TypeScript, architecture checks, Knip, unit and integration tests with coverage, and synthetic medical fixture validation. `npm run verify:expo` runs Expo Doctor and exports the iOS, Android and web bundles. Run `npm run format` to apply formatting. Follow the [mobile architecture](architecture.md) and the [official Expo skills](expo-skills.md) for Expo-specific work.
 
 ## iOS simulator smoke test
 
@@ -36,7 +36,7 @@ The simulator Release build includes the JavaScript bundle and runs without Metr
 
 `npm run test:mutation` runs Stryker against those three critical Node modules. The baseline tests must pass and the mutation score must be at least 85%. Check `coverage/mutation/mutation.json` for surviving mutants. Expand the configured scope and runner as new critical decisions are introduced. A surviving mutation that changes a security or medical validation decision needs a regression test before merge.
 
-Both gates run in the existing **Quality** CI job. An administrator can require that job in the rules for `main`.
+CI runs **Verification** and **Mutation tests** in parallel. **Verification** runs `npm run verify:code`, `npm run verify:expo`, the Expo skills check, and actionlint. **Mutation tests** runs `npm run test:mutation`. The required **Quality** check passes only when both jobs succeed. **Dependency audit** and **Secret scan** run independently and require separate evidence during the [manual rollout](github-settings.md).
 
 ## Start from a GitHub issue
 
@@ -50,7 +50,7 @@ npm run review:pr -- --exclusive-draft-control --trusted-ci-evidence <trusted-ev
 
 For a PR that originated outside GitHub, save the original acceptance criteria to a local Markdown file and run `npm run review:pr -- --exclusive-draft-control --trusted-ci-evidence <trusted-evidence.json> <PR-number> --requirements-file <file>`. The controller binds that run to the file contents.
 
-The controller accepts open draft, same-repository `codex/*` PRs against `main`. It waits up to 30 minutes per iteration for the three quality jobs and any other configured required CI checks, apart from the review evidence job. Fork PRs and failed CI go to maintainer triage. The Independent Reviewer reads the issue, complete diff, surrounding code, and GitHub check results in a new read-only Codex session. Each submitted report records the full base and head commit IDs, verdict, and findings.
+The controller accepts open draft, same-repository `codex/*` PRs against `main`. It waits up to 30 minutes per iteration for **Quality**, **Dependency audit**, **Secret scan**, and any other configured required CI checks, apart from the review evidence job. Fork PRs and failed CI go to maintainer triage. The Independent Reviewer reads the issue, complete diff, surrounding code, and GitHub check results in a new read-only Codex session. Each submitted report records the full base and head commit IDs, verdict, and findings.
 
 Actionable blockers on an eligible change trigger a fresh Fixer session. The controller checks that the correction is a child of the reviewed commit, protects the update with the expected remote head, waits for CI and starts a fresh independent review. It persists each attempt before invoking the Fixer and permits at most three attempts, including failed attempts. A successful third correction still receives review. CI failure, concurrent branch movement, protected changes with blockers, and security findings route to a maintainer.
 
