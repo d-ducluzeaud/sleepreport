@@ -13,8 +13,8 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  quality:
-    name: Quality
+  verification:
+    name: Verification
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -26,7 +26,7 @@ jobs:
           node-version-file: .node-version
           package-manager-cache: false
       - run: npm ci --ignore-scripts --no-audit
-      - run: npm run verify
+      - run: npm run verify:code
       - run: npm run verify:expo
         env:
           EXPO_NO_TELEMETRY: "1"
@@ -41,6 +41,37 @@ jobs:
           echo "8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8  $scanner/actionlint.tar.gz" | sha256sum --check
           tar -xzf "$scanner/actionlint.tar.gz" -C "$scanner" actionlint
           "$scanner/actionlint"
+
+  mutation:
+    name: Mutation tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+      - run: npm ci --ignore-scripts --no-audit
+      - run: npm run test:mutation
+
+  quality:
+    name: Quality
+    needs: [verification, mutation]
+    if: ${{ always() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Require both jobs to pass
+        env:
+          VERIFICATION_RESULT: ${{ needs.verification.result }}
+          MUTATION_RESULT: ${{ needs.mutation.result }}
+        run: |
+          printf 'Verification=%s Mutation=%s\n' "$VERIFICATION_RESULT" "$MUTATION_RESULT"
+          [[ "$VERIFICATION_RESULT" == success && "$MUTATION_RESULT" == success ]]
 
   dependency:
     name: Dependency audit
