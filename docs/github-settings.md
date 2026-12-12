@@ -13,3 +13,7 @@ A repository administrator applies these settings after the initial harness setu
 ## Commit signing
 
 Prefer verified SSH signatures for maintainer commits. If the repository will require signatures, provision a separate signing identity for the controller, enable commit signing in its trusted Git configuration, and verify a correction commit on GitHub before turning on the rule. Keep the signing key outside the Codex permission profile. GitHub evaluates signatures for commits introduced by a PR even when the final merge is a squash. [GitHub signature verification](https://docs.github.com/en/authentication/managing-commit-signature-verification/about-commit-signature-verification) · [Required signed commits](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets#require-signed-commits)
+
+## Unblock the first review
+
+Set `SLEEPREPORT_REVIEWER_ID` in Settings → Secrets and variables → Actions → Variables. Use the numeric ID of the account authorized to publish the controller report. For the bootstrap repository owner (`d-ducluzeaud`), this is `322582907`. Use a separate reporting identity with scoped rights for routine operation. Authenticate the dedicated review host as the configured identity, then run `npm run review:pr -- 1 --requirements-file <file>` with the original bootstrap requirements. A clean GitHub comment review from that run triggers the evidence workflow for PR #1. The repository still requires the separate human approval described above.

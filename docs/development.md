@@ -19,11 +19,13 @@ npm run verify
 npm run review:pr -- <PR-number> <issue-number>
 ```
 
+For a bootstrap PR that originated outside GitHub, save the original acceptance criteria to a local Markdown file and run `npm run review:pr -- <PR-number> --requirements-file <file>`. The controller binds that run to the file contents.
+
 The controller accepts open, same-repository `codex/*` PRs against `main`. It waits up to 30 minutes per iteration for the three quality jobs and any other configured required CI checks, apart from the review evidence job. Fork PRs and failed CI go to maintainer triage. The Independent Reviewer reads the issue, complete diff, surrounding code, and GitHub check results in a new read-only Codex session. Each submitted report records the full base and head commit IDs, verdict, and findings.
 
 Actionable blockers on an eligible change trigger a fresh Fixer session. The controller checks that the correction is a child of the reviewed commit, protects the update with the expected remote head, waits for CI and starts a fresh independent review. It persists each attempt before invoking the Fixer and permits at most three attempts, including failed attempts. A successful third correction still receives review. CI failure, concurrent branch movement, protected changes with blockers, and security findings route to a maintainer.
 
-Use one controller host per repository. The per-PR lock and run ledger live under `~/.local/state/sleepreport-review/`. A failed run can resume with the same issue, base, and head. For a stale lock, first verify the original process has exited. A new base or external push requires a maintainer to reconcile the ledger against GitHub and preserve the correction count. Keep the escalation details with the PR.
+Use one controller host per repository. The per-PR lock and run ledger live under `~/.local/state/sleepreport-review/`. A failed run can resume with the same requirements source, base, and head. For a stale lock, first verify the original process has exited. A new base or external push requires a maintainer to reconcile the ledger against GitHub and preserve the correction count. Keep the escalation details with the PR.
 
 ## Evidence and handoff
 

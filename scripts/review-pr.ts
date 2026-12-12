@@ -1,5 +1,14 @@
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import {
@@ -24,7 +33,7 @@ type Pull = {
   head: { ref: string; sha: string; repo: { full_name: string } | null };
 };
 type Check = { name: string; bucket: string; link: string; workflow: string };
-type State = { head: string; base: string; issue: string; attempts: number };
+type State = { head: string; base: string; requirements: string; attempts: number };
 
 function command(
   executable: string,
@@ -149,10 +158,19 @@ function agent(
   prompt: string,
   args: string[] = [],
 ): void {
+  const launcher = command("which", ["codex"]);
+  const codex = realpathSync(launcher);
+  const runtimePaths = new Set([cwd, launcher, codex, process.execPath]);
   // Paths are JSON-quoted because Codex parses overrides as TOML.
   const path = JSON.stringify(snapshot);
-  const filesystem =
-    '":root"="deny", ":minimal"="read", ":tmpdir"="deny", ":slash_tmp"="deny", "/proc"="deny"';
+  const filesystem = [
+    '":root"="deny"',
+    '":minimal"="read"',
+    '":tmpdir"="deny"',
+    '":slash_tmp"="deny"',
+    '"/proc"="deny"',
+    ...Array.from(runtimePaths, (entry) => `${JSON.stringify(entry)}="read"`),
+  ].join(", ");
   const permissions =
     mode === "read-only"
       ? `{extends=":read-only", filesystem={${filesystem}, ${path}="read"}, network={enabled=false}}`
@@ -166,7 +184,7 @@ function agent(
     GIT_CONFIG_GLOBAL: "/dev/null",
   };
   command(
-    "codex",
+    codex,
     [
       "-a",
       "never",
@@ -216,7 +234,29 @@ function report(
   return result.html_url;
 }
 
-async function run(number: string, issue: string): Promise<void> {
+type RequirementSource = { issue: string } | { file: string };
+
+function readRequirements(source: RequirementSource): {
+  title: string;
+  body: string | null;
+  key: string;
+} {
+  if ("file" in source) {
+    const body = readFileSync(source.file, "utf8");
+    if (!body.trim() || body.length > 65_536) {
+      throw new Error("Requirements file must contain 1–65,536 characters.");
+    }
+    const digest = createHash("sha256").update(body).digest("hex");
+    return { title: "Maintainer-provided requirements", body, key: `file:${digest}` };
+  }
+  const issue = github<{ title: string; body: string | null; pull_request?: unknown }>(
+    `repos/${repository}/issues/${source.issue}`,
+  );
+  if (issue.pull_request !== undefined) throw new Error("Requirements reference must be an issue.");
+  return { title: issue.title, body: issue.body, key: source.issue };
+}
+
+async function run(number: string, source: RequirementSource): Promise<void> {
   const directory = join(homedir(), ".local", "state", "sleepreport-review", number);
   const ledger = join(directory, "state.json");
   const lock = join(directory, "lock");
@@ -233,13 +273,14 @@ async function run(number: string, issue: string): Promise<void> {
       throw new Error("Escalation: could not identify the review publisher.");
     }
     let pr = readPull(number);
+    const requirement = readRequirements(source);
     let state: State;
     try {
       state = JSON.parse(readFileSync(ledger, "utf8")) as State;
     } catch (error) {
       if (!(error && typeof error === "object" && "code" in error && error.code === "ENOENT"))
         throw error;
-      state = { head: pr.head.sha, base: pr.base.sha, issue, attempts: 0 };
+      state = { head: pr.head.sha, base: pr.base.sha, requirements: requirement.key, attempts: 0 };
     }
     function save(): void {
       writeFileSync(join(directory, "state.next"), JSON.stringify(state), {
@@ -250,7 +291,7 @@ async function run(number: string, issue: string): Promise<void> {
     if (
       state.head !== pr.head.sha ||
       state.base !== pr.base.sha ||
-      state.issue !== issue ||
+      state.requirements !== requirement.key ||
       !Number.isInteger(state.attempts) ||
       state.attempts < 0 ||
       state.attempts > maxCorrections
@@ -258,13 +299,6 @@ async function run(number: string, issue: string): Promise<void> {
       throw new Error("Escalation: PR head or correction count does not match the run ledger.");
     }
     save();
-    const requirement = github<{
-      title: string;
-      body: string | null;
-      pull_request?: unknown;
-    }>(`repos/${repository}/issues/${issue}`);
-    if (requirement.pull_request !== undefined)
-      throw new Error("Requirements reference must be an issue.");
     scratch = mkdtempSync(join(directory, "work-"));
     const snapshot = join(scratch, "snapshot");
     const agentContext = join(scratch, "review-context");
@@ -392,13 +426,21 @@ Findings data: ${JSON.stringify(review.findings.filter((finding) => finding.seve
   }
 }
 
-const [number, issue, ...extra] = process.argv.slice(2);
-if (!number || !issue || !/^[1-9]\d*$/.test(number) || !/^[1-9]\d*$/.test(issue) || extra.length) {
-  console.error("Usage: npm run review:pr -- <PR number> <issue number>");
+const [number, option, argument, ...extra] = process.argv.slice(2);
+const source =
+  option === "--requirements-file" && argument && extra.length === 0
+    ? { file: argument }
+    : option && /^[1-9]\d*$/.test(option) && argument === undefined
+      ? { issue: option }
+      : undefined;
+if (!number || !/^[1-9]\d*$/.test(number) || !source) {
+  console.error(
+    "Usage: npm run review:pr -- <PR number> <issue number> | <PR number> --requirements-file <file>",
+  );
   process.exitCode = 1;
 } else {
   try {
-    await run(number, issue);
+    await run(number, source);
   } catch (error) {
     console.error(error instanceof Error ? error.message : "Escalation: review loop failed.");
     process.exitCode = 1;
