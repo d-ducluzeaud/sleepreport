@@ -10,6 +10,26 @@ npm run verify:expo
 
 `npm run verify` runs Oxfmt, Oxlint, strict TypeScript, architecture checks, Knip, unit and integration tests, and synthetic medical fixture validation. `npm run verify:expo` runs Expo Doctor and exports the iOS, Android and web bundles. Run `npm run format` to apply formatting. CI additionally runs actionlint, the dependency audit, and Gitleaks. Follow the [mobile architecture](architecture.md) and the [official Expo skills](expo-skills.md) for Expo-specific work.
 
+## iOS simulator smoke test
+
+Run this check on macOS with Xcode, an iOS Simulator runtime, CocoaPods and Node.js 24. Build from the commit under test in a disposable checkout because Expo prebuild generates native files and can update package metadata. Use a dedicated booted iPhone simulator with synthetic data only. Copy its UUID from `xcrun simctl list devices booted`.
+
+```sh
+npm ci --ignore-scripts
+./node_modules/.bin/expo prebuild --platform ios --no-install --template ./node_modules/expo/template.tgz
+pod install --project-directory=ios
+
+IOS_SIMULATOR_UUID='<UUID of the dedicated booted iPhone simulator>'
+IOS_SMOKE_BUILD="$(mktemp -d)"
+xcodebuild -workspace ios/SleepReport.xcworkspace -scheme SleepReport \
+  -configuration Release -destination "id=$IOS_SIMULATOR_UUID" \
+  -derivedDataPath "$IOS_SMOKE_BUILD" CODE_SIGNING_ALLOWED=NO build
+bash scripts/ios-simulator-smoke.sh "$IOS_SIMULATOR_UUID" \
+  "$IOS_SMOKE_BUILD/Build/Products/Release-iphonesimulator/SleepReport.app"
+```
+
+The simulator Release build includes the JavaScript bundle and runs without Metro or Apple developer credentials. The smoke check installs the app, launches it, and uses Apple Vision to check for the visible `SleepReport` heading on the home screen. It checks up to 15 screenshots, removes them on exit, and exits nonzero if the heading never appears or a tool fails. Record the commit, simulator runtime and result in the draft PR.
+
 ## Test coverage and mutation
 
 `npm run test:coverage` checks the app with Jest and the critical Node modules with Node's test runner. The app gate requires 90% for each of lines, statements, branches and functions. The Node gate requires 98% of lines, 95% of branches and 100% of functions across the fixture validator, review policy and Fixer patch staging. The reports describe these scopes; operating the full review controller and exercising native device behavior require separate validation.

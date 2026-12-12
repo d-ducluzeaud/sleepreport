@@ -1,0 +1,44 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+if [[ $# -ne 2 || ! $1 =~ ^[[:xdigit:]]{8}-[[:xdigit:]]{4}-[[:xdigit:]]{4}-[[:xdigit:]]{4}-[[:xdigit:]]{12}$ ]]; then
+  printf 'Usage: %s <booted-simulator-UUID> <path-to-SleepReport.app>\n' "$0" >&2
+  exit 2
+fi
+
+if [[ $2 != *.app || ! -f "$2/Info.plist" ]]; then
+  printf 'Expected a built simulator .app bundle with Info.plist.\n' >&2
+  exit 2
+fi
+
+simulator="$1"
+app="$(cd -- "$2" && pwd -P)"
+bundle_id="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.plist")"
+script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
+work="$(mktemp -d)"
+trap 'rm -rf "$work"' EXIT
+
+xcrun swiftc -module-cache-path "$work/module-cache" \
+  "$script_dir/ios-simulator-heading.swift" -o "$work/check-heading"
+xcrun simctl install "$simulator" "$app"
+xcrun simctl launch --terminate-running-process "$simulator" "$bundle_id"
+
+for ((attempt = 1; attempt <= 15; attempt++)); do
+  xcrun simctl io "$simulator" screenshot "$work/home.png" >/dev/null 2>&1 || {
+    printf 'Could not capture the simulator display.\n' >&2
+    exit 2
+  }
+  if "$work/check-heading" "$work/home.png"; then
+    printf 'iOS simulator smoke passed: SleepReport heading is visible.\n'
+    exit 0
+  else
+    status=$?
+    [[ $status -eq 1 ]] || exit "$status"
+  fi
+  if [[ $attempt -lt 15 ]]; then
+    sleep 1
+  fi
+done
+
+printf 'iOS simulator smoke failed: SleepReport heading never appeared.\n' >&2
+exit 1
