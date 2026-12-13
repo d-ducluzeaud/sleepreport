@@ -20,6 +20,7 @@ jobs:
       contents: read
       pull-requests: read
     outputs:
+      attempt: ${{ steps.revision.outputs.attempt }}
       head: ${{ steps.revision.outputs.head }}
       base: ${{ steps.revision.outputs.base }}
       pull_request: ${{ steps.revision.outputs.pull_request }}
@@ -53,6 +54,9 @@ jobs:
           import { selectIosPilotRevision } from './scripts/ios-pilot-revision.ts';
 
           const env = process.env;
+          const attempt = env.GITHUB_RUN_ATTEMPT ?? '';
+          if (!/^[1-9][0-9]*$/u.test(attempt)) throw new Error('Invalid workflow run attempt.');
+
           const revision = selectIosPilotRevision({
             main: env.GITHUB_SHA,
             repositoryId: env.GITHUB_REPOSITORY_ID,
@@ -64,20 +68,33 @@ jobs:
             }))
           );
           appendFileSync(env.GITHUB_OUTPUT,
-            `head=${revision.head}\nbase=${revision.base}\npull_request=${revision.pullRequest}\n`);
+            `attempt=${attempt}\nhead=${revision.head}\nbase=${revision.base}\npull_request=${revision.pullRequest}\n`);
           JS
 
   smoke:
     name: iOS Simulator Pilot (advisory)
     needs: preflight
     concurrency:
-      group: ios-pilot-${{ github.ref }}-${{ needs.preflight.outputs.pull_request || 'main' }}
+      group: >-
+        ios-pilot-${{ github.ref }}-${{ needs.preflight.outputs.attempt == github.run_attempt
+        && format('candidate-{0}', needs.preflight.outputs.pull_request || 'main')
+        || format('stale-{0}', github.run_id) }}
       cancel-in-progress: true
-    runs-on: macos-26
+    # A partial rerun can inherit old outputs. Fail it before spending macOS time.
+    runs-on: ${{ needs.preflight.outputs.attempt == github.run_attempt && 'macos-26' || 'ubuntu-24.04' }}
     timeout-minutes: 30
     permissions:
       contents: read
     steps:
+      - name: Require current preflight attempt
+        env:
+          PILOT_PREFLIGHT_ATTEMPT: ${{ needs.preflight.outputs.attempt }}
+        shell: bash
+        run: |
+          if [[ -z "$PILOT_PREFLIGHT_ATTEMPT" || "$PILOT_PREFLIGHT_ATTEMPT" != "$GITHUB_RUN_ATTEMPT" ]]; then
+            echo "This attempt has no current preflight result. Re-run all workflow jobs."
+            exit 1
+          fi
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           ref: ${{ github.sha }}
