@@ -23,7 +23,7 @@ function runPilot(t: TestContext, failure?: "build" | "smoke") {
   const candidate = join(work, "candidate");
   mkdirSync(candidate);
   const script = join(work, "ios-simulator-pilot.sh");
-  copyFileSync(new URL("./ios-simulator-pilot.sh", import.meta.url), script);
+  copyFileSync(new URL("../../scripts/ios-simulator-pilot.sh", import.meta.url), script);
   writeFileSync(join(work, "ios-simulator-heading.swift"), "");
   writeFileSync(
     join(work, "ios-simulator-smoke.sh"),
