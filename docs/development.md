@@ -30,11 +30,29 @@ bash scripts/ios-simulator-smoke.sh "$IOS_SIMULATOR_UUID" \
 
 The simulator Release build includes the JavaScript bundle and runs without Metro or Apple developer credentials. The smoke check installs the app, launches it, and uses Apple Vision to check for the visible `SleepReport` heading on the home screen, then verifies that the launched app process is still running. It checks up to 15 screenshots, removes them on exit, and exits nonzero if the heading never appears or a tool fails. Record the commit, simulator runtime and result in the draft PR.
 
+## Manual iOS simulator pilot
+
+Dispatch `iOS Simulator Pilot` from protected `main` after the workflow is present on the default branch. A maintainer with repository write access can run the exact dispatched `main` commit as a baseline or supply both inputs for an open pull request from this repository targeting `main`.
+
+```sh
+gh workflow run ios-simulator-pilot.yml --ref main
+
+# Replace the PR number and SHA with the exact candidate you want to test.
+gh workflow run ios-simulator-pilot.yml --ref main \
+  -f pull_request=123 -f expected_head='<full PR head SHA>'
+```
+
+The preflight resolves and records the exact head and base before the macOS job checks out the source. It rejects a stale head, a fork, an incomplete input pair, or an unexpected dispatch ref. The hosted runner uses a dedicated simulator and builds a fresh Release bundle from the selected commit. It also runs the wrong-bundle regression and installs the archived app whose SHA-256 digest it records. Record the controlled app-exit regression when validating the smoke procedure for future promotion.
+
+Use the Actions run link in the PR as advisory evidence. The run is associated with its dispatch ref and records the candidate SHAs separately. Keep the pilot out of required checks and independent-review enforcement. Candidate code runs in the isolated hosted job and can influence its own output. Treat the results as pilot measurements. [ADR 0003](adr/0003-ios-simulator-verification.md) · [Manual workflow dispatch](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/manually-run-a-workflow)
+
+Record the runner image, Xcode, CocoaPods, simulator, artifact digest and build and test durations from the summary. Use the job timestamps to record time waiting for the macOS job after preflight and use the run attempt number to track retries. Collect representative results and agree a reliability and duration budget before proposing a required check.
+
 ## Test coverage and mutation
 
-`npm run test:coverage` checks the app with Jest and the critical Node modules with Node's test runner. The app gate requires 90% for each of lines, statements, branches and functions. The Node gate requires 98% of lines, 95% of branches and 100% of functions across the fixture validator, review policy and Fixer patch staging. The reports describe these scopes; operating the full review controller and exercising native device behavior require separate validation.
+`npm run test:coverage` checks the app with Jest and the critical Node modules with Node's test runner. The app gate requires 90% for each of lines, statements, branches and functions. The Node gate requires 98% of lines, 95% of branches and 100% of functions across the fixture validator, review policy, Fixer patch staging, and iOS pilot revision selector. The reports describe these scopes; operating the full review controller and exercising native device behavior require separate validation.
 
-`npm run test:mutation` runs Stryker against those three critical Node modules. The baseline tests must pass and the mutation score must be at least 85%. Check `coverage/mutation/mutation.json` for surviving mutants. Expand the configured scope and runner as new critical decisions are introduced. A surviving mutation that changes a security or medical validation decision needs a regression test before merge.
+`npm run test:mutation` runs Stryker against those critical Node modules. The baseline tests must pass and the mutation score must be at least 85%. Check `coverage/mutation/mutation.json` for surviving mutants. Expand the configured scope and runner as new critical decisions are introduced. A surviving mutation that changes a security or medical validation decision needs a regression test before merge.
 
 CI runs **Verification** and **Mutation tests** in parallel. **Verification** runs `npm run verify:code`, `npm run verify:expo`, the Expo skills check, and actionlint. **Mutation tests** runs `npm run test:mutation`. The required **Quality** check passes only when both jobs succeed. **Dependency audit** and **Secret scan** run independently and require separate evidence during the [manual rollout](github-settings.md).
 

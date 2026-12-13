@@ -4,7 +4,7 @@
     "command": "node --test \"scripts/**/*.test.ts\" test/integration/validate-fixtures.test.ts"
   },
   "coverageAnalysis": "off",
-  "mutate": ["scripts/{fixer-patch,review-policy,validate-fixtures}.ts"],
+  "mutate": ["scripts/{fixer-patch,ios-pilot-revision,review-policy,validate-fixtures}.ts"],
   "concurrency": 4,
   "reporters": ["clear-text", "progress", "json"],
   "jsonReporter": {
