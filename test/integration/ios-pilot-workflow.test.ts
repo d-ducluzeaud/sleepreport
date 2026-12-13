@@ -2,48 +2,72 @@ import assert from "node:assert/strict";
 import { spawnSync, type SpawnSyncReturns } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
+import { parse } from "yaml";
 
-const workflow = readFileSync(
+type Step = { run?: string; uses?: string };
+type PilotWorkflow = {
+  on: unknown;
+  permissions: unknown;
+  jobs: Record<string, { "runs-on": string; steps: Step[] }>;
+};
+
+const workflowSource = readFileSync(
   new URL("../../.github/workflows/ios-simulator-pilot.yml", import.meta.url),
   "utf8",
 );
-const [job, steps, extraSteps] = workflow.split("\n    steps:\n");
-assert.ok(job && steps && extraSteps === undefined);
+const workflow: PilotWorkflow = parse(workflowSource);
+const job = workflow.jobs.smoke;
+assert.ok(job);
 
-const [beforeFirstStep, guard, checkout] = steps.split(/^ {6}- /mu);
-assert.equal(beforeFirstStep, "");
-assert.ok(guard && checkout);
+function assertGuardBeforeCheckout(steps: Step[]): void {
+  const [guard, checkout] = steps;
+  assert.ok(guard && checkout);
+  assert.ok(guard.run);
 
-// Keep the guard synchronous so checkout inherits the job's default success condition.
-const guardScript =
-  /^name: Require exact protected main\n        shell: bash\n        run: \|\n((?: {10}[^\n]*\n)+)$/u.exec(
-    guard,
-  )?.[1];
-assert.ok(
-  guardScript,
-  "The first step must run the foreground guard with default failure handling",
-);
+  // The foreground guard must fail the step so checkout inherits the default success condition.
+  assert.deepEqual(guard, { name: "Require exact protected main", shell: "bash", run: guard.run });
+  assert.equal(
+    steps.filter((step) => step.uses?.toLowerCase().startsWith("actions/checkout@")).length,
+    1,
+    "The pilot must contain exactly one checkout",
+  );
+  assert.match(checkout.uses ?? "", /^actions\/checkout@[0-9a-f]{40}$/u);
+  assert.deepEqual(checkout, {
+    uses: checkout.uses,
+    with: { ref: "${{ github.sha }}", "persist-credentials": false },
+  });
+}
 
 test("runs the mandatory guard before the sole checkout of the manual protected-main workflow", () => {
-  assert.match(workflow, /^on: workflow_dispatch\n\npermissions: \{\}$/mu);
-  assert.match(
-    job,
-    /^    runs-on: >-\n      \$\{\{ github\.repository == 'd-ducluzeaud\/sleepreport' && github\.ref == 'refs\/heads\/main'\n      && github\.ref_protected && github\.sha == github\.workflow_sha && 'macos-26' \|\| 'ubuntu-24\.04' \}\}$/mu,
+  assert.equal(workflow.on, "workflow_dispatch");
+  assert.deepEqual(workflow.permissions, {});
+  assert.deepEqual(Object.keys(workflow.jobs), ["smoke"]);
+  assert.equal(
+    job["runs-on"],
+    "${{ github.repository == 'd-ducluzeaud/sleepreport' && github.ref == 'refs/heads/main' && github.ref_protected && github.sha == github.workflow_sha && 'macos-26' || 'ubuntu-24.04' }}",
   );
-  assert.equal(workflow.match(/uses: actions\/checkout@/gu)?.length, 1);
-  assert.match(
-    checkout,
-    /^uses: actions\/checkout@[0-9a-f]{40}(?: #[^\n]*)?\n        with:\n          ref: \$\{\{ github\.sha \}\}\n          persist-credentials: false\n$/u,
-    "The checkout must use the default success condition and leave credentials out",
+  assertGuardBeforeCheckout(job.steps);
+  assert.ok(
+    job.steps.some(
+      (step) => step.run === 'bash scripts/ios-simulator-pilot.sh "$PWD" "$GITHUB_SHA"',
+    ),
   );
-  assert.match(
-    workflow,
-    /^        run: bash scripts\/ios-simulator-pilot\.sh "\$PWD" "\$GITHUB_SHA"$/mu,
+  assert.doesNotMatch(JSON.stringify(workflow), /\b(?:inputs|needs|secrets)\b/u);
+});
+
+test("rejects an additional checkout with an override even when its YAML keys are quoted", () => {
+  const changed: PilotWorkflow = parse(
+    workflowSource +
+      `      - "uses": "actions/checkout@${"a".repeat(40)}"\n        "if": always()\n`,
   );
-  assert.doesNotMatch(workflow, /\b(?:inputs|needs|secrets)\b/u);
+  const changedJob = changed.jobs.smoke;
+  assert.ok(changedJob);
+  assert.throws(() => assertGuardBeforeCheckout(changedJob.steps), /exactly one checkout/u);
 });
 
 test("rejects a foreign repository, a different or unprotected ref, and a mismatched workflow SHA before checkout", () => {
+  const guardScript = job.steps[0]?.run;
+  assert.ok(guardScript);
   const sha = "a".repeat(64);
   const baseline = {
     GITHUB_REPOSITORY: "d-ducluzeaud/sleepreport",
