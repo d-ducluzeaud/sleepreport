@@ -38,7 +38,7 @@ Dispatch `iOS Simulator Pilot` from protected `main` after the workflow is prese
 gh workflow run ios-simulator-pilot.yml --ref main
 ```
 
-The hosted pilot uses a single checkout of the exact protected-main commit for the workflow, build and smoke tooling. It accepts no PR, SHA or artifact input. The runner condition sends rejected sources to Ubuntu. A case-sensitive guard checks the protected ref and exact SHA before checkout. Review unmerged iOS changes with the local procedure above. A hosted mode for unmerged code would need separate execution environments for building and verification, with only a validated artifact and its provenance crossing that boundary. [ADR 0003](adr/0003-ios-simulator-verification.md) · [Manual workflow dispatch](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/manually-run-a-workflow)
+The hosted pilot uses a single checkout of the exact protected-main commit for the workflow, build and smoke tooling. It accepts no PR, SHA or artifact input. If the GitHub runner condition rejects the source, the guard runs on Ubuntu. GitHub compares strings case-insensitively when selecting the runner. The Bash guard checks the repository and protected ref case-sensitively and verifies the exact SHA before checkout on either runner. Review unmerged iOS changes with the local procedure above. A hosted mode for unmerged code would need separate execution environments for building and verification, with only a validated artifact and its provenance crossing that boundary. [ADR 0003](adr/0003-ios-simulator-verification.md) · [Manual workflow dispatch](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/manually-run-a-workflow)
 
 The hosted runner uses a dedicated simulator and builds a fresh Release app. It tests rejection of a wrong bundle before Xcode, then installs the archived app whose SHA-256 digest it records. The local PR #3 validation also confirmed that stopping the app immediately after genuine heading recognition made the smoke check fail. Repeat this controlled exit on the pilot before proposing a required check. [Local smoke review](https://github.com/d-ducluzeaud/sleepreport/pull/3#pullrequestreview-6316229663)
 
@@ -48,7 +48,7 @@ Reruns use the original dispatch SHA. Dispatch again to test the current `main`.
 
 The local pilot passed on iPhone 16 Pro with iOS 18.6, Xcode 27.2 and CocoaPods 1.17.0. It built the protected-main baseline `3356010abd9b0580b887b667a5c82f10786aa464a8b49e786707799f3a9df17c` with the native driver from draft `de9fd6e27ace52ca99db7812bc761dd08f7719cac45b316cd707f14a548a1cdd`. The driver and smoke tooling are byte-identical to the current pilot. The wrong-bundle regression passed before Xcode, and the fresh Release archive installed and passed the title and live PID checks. The local run took 453 s, including 288 s building and 46 s for the smoke check. The installed archive SHA-256 was `af475e56a5ccd921609c5602cce901b1818815f7a8ee57410dab4cf1fa769ffc`.
 
-The local result verifies the native tooling. The first hosted run and a rerun of the exact baseline SHA await default-branch activation.
+The local result verifies the native tooling. After default-branch activation, record the SHA selected by the first hosted dispatch and verify that a rerun uses that same SHA.
 
 ### Hosted pilot measurements
 
