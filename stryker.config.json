@@ -18,6 +18,7 @@
   "ignorePatterns": [
     "**",
     "!scripts/**/*.ts",
+    "!scripts/ios-simulator-pilot.sh",
     "!scripts/ios-simulator-smoke.sh",
     "!app.json",
     "!test/integration/validate-fixtures.test.ts",

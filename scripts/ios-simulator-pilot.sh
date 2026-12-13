@@ -29,7 +29,7 @@ fi
 script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
 scratch="$(mktemp -d "${RUNNER_TEMP:-${TMPDIR:-/tmp}}/sleepreport-pilot.XXXXXX")"
 simulator=
-stage_start=$SECONDS
+pilot_start=$SECONDS
 
 finish() {
   local status=$?
@@ -43,10 +43,10 @@ finish() {
   fi
   rm -rf -- "$scratch"
   if [[ $status -eq 0 ]]; then
-    printf '\nResult: passed (%s s total).\n' "$((SECONDS - stage_start))" >> "$summary"
+    printf '\nResult: passed (%s s total).\n' "$((SECONDS - pilot_start))" >> "$summary"
   else
     printf '\nResult: failed (%s s total). See the failed stage in the job log.\n' \
-      "$((SECONDS - stage_start))" >> "$summary"
+      "$((SECONDS - pilot_start))" >> "$summary"
   fi
   exit "$status"
 }
@@ -54,17 +54,48 @@ trap finish EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
+# Keep command output on the private stage log (stderr). Only counters reach stdout.
+run_command() {
+  if [[ $1 != xcodebuild ]]; then
+    "$@" >&2
+    return
+  fi
+  # The foreground pipeline shares the build lifetime. pipefail preserves Xcode failures.
+  "$@" 2>&1 | node --input-type=commonjs -e '
+    const lines = require("node:readline").createInterface({ input: process.stdin });
+    const start = performance.now();
+    let compile = 0, link = 0, script = 0;
+    function report() {
+      const elapsed = Math.floor((performance.now() - start) / 1000);
+      console.log(`Xcode progress (${elapsed} s): compile=${compile} link=${link} script=${script}`);
+    }
+    const timer = setInterval(report, 60000);
+    lines.on("line", line => {
+      if (/^(CompileC|SwiftCompile|CompileSwift) /.test(line)) compile++;
+      else if (line.startsWith("Ld ")) link++;
+      else if (line.startsWith("PhaseScriptExecution ")) script++;
+    });
+    lines.on("close", () => {
+      clearInterval(timer);
+      report();
+    });
+    process.stdin.pipe(process.stderr);
+  '
+}
+
 run_stage() {
   local label="$1" started=$SECONDS
   shift
-  printf '%s\n' "$label"
-  if ! "$@" > "$scratch/stage.log" 2>&1; then
+  printf 'Starting: %s (%s s total)\n' "$label" "$((started - pilot_start))"
+  if ! run_command "$@" 2> "$scratch/stage.log"; then
+    printf 'Failed: %s (%s s, %s s total)\n' "$label" "$((SECONDS - started))" "$((SECONDS - pilot_start))"
     printf '\nFailed: %s (%s s)\n' "$label" "$((SECONDS - started))" >> "$summary"
     if [[ ${GITHUB_ACTIONS:-false} != true ]]; then
       tail -n 30 "$scratch/stage.log" >&2
     fi
     fail "$label failed. Reproduce in a disposable checkout for detailed diagnostics."
   fi
+  printf 'Finished: %s (%s s, %s s total)\n' "$label" "$((SECONDS - started))" "$((SECONDS - pilot_start))"
   printf -- '- %s: %s s\n' "$label" "$((SECONDS - started))" >> "$summary"
 }
 
@@ -132,7 +163,8 @@ xcrun simctl boot "$simulator"
   run_stage 'Wait for dedicated simulator' xcrun simctl bootstatus "$simulator" -b
   run_stage 'Build simulator Release' xcodebuild -workspace ios/SleepReport.xcworkspace \
     -scheme SleepReport -configuration Release -destination "id=$simulator" \
-    -derivedDataPath "$scratch/derived" CODE_SIGNING_ALLOWED=NO build
+    -derivedDataPath "$scratch/derived" CODE_SIGNING_ALLOWED=NO \
+    ONLY_ACTIVE_ARCH=YES DEBUG_INFORMATION_FORMAT=dwarf build
 )
 
 app="$scratch/derived/Build/Products/Release-iphonesimulator/SleepReport.app"
