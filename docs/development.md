@@ -44,15 +44,21 @@ The hosted runner uses a dedicated simulator and builds a fresh Release app. It 
 
 Reruns use the original dispatch SHA. Dispatch again to test the current `main`. Build dependencies and the verifier share the hosted runner, so use the result as advisory pilot evidence. Keep the pilot out of required checks and independent-review enforcement. [GitHub reruns](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/re-run-workflows-and-jobs)
 
+### Diagnosing a slow build
+
+The pilot builds Release for the dedicated simulator's active architecture only (`ONLY_ACTIVE_ARCH=YES`). It keeps DWARF debug information and skips the separate dSYM bundle (`DEBUG_INFORMATION_FORMAT=dwarf`). Use these overrides only for this simulator check. Keep distribution builds and their symbol files unchanged. [Xcode build settings](https://developer.apple.com/documentation/xcode/build-settings-reference)
+
+Read the stage start and finish times in the job log if cancellation prevents the summary from being published. During Xcode, the pilot reports elapsed time and cumulative counts of compile, link and script messages every minute and at the end of the stream. Counts are approximate. A single long operation can leave them unchanged. Use the exit status and smoke assertions to determine success. Keep raw build logs and screenshots off GitHub.
+
+The [first hosted baseline](https://github.com/d-ducluzeaud/sleepreport/actions/runs/49172981571/attempts/1) selected protected main `a87efc48c04b504496260df7cdb2c0c4de4286b5e0d091311a159bdc6f38e70a`. The runner started after 4 s. Release compilation began 8 min 04 s after dispatch and was still running 22 min 13 s later when the 30-minute job timeout cancelled it. Total elapsed time including cleanup was 31 min 11 s. Installation and launch were never reached. Keep this failed sample in the record. After merging pilot changes, use a fresh dispatch to measure them and record the selected SHA. Verify repeatability on that SHA before considering promotion.
+
 ### Local pilot evidence
 
-The local pilot passed on iPhone 16 Pro with iOS 18.6, Xcode 27.2 and CocoaPods 1.17.0. It built the protected-main baseline `3356010abd9b0580b887b667a5c82f10786aa464a8b49e786707799f3a9df17c` with the native driver from draft `de9fd6e27ace52ca99db7812bc761dd08f7719cac45b316cd707f14a548a1cdd`. The driver and smoke tooling are byte-identical to the current pilot. The wrong-bundle regression passed before Xcode, and the fresh Release archive installed and passed the title and live PID checks. The local run took 453 s, including 288 s building and 46 s for the smoke check. The installed archive SHA-256 was `af475e56a5ccd921609c5602cce901b1818815f7a8ee57410dab4cf1fa769ffc`.
-
-The local result verifies the native tooling. After default-branch activation, record the SHA selected by the first hosted dispatch and verify that a rerun uses that same SHA.
+The local pilot passed on iPhone 16 Pro with iOS 18.6, Xcode 27.2 and CocoaPods 1.17.0. It built the protected-main baseline `3356010abd9b0580b887b667a5c82f10786aa464a8b49e786707799f3a9df17c` with the native driver from draft `de9fd6e27ace52ca99db7812bc761dd08f7719cac45b316cd707f14a548a1cdd`. This historical run predates the simulator-specific build settings and timing diagnostics. The wrong-bundle regression passed before Xcode, and the fresh Release archive installed and passed the title and live PID checks. The local run took 453 s, including 288 s building and 46 s for the smoke check. The installed archive SHA-256 was `af475e56a5ccd921609c5602cce901b1818815f7a8ee57410dab4cf1fa769ffc`.
 
 ### Hosted pilot measurements
 
-Agree on the sample and budgets before the first hosted dispatch and record the agreement in the pilot PR. The proposed sample is the first baseline and two representative protected `main` revisions after merging changes to iOS build configuration and startup or the home route. The proposed budgets are up to 5 minutes waiting for macOS, up to 25 minutes total per run, and at most one infrastructure retry across the three planned runs. Count rejected dispatches and negative smoke cases separately. These budgets guide evaluation of the advisory pilot.
+The maintainer agreed to the [sample and budgets in PR #6](https://github.com/d-ducluzeaud/sleepreport/pull/6) before the first hosted dispatch. The sample is the first baseline and two representative protected `main` revisions after merging changes to iOS build configuration and startup or the home route. The budgets are up to 5 minutes waiting for macOS, up to 25 minutes total per run, and at most one infrastructure retry across the three planned runs. Count rejected dispatches and negative smoke cases separately. These budgets guide evaluation of the advisory pilot.
 
 Record the runner image, Xcode, CocoaPods, simulator, artifact digest, and build and test durations from each summary. Read the job timestamps and workflow run attempt to measure queue time, total duration, and retries. Evaluate the sample against the agreed budgets before proposing any required check.
 
