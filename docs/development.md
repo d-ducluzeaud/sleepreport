@@ -48,7 +48,17 @@ Use **Re-run all jobs** to repeat the preflight for the same dispatch, or dispat
 
 Use the Actions run link in the PR as advisory evidence. The run is associated with its dispatch ref and records the candidate SHAs separately. Keep the pilot out of required checks and independent-review enforcement. Candidate code runs in the isolated hosted job and can influence its own output. Treat the results as pilot measurements. [ADR 0003](adr/0003-ios-simulator-verification.md) · [Manual workflow dispatch](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/manually-run-a-workflow)
 
-Record the runner image, Xcode, CocoaPods, simulator, artifact digest and build and test durations from the summary. Use the job timestamps to record time waiting for the macOS job after preflight and use the run attempt number to track retries. Collect representative results and agree a reliability and duration budget before proposing a required check.
+### Local pilot evidence
+
+The local pilot passed on iPhone 16 Pro with iOS 18.6, Xcode 27.2 and CocoaPods 1.17.0. It built the protected-main baseline `3356010abd9b0580b887b667a5c82f10786aa464a8b49e786707799f3a9df17c` with the native driver from draft `de9fd6e27ace52ca99db7812bc761dd08f7719cac45b316cd707f14a548a1cdd`. The driver and smoke tooling are byte-identical to the current pilot. The wrong-bundle regression passed before Xcode, and the fresh Release archive installed and passed the title and live PID checks. The local run took 453 s, including 288 s building and 46 s for the smoke check. The installed archive SHA-256 was `af475e56a5ccd921609c5602cce901b1818815f7a8ee57410dab4cf1fa769ffc`.
+
+The first hosted macOS run and the hosted test of retry routing both await default-branch activation. During activation, run the baseline and check that a retry of the native job alone fails on Ubuntu before checkout. Re-run all jobs to confirm preflight runs again.
+
+### Hosted pilot measurements
+
+Agree on the sample and budgets before the first hosted dispatch and record the agreement in the pilot PR. The proposed sample is a baseline on protected `main` and two representative same-repository PR revisions as they become available, one affecting iOS build configuration and one affecting startup or the home route. The proposed budgets are up to 5 minutes waiting for macOS after preflight, up to 25 minutes total per run, and at most one infrastructure retry across the three planned runs. Count deliberately rejected retries and the negative smoke cases separately. These budgets guide evaluation of the advisory pilot.
+
+Record the runner image, Xcode, CocoaPods, simulator, artifact digest, and build and test durations from each summary. Read the job timestamps and workflow run attempt to measure queue time, total duration, and retries. Evaluate the sample against the agreed budgets before proposing any required check.
 
 ## Test coverage and mutation
 
