@@ -30,11 +30,37 @@ bash scripts/ios-simulator-smoke.sh "$IOS_SIMULATOR_UUID" \
 
 The simulator Release build includes the JavaScript bundle and runs without Metro or Apple developer credentials. The smoke check installs the app, launches it, and uses Apple Vision to check for the visible `SleepReport` heading on the home screen, then verifies that the launched app process is still running. It checks up to 15 screenshots, removes them on exit, and exits nonzero if the heading never appears or a tool fails. Record the commit, simulator runtime and result in the draft PR.
 
+## Manual iOS simulator pilot
+
+Dispatch `iOS Simulator Pilot` from protected `main` after the workflow is present on the default branch. A maintainer with repository write access can run the exact commit selected by the dispatch.
+
+```sh
+gh workflow run ios-simulator-pilot.yml --ref main
+```
+
+The hosted pilot uses a single checkout of the exact protected-main commit for the workflow, build and smoke tooling. It accepts no PR, SHA or artifact input. If the GitHub runner condition rejects the source, the guard runs on Ubuntu. GitHub compares strings case-insensitively when selecting the runner. The Bash guard checks the repository and protected ref case-sensitively and verifies the exact SHA before checkout on either runner. Review unmerged iOS changes with the local procedure above. A hosted mode for unmerged code would need separate execution environments for building and verification, with only a validated artifact and its provenance crossing that boundary. [ADR 0003](adr/0003-ios-simulator-verification.md) · [Manual workflow dispatch](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/manually-run-a-workflow)
+
+The hosted runner uses a dedicated simulator and builds a fresh Release app. It tests rejection of a wrong bundle before Xcode, then installs the archived app whose SHA-256 digest it records. The local PR #3 validation also confirmed that stopping the app immediately after genuine heading recognition made the smoke check fail. Repeat this controlled exit on the pilot before proposing a required check. [Local smoke review](https://github.com/d-ducluzeaud/sleepreport/pull/3#pullrequestreview-6316229663)
+
+Reruns use the original dispatch SHA. Dispatch again to test the current `main`. Build dependencies and the verifier share the hosted runner, so use the result as advisory pilot evidence. Keep the pilot out of required checks and independent-review enforcement. [GitHub reruns](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/re-run-workflows-and-jobs)
+
+### Local pilot evidence
+
+The local pilot passed on iPhone 16 Pro with iOS 18.6, Xcode 27.2 and CocoaPods 1.17.0. It built the protected-main baseline `3356010abd9b0580b887b667a5c82f10786aa464a8b49e786707799f3a9df17c` with the native driver from draft `de9fd6e27ace52ca99db7812bc761dd08f7719cac45b316cd707f14a548a1cdd`. The driver and smoke tooling are byte-identical to the current pilot. The wrong-bundle regression passed before Xcode, and the fresh Release archive installed and passed the title and live PID checks. The local run took 453 s, including 288 s building and 46 s for the smoke check. The installed archive SHA-256 was `af475e56a5ccd921609c5602cce901b1818815f7a8ee57410dab4cf1fa769ffc`.
+
+The local result verifies the native tooling. After default-branch activation, record the SHA selected by the first hosted dispatch and verify that a rerun uses that same SHA.
+
+### Hosted pilot measurements
+
+Agree on the sample and budgets before the first hosted dispatch and record the agreement in the pilot PR. The proposed sample is the first baseline and two representative protected `main` revisions after merging changes to iOS build configuration and startup or the home route. The proposed budgets are up to 5 minutes waiting for macOS, up to 25 minutes total per run, and at most one infrastructure retry across the three planned runs. Count rejected dispatches and negative smoke cases separately. These budgets guide evaluation of the advisory pilot.
+
+Record the runner image, Xcode, CocoaPods, simulator, artifact digest, and build and test durations from each summary. Read the job timestamps and workflow run attempt to measure queue time, total duration, and retries. Evaluate the sample against the agreed budgets before proposing any required check.
+
 ## Test coverage and mutation
 
-`npm run test:coverage` checks the app with Jest and the critical Node modules with Node's test runner. The app gate requires 90% for each of lines, statements, branches and functions. The Node gate requires 98% of lines, 95% of branches and 100% of functions across the fixture validator, review policy and Fixer patch staging. The reports describe these scopes; operating the full review controller and exercising native device behavior require separate validation.
+`npm run test:coverage` checks the app with Jest and the critical Node modules with Node's test runner. The app gate requires 90% for each of lines, statements, branches and functions. The Node gate requires 98% of lines, 95% of branches and 100% of functions across the fixture validator, review policy, and Fixer patch staging. The reports describe these scopes; operating the full review controller and exercising native device behavior require separate validation.
 
-`npm run test:mutation` runs Stryker against those three critical Node modules. The baseline tests must pass and the mutation score must be at least 85%. Check `coverage/mutation/mutation.json` for surviving mutants. Expand the configured scope and runner as new critical decisions are introduced. A surviving mutation that changes a security or medical validation decision needs a regression test before merge.
+`npm run test:mutation` runs Stryker against those critical Node modules. The baseline tests must pass and the mutation score must be at least 85%. Check `coverage/mutation/mutation.json` for surviving mutants. Expand the configured scope and runner as new critical decisions are introduced. A surviving mutation that changes a security or medical validation decision needs a regression test before merge.
 
 CI runs **Verification** and **Mutation tests** in parallel. **Verification** runs `npm run verify:code`, `npm run verify:expo`, the Expo skills check, and actionlint. **Mutation tests** runs `npm run test:mutation`. The required **Quality** check passes only when both jobs succeed. **Dependency audit** and **Secret scan** run independently and require separate evidence during the [manual rollout](github-settings.md).
 
