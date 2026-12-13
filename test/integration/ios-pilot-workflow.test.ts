@@ -7,52 +7,60 @@ const workflow = readFileSync(
   new URL("../../.github/workflows/ios-simulator-pilot.yml", import.meta.url),
   "utf8",
 );
+const [boundary, checkout] = workflow.split("\n      - uses: actions/checkout@");
+assert.ok(boundary && checkout);
 
-test("rejects prior-attempt preflight outputs before checkout or macOS allocation", () => {
-  const [preflight, smoke] = workflow.split("\n  smoke:\n");
-  assert.ok(preflight);
-  assert.ok(smoke);
+test("runs only by manual dispatch and uses the workflow's protected-main revision for both build and verification", () => {
+  assert.match(workflow, /^on: workflow_dispatch\n\npermissions: \{\}$/mu);
   assert.match(
-    preflight,
-    /^    outputs:\n      attempt: \$\{\{ steps\.revision\.outputs\.attempt \}\}/mu,
+    boundary,
+    /^    runs-on: >-\n      \$\{\{ github\.repository == 'd-ducluzeaud\/sleepreport' && github\.ref == 'refs\/heads\/main'\n      && github\.ref_protected && github\.sha == github\.workflow_sha && 'macos-26' \|\| 'ubuntu-24\.04' \}\}$/mu,
+  );
+  assert.equal(workflow.match(/uses: actions\/checkout@/gu)?.length, 1);
+  assert.match(
+    checkout,
+    /^        with:\n          ref: \$\{\{ github\.sha \}\}\n          persist-credentials: false$/mu,
   );
   assert.match(
-    smoke,
-    /^    runs-on: \$\{\{ needs\.preflight\.outputs\.attempt == github\.run_attempt && 'macos-26' \|\| 'ubuntu-24\.04' \}\}$/mu,
+    workflow,
+    /^        run: bash scripts\/ios-simulator-pilot\.sh "\$PWD" "\$GITHUB_SHA"$/mu,
   );
+  assert.doesNotMatch(workflow, /\b(?:inputs|needs|secrets)\b/u);
+});
 
-  const firstStep = smoke.split("\n      - ")[1];
-  assert.ok(firstStep);
-  assert.match(firstStep, /^name: Require current preflight attempt\n/u);
-  assert.match(
-    firstStep,
-    /PILOT_PREFLIGHT_ATTEMPT: \$\{\{ needs\.preflight\.outputs\.attempt \}\}/u,
-  );
-  const script = firstStep.split("\n        run: |\n")[1];
+test("rejects a foreign repository, a different or unprotected ref, and a mismatched workflow SHA before checkout", () => {
+  const script = boundary.split("\n        run: |\n")[1];
   assert.ok(script);
+  const sha = "a".repeat(64);
+  const baseline = {
+    GITHUB_REPOSITORY: "d-ducluzeaud/sleepreport",
+    GITHUB_REF: "refs/heads/main",
+    GITHUB_REF_PROTECTED: "true",
+    GITHUB_SHA: sha,
+    GITHUB_WORKFLOW_SHA: sha,
+  };
 
-  for (const [resolved, current, expected] of [
-    ["2", "2", 0],
-    ["1", "2", 1],
-    ["", "2", 1],
-    ["", "", 1],
+  for (const [changes, status] of [
+    [{}, 0],
+    [{ GITHUB_REPOSITORY: "contributor/sleepreport" }, 1],
+    [{ GITHUB_REF: "refs/heads/MAIN" }, 1],
+    [{ GITHUB_REF: "refs/pull/6/merge" }, 1],
+    [{ GITHUB_REF_PROTECTED: "false" }, 1],
+    [{ GITHUB_SHA: "b".repeat(64) }, 1],
+    [{ GITHUB_SHA: "", GITHUB_WORKFLOW_SHA: "" }, 1],
   ] as const) {
     const result: SpawnSyncReturns<string> = spawnSync(
       "bash",
       ["-e", "-o", "pipefail", "-c", script],
       {
         encoding: "utf8",
-        env: {
-          ...process.env,
-          PILOT_PREFLIGHT_ATTEMPT: resolved,
-          GITHUB_RUN_ATTEMPT: current,
-        },
+        env: { ...process.env, ...baseline, ...changes },
       },
     );
     assert.equal(result.error, undefined);
-    assert.equal(result.status, expected);
-    if (expected !== 0) {
-      assert.match(result.stdout, /Re-run all workflow jobs/u);
+    assert.equal(result.status, status);
+    if (status !== 0) {
+      assert.match(result.stdout, /Dispatch this workflow from protected main/u);
     }
   }
 });
