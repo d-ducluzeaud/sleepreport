@@ -10,6 +10,26 @@ npm run verify:expo
 
 `npm run verify` runs `npm run verify:code` followed by mutation tests. `npm run verify:code` runs Oxfmt, Oxlint, strict TypeScript, architecture checks, Knip, unit and integration tests with coverage, and synthetic medical fixture validation. `npm run verify:expo` runs Expo Doctor and exports the iOS, Android and web bundles. Run `npm run format` to apply formatting. Follow the [mobile architecture](architecture.md) and the [official Expo skills](expo-skills.md) for Expo-specific work.
 
+## iOS simulator smoke test
+
+Run this check on macOS with Xcode, an iOS Simulator runtime, CocoaPods and Node.js 24. Build from the commit under test in a disposable checkout because Expo prebuild generates native files and can update package metadata. Use a dedicated booted iPhone simulator with synthetic data only. Copy its UUID from `xcrun simctl list devices booted`.
+
+```sh
+npm ci --ignore-scripts
+./node_modules/.bin/expo prebuild --platform ios --no-install --template ./node_modules/expo/template.tgz
+pod install --project-directory=ios
+
+IOS_SIMULATOR_UUID='<UUID of the dedicated booted iPhone simulator>'
+IOS_SMOKE_BUILD="$(mktemp -d)"
+xcodebuild -workspace ios/SleepReport.xcworkspace -scheme SleepReport \
+  -configuration Release -destination "id=$IOS_SIMULATOR_UUID" \
+  -derivedDataPath "$IOS_SMOKE_BUILD" CODE_SIGNING_ALLOWED=NO build
+bash scripts/ios-simulator-smoke.sh "$IOS_SIMULATOR_UUID" \
+  "$IOS_SMOKE_BUILD/Build/Products/Release-iphonesimulator/SleepReport.app"
+```
+
+The simulator Release build includes the JavaScript bundle and runs without Metro or Apple developer credentials. The smoke check installs the app, launches it, and uses Apple Vision to check for the visible `SleepReport` heading on the home screen, then verifies that the launched app process is still running. It checks up to 15 screenshots, removes them on exit, and exits nonzero if the heading never appears or a tool fails. Record the commit, simulator runtime and result in the draft PR.
+
 ## Test coverage and mutation
 
 `npm run test:coverage` checks the app with Jest and the critical Node modules with Node's test runner. The app gate requires 90% for each of lines, statements, branches and functions. The Node gate requires 98% of lines, 95% of branches and 100% of functions across the fixture validator, review policy and Fixer patch staging. The reports describe these scopes; operating the full review controller and exercising native device behavior require separate validation.
@@ -37,6 +57,8 @@ Actionable blockers on an eligible change trigger a fresh Fixer session. The con
 Use one controller host per repository. The per-PR lock and run ledger live under `~/.local/state/sleepreport-review/`. A failed run can resume with the same requirements contents, base, and head. An edited issue, edited requirements file or legacy ledger requires maintainer reconciliation while preserving the attempt count. For a stale lock, first verify the original process has exited. A new base or external push requires a maintainer to reconcile the ledger against GitHub and preserve the correction count. Keep the escalation details with the PR.
 
 ## Evidence and handoff
+
+For each PR, record the test commands and results for the current revision, including relevant unit, integration and smoke tests. Link the CI runs and explain any skipped or blocked check. If a change affects visible behavior or an image makes the result easier to verify, attach focused screenshots to the PR and name the platform or simulator. Include before and after views when the comparison matters. Capture only synthetic data and exclude credentials, personal information and production content. Keep screenshots alongside test results.
 
 The controller submits a GitHub review with the `COMMENT` event. The advisory evidence workflow checks the reporter account ID and review commit against the PR. Maintainers verify the linked report in a trusted context before approval. The solo owner authorizes a merge in the active session for the exact revision. With multiple maintainers, obtain formal GitHub approval when required. Resolve review conversations after confirming their findings were addressed. See the [GitHub configuration](github-settings.md) for activation and the [threat model](security/threat-model.md) for the review-host boundary.
 

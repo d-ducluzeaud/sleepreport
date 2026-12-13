@@ -26,6 +26,7 @@ Set reasoning effort for each session when the client and model support it. Incr
 
 ## Testing Rules
 
+- Run the tests relevant to each pull request. Record the commands, outcomes, and reasons for any checks you could not run. Attach screenshots when a change affects visible behavior or when they help reviewers verify the result. Use synthetic data and keep private information out of captures.
 - Add colocated behavioral tests for every new or changed decision. Cover the expected behavior, rejection paths, and applicable boundaries. Keep route integration tests outside `src/app/` and use synthetic fixtures for health-related behavior.
 - Keep the coverage and mutation gates passing in `npm run verify`. Add new critical decision modules to the mutation scope with tests that kill the relevant mutants. Review surviving mutants before merging changes to critical logic.
 - Treat changes that lower thresholds, exclude files or suppress mutants as changes to a quality gate. Record a specific rationale and obtain independent review and maintainer authorization.
