@@ -12,8 +12,9 @@ Follow the [Expo architecture](docs/architecture.md) for routing, capability bou
 
 - Use the Planner and Developer in separate sessions, and run the Independent Reviewer in a fresh read-only session using the requirements, complete base-to-head diff, and CI evidence for that revision. Use the Fixer for actionable review findings within the existing review loop. Keep the required checks and human approvals in force at every effort level.
 - Read the relevant `SKILL.md` before starting. Use the role skill and any domain skill whose scope matches the work. Role skills and the [official Expo skills](docs/expo-skills.md) live in `.agents/skills/`. For Expo work, start with `expo-overview` and follow the vendored skills it identifies for the task.
-- Run independent work in parallel by default. Give each agent a clear scope and expected output, assign one owner per file, and sequence tasks that depend on each other or edit the same files.
-- Use a dedicated Git worktree for feature work and a separate worktree for each concurrent writer whenever possible. If worktrees are unavailable, use an isolated checkout or keep one writer in a clean checkout and run independent read-only work in parallel. Preserve existing local edits.
+- Run independent work in parallel by default. Follow [ADR 0004](docs/adr/0004-parallel-autonomous-development.md) when assigning work. A dedicated coordinator assigns at most three concurrent writers across Developers and Fixers. Give each stream a separate issue, owner, scope, worktree, `codex/*` branch, draft PR and validation plan. Preserve local edits. Queue work when isolation is unavailable or dependencies, files or contracts overlap.
+- Release the writer slot before CI and review. Allow independent checks and fresh read-only reviews to overlap across PRs. On the single controller host, keep one lock and a maximum of three correction attempts per PR. Allow at most one hosted macOS pilot at a time.
+- Merge one PR at a time. When `main` advances, revalidate each remaining candidate against the new base with fresh CI, independent review and renewed authorization under the [approval policy](docs/security/approval-policy.md).
 
 Set reasoning effort for each session when the client and model support it. Increase effort if the work reveals more complexity or risk.
 
