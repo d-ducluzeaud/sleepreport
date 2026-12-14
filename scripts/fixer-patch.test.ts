@@ -1,8 +1,18 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmdirSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { stageFixerPatch } from "./fixer-patch.ts";
 
@@ -13,6 +23,7 @@ function fixture(
     controller: string,
     patch: string,
   ) => void,
+  reportMode = 0o644,
 ): void {
   const root = mkdtempSync(join(tmpdir(), "sleepreport-fixer-"));
   const controller = join(root, "controller");
@@ -32,6 +43,7 @@ function fixture(
       });
     git(["init", "-q"]);
     writeFileSync(join(controller, "report.ts"), "export const total = 1;\n");
+    chmodSync(join(controller, "report.ts"), reportMode);
     git(["add", "--", "report.ts"]);
     git([
       "-c",
@@ -64,7 +76,10 @@ function fixture(
       },
     );
     assert.equal(patch.status, 1, patch.stderr);
+    const gitDir = join(controller, ".git");
+    const before = readdirSync(gitDir).sort();
     verify(git, controller, patch.stdout);
+    assert.deepEqual(readdirSync(gitDir).sort(), before, "temporary index must be cleaned up");
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
@@ -74,7 +89,15 @@ test("stages a correction from a metadata-free tree without changing the control
   fixture(
     (dir) => writeFileSync(join(dir, "report.ts"), "export const total = 2;\n"),
     (git, controller, patch) => {
-      stageFixerPatch(patch, git(["rev-parse", "HEAD"]).trim(), git);
+      const entries = readdirSync(controller).sort();
+      stageFixerPatch(patch, git(["rev-parse", "HEAD"]).trim(), (args, input, index) => {
+        assert.deepEqual(
+          readdirSync(controller).sort(),
+          entries,
+          "keep staging outside the work tree",
+        );
+        return git(args, input, index);
+      });
       assert.equal(git(["show", ":report.ts"]), "export const total = 2;\n");
       assert.equal(
         readFileSync(join(controller, "report.ts"), "utf8"),
@@ -84,21 +107,31 @@ test("stages a correction from a metadata-free tree without changing the control
   );
 });
 
-test("rejects symlinks and protected settings in a Fixer patch", () => {
-  for (const change of [
-    (dir: string) => symlinkSync("report.ts", join(dir, "report-link.ts")),
-    (dir: string) => {
-      mkdirSync(join(dir, "docs"));
-      writeFileSync(join(dir, "docs", "github-settings.md"), "Protected\n");
-    },
-  ]) {
-    fixture(change, (git, _controller, patch) => {
-      const head = git(["rev-parse", "HEAD"]).trim();
-      const before = git(["write-tree"]);
-      assert.throws(() => stageFixerPatch(patch, head, git), /protected paths or file modes/);
-      assert.equal(git(["write-tree"]), before);
-      git(["diff", "--cached", "--quiet"]);
-    });
+test("rejects executable additions, mode changes, symlinks and protected settings", () => {
+  for (const [mode, change] of [
+    [0o644, (dir: string) => writeFileSync(join(dir, "new.ts"), "new\n", { mode: 0o755 })],
+    [0o644, (dir: string) => chmodSync(join(dir, "report.ts"), 0o755)],
+    [0o755, (dir: string) => chmodSync(join(dir, "report.ts"), 0o644)],
+    [0o644, (dir: string) => symlinkSync("report.ts", join(dir, "report-link.ts"))],
+    [
+      0o644,
+      (dir: string) => {
+        mkdirSync(join(dir, "docs"));
+        writeFileSync(join(dir, "docs", "github-settings.md"), "Protected\n");
+      },
+    ],
+  ] as const) {
+    fixture(
+      change,
+      (git, _controller, patch) => {
+        const head = git(["rev-parse", "HEAD"]).trim();
+        const before = git(["write-tree"]);
+        assert.throws(() => stageFixerPatch(patch, head, git), /protected paths or file modes/);
+        assert.equal(git(["write-tree"]), before);
+        assert.equal(git(["status", "--porcelain", "--untracked-files=all"]), "");
+      },
+      mode,
+    );
   }
 });
 
@@ -142,6 +175,27 @@ test("stages additions and deletions alongside edits", () => {
   }
 });
 
+test("stages ordinary filenames that extend Git metadata names", () => {
+  const paths = [
+    ".gitattributes.example",
+    ".gitignore.bak",
+    ".gitmodules.txt",
+    ".gitconfig.sample",
+  ];
+  fixture(
+    (dir) => {
+      for (const path of paths) writeFileSync(join(dir, path), "example\n");
+    },
+    (git, _controller, patch) => {
+      stageFixerPatch(patch, git(["rev-parse", "HEAD"]).trim(), git);
+      assert.deepEqual(
+        git(["diff", "--cached", "--name-only"]).trim().split("\n").sort(),
+        paths.sort(),
+      );
+    },
+  );
+});
+
 test("keeps the original index when staged metadata is missing or malformed", () => {
   fixture(
     (dir) => writeFileSync(join(dir, "report.ts"), "export const total = 2;\n"),
@@ -157,6 +211,64 @@ test("keeps the original index when staged metadata is missing or malformed", ()
         );
         assert.equal(git(["write-tree"]), before);
       }
+      assert.equal(git(["status", "--porcelain", "--untracked-files=all"]), "");
+    },
+  );
+});
+
+test("rejects malformed entries and Git metadata at any depth in the raw staged diff", () => {
+  const entry = ":100644 100644 abcd123 123abcd M";
+  const cases = [`prefix${entry}\0report.ts\0`, `${entry}suffix\0report.ts\0`, `${entry}\0\0`];
+  for (const path of [
+    ".git",
+    ".git/config",
+    ".gitignore",
+    ".gitmodules",
+    ".gitattributes",
+    ".gitconfig",
+  ]) {
+    cases.push(`${entry}\0${path}\0`, `${entry}\0src/${path}\0`);
+  }
+
+  // Git itself prevents some of these paths from reaching the staged diff.
+  const dir = mkdtempSync(join(tmpdir(), "sleepreport-raw-"));
+  const original = join(dir, "index");
+  try {
+    writeFileSync(original, "original");
+    for (const raw of cases) {
+      const git = (args: string[], _input?: string, index?: string) => {
+        if (args.includes("HEAD")) return "head";
+        if (args.includes("--git-path")) return original;
+        if (args.includes("--raw")) return raw;
+        if (index) writeFileSync(index, "candidate");
+        return "";
+      };
+      assert.throws(
+        () => stageFixerPatch("patch", "head", git),
+        /protected paths or file modes/,
+        JSON.stringify(raw),
+      );
+      assert.equal(readFileSync(original, "utf8"), "original");
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("preserves the staging error if the temporary index directory already disappeared", () => {
+  fixture(
+    (dir) => writeFileSync(join(dir, "report.ts"), "export const total = 2;\n"),
+    (git, _controller, patch) => {
+      const head = git(["rev-parse", "HEAD"]).trim();
+      const interrupted: typeof git = (args, input, index) => {
+        if (index) {
+          rmdirSync(dirname(index));
+          throw new Error("staging interrupted");
+        }
+        return git(args, input);
+      };
+      assert.throws(() => stageFixerPatch(patch, head, interrupted), /staging interrupted/);
+      assert.equal(git(["status", "--porcelain", "--untracked-files=all"]), "");
     },
   );
 });
