@@ -169,11 +169,11 @@ IFS=$'\t' read -r runtime device runtime_version <<< "$selection"
 [[ $runtime =~ ^com\.apple\.CoreSimulator\.SimRuntime\.iOS-[0-9-]+$ &&
   $device =~ ^com\.apple\.CoreSimulator\.SimDeviceType\.iPhone-[A-Za-z0-9-]+$ &&
   $runtime_version =~ ^[0-9]+(\.[0-9]+)+$ ]] || fail 'Unexpected simulator identifiers.'
+record 'Simulator' "$device (iOS $runtime_version)"
 created="$(xcrun simctl create "SleepReport-Pilot-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" "$device" "$runtime" 2>/dev/null)" ||
   fail 'Simulator creation failed.' "$?"
 [[ $created =~ $uuid_pattern ]] || fail 'Simulator creation did not return a UUID.'
 simulator=$created
-record 'Simulator' "$device (iOS $runtime_version)"
 xcrun simctl boot "$simulator" >/dev/null 2>&1 || fail 'Simulator boot failed.' "$?"
 
 (

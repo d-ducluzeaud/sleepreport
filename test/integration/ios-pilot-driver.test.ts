@@ -19,6 +19,8 @@ const sha = "a".repeat(40);
 const simulator = "00000000-0000-0000-0000-000000000001";
 
 type Failure =
+  | "selection"
+  | "create"
   | "build"
   | "smoke"
   | "cleanup"
@@ -70,14 +72,19 @@ function runPilot(t: TestContext, failure?: Failure) {
   tool(
     "jq",
     `cat >/dev/null
-    printf 'com.apple.CoreSimulator.SimRuntime.iOS-18-6\\tcom.apple.CoreSimulator.SimDeviceType.iPhone-16\\t18.6\\n'`,
+    device=com.apple.CoreSimulator.SimDeviceType.iPhone-16
+    if [ "$FAILURE" = selection ]; then device="$device/sensitive-output"; fi
+    printf 'com.apple.CoreSimulator.SimRuntime.iOS-18-6\\t%s\\t18.6\\n' "$device"`,
   );
   tool(
     "xcrun",
     `echo "$*" >> "$WORK/calls"
     echo sensitive-output >&2
     if [ "$2" = boot ]; then echo sensitive-output; fi
-    if [ "$2" = create ]; then echo "${simulator}"; fi
+    if [ "$2" = create ]; then
+      echo "${simulator}"
+      if [ "$FAILURE" = create ]; then exit 44; fi
+    fi
     if [ "$2" = delete ] && [ "$FAILURE" = cleanup ]; then exit 1; fi`,
   );
   tool(
@@ -206,7 +213,16 @@ function runPilot(t: TestContext, failure?: Failure) {
   const output = result.stdout + result.stderr + summary;
   assert.doesNotMatch(output, /sensitive-output|\/private\/path|::warning::/);
   assert.ok(!output.includes(work));
-  if (failure !== "version") {
+  if (failure === "selection" || failure === "create") {
+    const expectedCalls = ["simctl list runtimes --json"];
+    if (failure === "create") {
+      expectedCalls.push(
+        "simctl create SleepReport-Pilot-71-2 com.apple.CoreSimulator.SimDeviceType.iPhone-16 com.apple.CoreSimulator.SimRuntime.iOS-18-6",
+      );
+    }
+    assert.deepEqual(calls.trim().split("\n"), expectedCalls);
+    assert.doesNotMatch(output, /Install JavaScript dependencies/);
+  } else if (failure !== "version") {
     assert.match(
       calls,
       new RegExp(`simctl shutdown ${simulator}\\nsimctl delete ${simulator}\\n$`),
@@ -270,6 +286,25 @@ test("reports live stage times and safe Xcode counters while building a single-a
   const summary = result.summary.replaceAll("`", "").split("\n");
   for (const field of fields) assert.ok(summary.includes(`- ${field}`), field);
   assert.match(result.summary, /Result: passed/);
+});
+
+test("retains the validated simulator selection when creation fails despite returning a UUID", (t) => {
+  const result = runPilot(t, "create");
+  assert.equal(result.status, 44);
+  assert.equal(result.stderr, "Simulator creation failed.\n");
+  const selection = "com.apple.CoreSimulator.SimDeviceType.iPhone-16 (iOS 18.6)";
+  assert.deepEqual(result.stdout.match(/^Pilot: Simulator: .*$/gm), [
+    `Pilot: Simulator: ${selection}`,
+  ]);
+  assert.deepEqual(result.summary.match(/^- Simulator: .*$/gm), [`- Simulator: \`${selection}\``]);
+  assert.ok(!(result.stdout + result.summary).includes(simulator));
+});
+
+test("rejects an invalid selection before recording it or creating a simulator", (t) => {
+  const result = runPilot(t, "selection");
+  assert.equal(result.status, 1);
+  assert.equal(result.stderr, "Unexpected simulator identifiers.\n");
+  assert.doesNotMatch(result.stdout + result.summary, /Simulator:|CoreSimulator|18\.6/);
 });
 
 test("fails and cleans up when Xcode exits unsuccessfully despite producing a bundle", (t) => {
