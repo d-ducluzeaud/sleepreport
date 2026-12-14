@@ -23,6 +23,11 @@ type Failure =
   | "create"
   | "build"
   | "smoke"
+  | "negative-success"
+  | "negative-error"
+  | "negative-missing"
+  | "negative-malformed"
+  | "negative-stale"
   | "cleanup"
   | "scratch"
   | "metadata"
@@ -44,7 +49,23 @@ function runPilot(t: TestContext, failure?: Failure) {
     `echo "smoke $*" >> "$WORK/calls"
      echo sensitive-output
      echo sensitive-output >&2
-     exit "$SMOKE_STATUS"`,
+     marker="$(dirname "$0")/controlled-exit"
+     if [ "$3" = --pilot ]; then
+       if [ "$FAILURE" = negative-stale ]; then echo "launched process exited" > "$marker"; fi
+       exit "$SMOKE_STATUS"
+     fi
+     [ "$3" = --controlled-exit ] || exit 1
+     echo "launched process exited"
+     case "$FAILURE" in
+       negative-missing|negative-stale) exit 42 ;;
+       negative-malformed) echo "launched process exited" > "$marker"; echo extra >> "$marker"; exit 42 ;;
+     esac
+     echo "launched process exited" > "$marker"
+     case "$FAILURE" in
+       negative-success) exit 0 ;;
+       negative-error) exit 1 ;;
+       *) exit 42 ;;
+     esac`,
   );
 
   function tool(name: string, body: string) {
@@ -64,7 +85,7 @@ function runPilot(t: TestContext, failure?: Failure) {
   tool(
     "node",
     `case "$1" in
-      --test) ;;
+      --test) touch "$WORK/preflight" ;;
       --version) echo sensitive-output >&2; echo "$NODE_VERSION" ;;
       *) exec "$NODE" "$@" ;;
     esac`,
@@ -103,7 +124,7 @@ function runPilot(t: TestContext, failure?: Failure) {
       echo lock > ios/Podfile.lock
     fi`,
   );
-  tool("ditto", 'if [ "$1" = -c ]; then echo archive > "$5"; fi');
+  tool("ditto", 'echo "ditto $*" >> "$WORK/calls"; if [ "$1" = -c ]; then echo archive > "$5"; fi');
   if (failure === "scratch") {
     tool(
       "rm",
@@ -136,6 +157,7 @@ function runPilot(t: TestContext, failure?: Failure) {
     "xcodebuild",
     `if [ "$1" = -version ]; then echo sensitive-output >&2; echo "$XCODE_VERSION"; exit 0; fi
     echo "$*" >> "$WORK/calls"
+    test -f "$WORK/preflight" || exit 1
     while [ "$1" != -derivedDataPath ]; do shift; done
     app="$2/Build/Products/Release-iphonesimulator/SleepReport.app"
     mkdir -p "$app"
@@ -200,7 +222,7 @@ function runPilot(t: TestContext, failure?: Failure) {
       POD_VERSION: invalid ? "1.17.0-sensitive-output" : "1.17.0",
       PILOT_BASE_SHA: "b".repeat(64),
       GITHUB_SHA: "c".repeat(40),
-      GITHUB_ACTIONS: "true",
+      GITHUB_ACTIONS: failure === "negative-malformed" ? "false" : "true",
       GITHUB_RUN_ID: "71",
       GITHUB_RUN_ATTEMPT: "2",
       GITHUB_STEP_SUMMARY: summaryPath,
@@ -262,7 +284,24 @@ test("reports live stage times and safe Xcode counters while building a single-a
   assert.match(result.stdout, /Xcode progress \(\d+ s\): compile=3 link=1 script=0/);
   assert.match(result.stdout, /Xcode progress \(\d+ s\): compile=3 link=1 script=1/);
   assert.match(result.stdout, /Finished: Build simulator Release \(\d+ s, \d+ s total\)/);
-  assert.match(result.calls, /smoke .*\/install\/SleepReport.app/);
+  const stages = result.calls
+    .split("\n")
+    .filter((line) => /^(?:-workspace|ditto|swiftc|smoke) /.test(line));
+  assert.deepEqual(
+    stages.map((line) => line.split(" ")[0]),
+    ["-workspace", "ditto", "ditto", "swiftc", "smoke", "smoke"],
+  );
+  assert.match(
+    stages[4] ?? "",
+    new RegExp(`^smoke ${simulator} .*/install/SleepReport\\.app --pilot$`),
+  );
+  assert.equal(stages[5], stages[4]?.replace("--pilot", "--controlled-exit"));
+  assert.match(
+    result.stdout,
+    /Finished: Verify controlled exit after heading recognition \(\d+ s, \d+ s total\)/,
+  );
+  assert.match(result.summary, /- Verify controlled exit after heading recognition: \d+ s/);
+  assert.doesNotMatch(result.stdout + result.summary, /launched process exited/);
   const digest = (data: string) => createHash("sha256").update(data).digest("hex");
   const fields = [
     "Pull request: main baseline",
@@ -321,6 +360,7 @@ test("keeps smoke failures private and reports their duration after a successful
   const result = runPilot(t, "smoke");
   assert.equal(result.status, 1);
   assert.match(result.stdout, /Finished: Build simulator Release/);
+  assert.doesNotMatch(result.calls, /--controlled-exit/);
   assert.match(
     result.stdout,
     /Failed: Install, launch, and check the title and PID \(\d+ s, \d+ s total\)/,
@@ -381,3 +421,23 @@ test("reports failure after a successful smoke check if scratch removal fails", 
   assert.match(result.stdout, /Finished: Install, launch, and check the title and PID/);
   assert.doesNotMatch(result.stderr, /Could not delete the dedicated pilot simulator/);
 });
+
+for (const failure of [
+  "negative-success",
+  "negative-error",
+  "negative-missing",
+  "negative-malformed",
+  "negative-stale",
+] as const) {
+  test(`rejects ${failure} without disclosing private output and cleans up`, (t) => {
+    const result = runPilot(t, failure);
+    assert.equal(result.status, 1);
+    assert.match(result.stdout, /Finished: Install, launch, and check the title and PID/);
+    assert.match(result.stdout, /Failed: Verify controlled exit after heading recognition/);
+    assert.match(
+      result.summary,
+      /Failed: Verify controlled exit after heading recognition .*\s+Result: failed/,
+    );
+    assert.doesNotMatch(result.stdout + result.stderr + result.summary, /launched process exited/);
+  });
+}
