@@ -105,9 +105,6 @@ run_stage() {
   if ! run_command "$@" 2> "$scratch/stage.log"; then
     printf 'Failed: %s (%s s, %s s total)\n' "$label" "$((SECONDS - started))" "$((SECONDS - pilot_start))"
     printf '\nFailed: %s (%s s)\n' "$label" "$((SECONDS - started))" >> "$summary"
-    if [[ ${GITHUB_ACTIONS:-false} != true ]]; then
-      tail -n 30 "$scratch/stage.log" >&2
-    fi
     fail "$label failed. Reproduce in a disposable checkout for detailed diagnostics."
   fi
   printf 'Finished: %s (%s s, %s s total)\n' "$label" "$((SECONDS - started))" "$((SECONDS - pilot_start))"
@@ -202,5 +199,18 @@ archive="$scratch/SleepReport.app.zip"
 run_stage 'Archive the simulator app' ditto -c -k --keepParent "$app" "$archive"
 record_digest 'Install input archive SHA-256' "$archive"
 run_stage 'Extract the archived app for installation' ditto -x -k "$archive" "$scratch/install"
-run_stage 'Install, launch, and check the title and PID' \
-  bash "$scratch/verifier/scripts/ios-simulator-smoke.sh" "$simulator" "$scratch/install/SleepReport.app"
+verifier="$scratch/verifier/scripts"
+run_stage 'Compile the Vision heading check' xcrun swiftc -module-cache-path "$scratch/module-cache" \
+  "$verifier/ios-simulator-heading.swift" -o "$verifier/check-heading"
+smoke=(bash "$verifier/ios-simulator-smoke.sh" "$simulator" "$scratch/install/SleepReport.app")
+run_stage 'Install, launch, and check the title and PID' "${smoke[@]}" --pilot
+
+verify_controlled_exit() {
+  local marker="$verifier/controlled-exit" status=0
+  [[ ! -e $marker && ! -L $marker ]] || return 1
+  "${smoke[@]}" --controlled-exit || status=$?
+  # Neither a tool exit code nor text in a tool log can establish process loss.
+  [[ $status -eq 42 && -f $marker && ! -L $marker ]] &&
+    cmp -s "$marker" - <<< 'launched process exited'
+}
+run_stage 'Verify controlled exit after heading recognition' verify_controlled_exit
