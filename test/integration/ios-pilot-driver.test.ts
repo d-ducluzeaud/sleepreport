@@ -26,7 +26,8 @@ type Failure =
   | "metadata"
   | "version"
   | "lock"
-  | "archive";
+  | "archive"
+  | "shasum";
 
 function runPilot(t: TestContext, failure?: Failure) {
   const work = realpathSync(mkdtempSync(join(tmpdir(), "sleepreport-pilot-test-")));
@@ -109,7 +110,7 @@ function runPilot(t: TestContext, failure?: Failure) {
       esac`,
     );
   }
-  if (failure === "lock" || failure === "archive") {
+  if (failure === "lock" || failure === "archive" || failure === "shasum") {
     tool(
       "shasum",
       `echo sensitive-output >&2
@@ -119,6 +120,7 @@ function runPilot(t: TestContext, failure?: Failure) {
         echo "${"e".repeat(64)}  -"
       else
         echo "${"f".repeat(64)}  -"
+        if [ "$FAILURE" = shasum ]; then exit 43; fi
         echo ::warning::sensitive-output
       fi`,
     );
@@ -323,6 +325,13 @@ for (const stage of ["lock", "archive"] as const) {
     }
   });
 }
+
+test("rejects a valid-looking archive digest when shasum exits unsuccessfully", (t) => {
+  const result = runPilot(t, "shasum");
+  assert.equal(result.status, 43);
+  assert.doesNotMatch(result.stdout + result.summary, /Install input archive SHA-256|f{64}/);
+  assert.doesNotMatch(result.calls, /smoke/);
+});
 
 test("reports failure after a successful smoke check if simulator cleanup fails", (t) => {
   const result = runPilot(t, "cleanup");
