@@ -217,6 +217,7 @@ function runPilot(t: TestContext, failure?: Failure) {
   assert.deepEqual(result.stdout.match(/^Pilot: Result: .*$/gm), [`Pilot: ${resultLine[0]}`]);
   const remaining = readdirSync(work).filter((name) => name.startsWith("sleepreport-pilot."));
   if (failure === "scratch") {
+    assert.equal(result.stderr, "Could not remove the pilot scratch directory.\n");
     assert.equal(remaining.length, 1);
     assert.ok(remaining[0]);
     assert.equal(
@@ -225,6 +226,7 @@ function runPilot(t: TestContext, failure?: Failure) {
     );
     assert.ok(!output.includes(remaining[0]));
   } else {
+    assert.doesNotMatch(output, /Could not remove the pilot scratch directory/);
     assert.deepEqual(remaining, []);
   }
   return { ...result, calls, summary };

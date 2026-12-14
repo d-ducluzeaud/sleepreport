@@ -54,7 +54,10 @@ finish() {
       status=1
     fi
   fi
-  rm -rf -- "$scratch" 2>/dev/null || status=1
+  if ! rm -rf -- "$scratch" 2>/dev/null; then
+    printf 'Could not remove the pilot scratch directory.\n' >&2
+    status=1
+  fi
   local outcome=failed
   if [[ $status -eq 0 ]]; then outcome=passed; fi
   local result="Result: $outcome ($((SECONDS - pilot_start)) s total)."
