@@ -50,8 +50,6 @@ The pilot builds Release for the dedicated simulator's active architecture only 
 
 Read the stage start and finish times in the job log if cancellation prevents the summary from being published. During Xcode, the pilot reports elapsed time and cumulative counts of compile, link and script messages every minute and at the end of the stream. Counts are approximate. A single long operation can leave them unchanged. Use the exit status and smoke assertions to determine success. Keep raw build logs and screenshots off GitHub.
 
-The [first hosted baseline](https://github.com/d-ducluzeaud/sleepreport/actions/runs/49172981571/attempts/1) selected protected main `a87efc48c04b504496260df7cdb2c0c4de4286b5e0d091311a159bdc6f38e70a`. The runner started after 4 s. Release compilation began 8 min 04 s after dispatch and was still running 22 min 13 s later when the 30-minute job timeout cancelled it. Total elapsed time including cleanup was 31 min 11 s. Installation and launch were never reached. Keep this failed sample in the record. After merging pilot changes, use a fresh dispatch to measure them and record the selected SHA. Verify repeatability on that SHA before considering promotion.
-
 ### Local pilot evidence
 
 The local pilot passed on iPhone 16 Pro with iOS 18.6, Xcode 27.2 and CocoaPods 1.17.0. It built the protected-main baseline `3356010abd9b0580b887b667a5c82f10786aa464a8b49e786707799f3a9df17c` with the native driver from draft `de9fd6e27ace52ca99db7812bc761dd08f7719cac45b316cd707f14a548a1cdd`. This historical run predates the simulator-specific build settings and timing diagnostics. The wrong-bundle regression passed before Xcode, and the fresh Release archive installed and passed the title and live PID checks. The local run took 453 s, including 288 s building and 46 s for the smoke check. The installed archive SHA-256 was `af475e56a5ccd921609c5602cce901b1818815f7a8ee57410dab4cf1fa769ffc`.
@@ -60,11 +58,34 @@ The local pilot passed on iPhone 16 Pro with iOS 18.6, Xcode 27.2 and CocoaPods 
 
 The maintainer agreed to the [sample and budgets in PR #6](https://github.com/d-ducluzeaud/sleepreport/pull/6) before the first hosted dispatch. The sample is the first baseline and two representative protected `main` revisions after merging changes to iOS build configuration and startup or the home route. The budgets are up to 5 minutes waiting for macOS, up to 25 minutes total per run, and at most one infrastructure retry across the three planned runs. Count rejected dispatches and negative smoke cases separately. These budgets guide evaluation of the advisory pilot.
 
-Record build and smoke durations and count infrastructure retries across the sample. Evaluate the sample against the agreed budgets before proposing any required check.
+**Keep the pilot advisory.** The three protected `main` dispatches on 13–14 December 2026 yielded two passes on different revisions. The baseline exceeded the total budget, and one attempt failed to acquire a runner.
+
+| Run / attempt                                                                                      | Outcome                                       | macOS wait | Xcode                 | Smoke         | Total       |
+| -------------------------------------------------------------------------------------------------- | --------------------------------------------- | ---------- | --------------------- | ------------- | ----------- |
+| [49172981571 / 1](https://github.com/d-ducluzeaud/sleepreport/actions/runs/49172981571/attempts/1) | Baseline cancelled at the 30-minute job limit | 4 s        | 22 min 13 s (partial) | Never reached | 31 min 11 s |
+| [49180080545 / 1](https://github.com/d-ducluzeaud/sleepreport/actions/runs/49180080545/attempts/1) | Passed with simulator build overrides         | 4 s        | 14 min 11 s           | 59 s          | 22 min 38 s |
+| [49246950433 / 1](https://github.com/d-ducluzeaud/sleepreport/actions/runs/49246950433/attempts/1) | Infrastructure failure                        | No runner  | Never started         | Never started | 15 min 03 s |
+| [49246950433 / 2](https://github.com/d-ducluzeaud/sleepreport/actions/runs/49246950433/attempts/2) | Retry passed with expanded diagnostics        | 5 s        | 13 min 43 s           | 51 s          | 23 min 53 s |
+
+Each dispatch pinned the workflow, build and smoke check to the same revision. The baseline reached Xcode 8 min 04 s after dispatch. It was still compiling when the job timed out.
+
+- 49172981571 — `a87efc48c04b504496260df7cdb2c0c4de4286b5e0d091311a159bdc6f38e70a`
+- 49180080545 — `9b8eb455c3ee320023cb45260e45dea0294c59488a6ef628e236d91e39d24b96`
+- 49246950433 (both attempts) — `ac32600023efd22b7d4b28f5e6f958815bf7d216260d9e4772af0d477e5d453c`
+
+All three acquired runners started within budget. Both passes finished within 25 minutes. For 49246950433/1, GitHub [reported a runner acquisition failure](https://github.com/d-ducluzeaud/sleepreport/actions/runs/49246950433/job/151507167938). The nominal job start gives no measurable queue time. The attempt ended without a runner after more than the entire five-minute wait budget. The retry used the single infrastructure retry allowance. Its timings start at the attempt’s `startedAt` (09:00:22 UTC), with job start at 09:00:27 and completion at 09:24:15.
+
+All acquired runners used `macos-26-arm64` image `20261207.0551.1`, macOS 26.7.3 and Node.js 24.23.0. The first successful run logged stage timings, but its step summary was unavailable through the check API and public page. The earlier logs do not establish the full toolchain and archive provenance. The cancelled build never reached archiving. The following details are from 49246950433/2 alone.
+
+- Xcode 26.6 (17F113), CocoaPods 1.17.0, iPhone 17 Pro on iOS 26.5, bundle `com.dducluzeaud.sleepreport`
+- Install archive SHA-256 `875739095cbd1d2f138ff07bdfc8c3774a966d9e6cc85de55a9a7a6122bfcf30`
+- Generated Podfile.lock SHA-256 `2b312c9cf6b231487aa8c5eedc289fee566aec127b93fed1e1fc76401271683c`
+
+Both passes rejected the unrelated bundle before Xcode, installed the archived app, recognized the heading and verified the live PID. The controlled exit after heading recognition still has only local evidence.
+
+Before proposing promotion under [ADR 0003](adr/0003-ios-simulator-verification.md), demonstrate repeatable passes on one baseline SHA and confirm the controlled exit fails on a hosted runner. Complete the representative sample and show that it meets all three budgets. The simulator build overrides changed pilot build settings. The later diagnostics did not exercise a startup or home-route change, and the retry yielded only one pass on that SHA. Bind each result to the tested revision and obtain separate maintainer approval for any branch protection change.
 
 ### Read the evidence for one attempt
-
-The [first successful hosted pilot](https://github.com/d-ducluzeaud/sleepreport/actions/runs/49180080545/attempts/1) took 22 min 38 s, including 14 min 11 s in Xcode. Its job log contained timings, but the check API and public page did not expose the step summary. That run predates the new `Pilot:` lines. Dispatch from protected `main` after merge to test the new diagnostics.
 
 For a completed run, set `RUN_ID` and `ATTEMPT` to the numbers in the run's attempt URL. Inspect that same attempt in both commands.
 
