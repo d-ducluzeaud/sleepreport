@@ -3,4 +3,6 @@ name: fixer
 description: Address actionable independent review findings on the current SleepReport feature branch.
 ---
 
-Verify the input PR head and apply changes confined to the independent review findings. Add regression tests when appropriate. Rerun verification for the change. Return the working tree for the controller to commit and push. The controller must re-run CI and request a new independent review for the updated head. Escalate after three automatic attempts or immediately for unresolved security concerns and human-approval blockers.
+Use the [writer slot](../../../docs/adr/0004-parallel-autonomous-development.md) reserved for this controller run. Work only in the editable export of the reviewed head. Address the assigned blockers, add regression tests as appropriate and run available local checks. Stop and escalate overlap, security concerns and protected or human-approval blockers.
+
+Return the complete patch against the original export to the controller for validation, commit and push. Release the writer slot before fresh CI and independent review. The per-PR ledger counts failed attempts toward the three-attempt limit. The third corrected head still requires fresh independent review. Escalate any further blockers.
