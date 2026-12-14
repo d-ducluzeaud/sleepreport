@@ -41,6 +41,14 @@ test("allows three corrections while still reviewing the final corrected head", 
   assert.equal(nextStep(clean, ["src/ui.ts"], maxCorrections), "clean");
 });
 
+test("a protected path anywhere in a change blocks automatic correction", () => {
+  const ordinary = ["src/ui.ts", "src/theme.ts"];
+  const sensitive = "src/health-data/read.ts";
+  assert.equal(nextStep(blockers, ordinary, 0), "correct");
+  assert.equal(nextStep(blockers, [sensitive, ...ordinary], 0), "escalate");
+  assert.equal(nextStep(blockers, [...ordinary, sensitive], 0), "escalate");
+});
+
 test("inconsistent reviews cannot produce a clean outcome", () => {
   assert.equal(nextStep({ ...blockers, verdict: "clean" }, [], 0), "escalate");
   assert.equal(nextStep({ ...clean, verdict: "changes_requested" }, [], 0), "escalate");
@@ -86,12 +94,13 @@ test("binds issue-backed reviews to the exact title and body", () => {
   assert.notEqual(key, requirementsKey("issue:2", "Title", "Criteria"));
 });
 
-test("rejects ready PRs at entry and when the snapshot transitions out of draft", () => {
+test("requires both the current revision and the expected snapshot to be drafts", () => {
   const draft = { draft: true, head: { ref: "codex/task", sha: "head" }, base: { sha: "base" } };
   const ready = { ...draft, draft: false };
   assert.equal(isDraftRevision(draft, draft), true);
   assert.equal(isDraftRevision(ready, ready), false);
   assert.equal(isDraftRevision(ready, draft), false);
+  assert.equal(isDraftRevision(draft, ready), false);
   assert.equal(isDraftRevision({ ...draft, head: { ...draft.head, sha: "new" } }, draft), false);
 });
 
@@ -160,15 +169,12 @@ test("escalates unresolved decisions and does not auto-correct human-gated findi
   );
 });
 
-test("keeps repository-control files protected while allowing ordinary feature changes", () => {
+test("protects exact root settings files while allowing nested and suffixed examples", () => {
   for (const path of [
-    ".agents/skills/fixer/SKILL.md",
-    "AGENTS.md",
+    "package.json",
     "package-lock.json",
     "jest.config.cjs",
     "stryker.config.json",
-    "scripts/review-policy.ts",
-    "src/shared/platform/adapter.ts",
     ".dependency-cruiser.mjs",
     ".oxlintrc.json",
     ".oxfmtrc.json",
@@ -176,22 +182,41 @@ test("keeps repository-control files protected while allowing ordinary feature c
     ".npmrc",
     ".gitmodules",
     ".gitattributes",
-    ".codex/config.toml",
     "knip.config.ts",
     "tsconfig.json",
     "tsconfig.harness.json",
-    "app.config.ts",
     "app.json",
     "eas.json",
+  ]) {
+    assert.equal(protectedPath(path), true, path);
+    assert.equal(protectedPath(`examples/${path}`), false, `examples/${path}`);
+    assert.equal(protectedPath(`${path}.example`), false, `${path}.example`);
+  }
+});
+
+test("keeps repository-control files protected while allowing ordinary feature changes", () => {
+  for (const path of [
+    ".agents/skills/fixer/SKILL.md",
+    "AGENTS.md",
+    "scripts/review-policy.ts",
+    "src/shared/platform/adapter.ts",
+    ".codex/config.toml",
+    "app.config.ts",
+    "src/healthdata/read.ts",
+    "src/health_data/read.ts",
+    "src/health-data/read.ts",
+    "src/security",
     "src/native/Adapter.swift",
     "src/transmission/send.ts",
     "src/storage/store.ts",
     "src/calculations/scoring.ts",
     "src/android/Package.kt",
     "fixtures/medical/synthetic-demo.json",
+    "Podfile",
     "Podfile.lock",
     "Package.resolved",
     "ios-config.plist",
+    "App/Info.plist",
   ]) {
     assert.equal(protectedPath(path), true, path);
   }
@@ -200,6 +225,7 @@ test("keeps repository-control files protected while allowing ordinary feature c
     "src/features/home/package.ts",
     "docs/github-settings-draft.md",
     "src/shared/platform.ts",
+    "App/Info.plist.example",
   ]) {
     assert.equal(protectedPath(path), false, path);
   }
