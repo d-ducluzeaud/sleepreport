@@ -34,7 +34,8 @@ func draw(_ file: String, text: String = "SleepReport", dark: Bool = false,
 
 try draw("light.png")
 try draw("dark.png", dark: true)
-try draw("wrong.png", text: "SleepReports")
+// Fit the entire longer label in the search region while clearing the height threshold.
+try draw("wrong.png", text: "SleepReports", fontSize: 56)
 try draw("lowercase.png", text: "sleepreport")
 try draw("small.png", fontSize: 24)
 try draw("outside.png", y: 100)
