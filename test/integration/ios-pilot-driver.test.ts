@@ -18,7 +18,15 @@ import { test, type TestContext } from "node:test";
 const sha = "a".repeat(40);
 const simulator = "00000000-0000-0000-0000-000000000001";
 
-type Failure = "build" | "smoke" | "cleanup" | "metadata" | "version" | "lock" | "archive";
+type Failure =
+  | "build"
+  | "smoke"
+  | "cleanup"
+  | "scratch"
+  | "metadata"
+  | "version"
+  | "lock"
+  | "archive";
 
 function runPilot(t: TestContext, failure?: Failure) {
   const work = realpathSync(mkdtempSync(join(tmpdir(), "sleepreport-pilot-test-")));
@@ -88,6 +96,19 @@ function runPilot(t: TestContext, failure?: Failure) {
     fi`,
   );
   tool("ditto", 'if [ "$1" = -c ]; then echo archive > "$5"; fi');
+  if (failure === "scratch") {
+    tool(
+      "rm",
+      `[ "$#" -eq 3 ] && [ "$1" = -rf ] && [ "$2" = -- ] || exit 2
+      case "$3" in
+        "$WORK"/sleepreport-pilot.??????)
+          echo "$3" > "$WORK/removal-target"
+          echo "sensitive-output $3" >&2
+          exit 1 ;;
+        *) exit 2 ;;
+      esac`,
+    );
+  }
   if (failure === "lock" || failure === "archive") {
     tool(
       "shasum",
@@ -194,10 +215,18 @@ function runPilot(t: TestContext, failure?: Failure) {
   assert.equal(resultLine?.length, 1);
   assert.match(resultLine[0], new RegExp(`^Result: ${expected} \\(\\d+ s total\\)`));
   assert.deepEqual(result.stdout.match(/^Pilot: Result: .*$/gm), [`Pilot: ${resultLine[0]}`]);
-  assert.deepEqual(
-    readdirSync(work).filter((name) => name.startsWith("sleepreport-pilot.")),
-    [],
-  );
+  const remaining = readdirSync(work).filter((name) => name.startsWith("sleepreport-pilot."));
+  if (failure === "scratch") {
+    assert.equal(remaining.length, 1);
+    assert.ok(remaining[0]);
+    assert.equal(
+      readFileSync(join(work, "removal-target"), "utf8").trim(),
+      join(work, remaining[0]),
+    );
+    assert.ok(!output.includes(remaining[0]));
+  } else {
+    assert.deepEqual(remaining, []);
+  }
   return { ...result, calls, summary };
 }
 
@@ -298,4 +327,11 @@ test("reports failure after a successful smoke check if simulator cleanup fails"
   assert.equal(result.status, 1);
   assert.match(result.stdout, /Finished: Install, launch, and check the title and PID/);
   assert.match(result.stderr, /Could not delete the dedicated pilot simulator/);
+});
+
+test("reports failure after a successful smoke check if scratch removal fails", (t) => {
+  const result = runPilot(t, "scratch");
+  assert.equal(result.status, 1);
+  assert.match(result.stdout, /Finished: Install, launch, and check the title and PID/);
+  assert.doesNotMatch(result.stderr, /Could not delete the dedicated pilot simulator/);
 });
