@@ -22,13 +22,27 @@ test("rejects provenance and schema violations", () => {
   assert.throws(() => validateFixture({ ...fixture, samples: [{ ...sample, stage: "other" }] }));
 });
 
-test("rejects invalid dates, reversed intervals and overlapping samples", () => {
+test("accepts February 29 only in a leap year", () => {
+  const overnight = (year: number) => ({
+    ...sample,
+    start: `${year}-02-28T23:00:00.000Z`,
+    end: `${year}-02-29T00:00:00.000Z`,
+  });
+  assert.doesNotThrow(() => validateFixture({ ...fixture, samples: [overnight(2024)] }));
+  assert.throws(
+    () => validateFixture({ ...fixture, samples: [overnight(2025)] }),
+    /Invalid UTC timestamp/,
+  );
+});
+
+test("rejects zero duration, reversed intervals and overlapping samples", () => {
   for (const samples of [
-    [{ ...sample, start: "2025-02-30T00:00:00.000Z" }],
     [{ ...sample, end: sample.start }],
+    [{ ...sample, end: "2025-01-10T22:00:00.000Z" }],
     [sample, sample],
-  ])
-    assert.throws(() => validateFixture({ ...fixture, samples }));
+  ]) {
+    assert.throws(() => validateFixture({ ...fixture, samples }), /positive duration/);
+  }
 });
 
 test("accepts adjacent intervals and chronological gaps across midnight", () => {
@@ -45,11 +59,13 @@ test("accepts adjacent intervals and chronological gaps across midnight", () => 
   );
 });
 
-test("requires a nonempty array of exact sample records with canonical UTC timestamps", () => {
+test("requires a nonempty array of exact sample records", () => {
   for (const candidate of [
+    undefined,
     null,
     [],
     { kind: "synthetic" },
+    { kind: "synthetic", records: [sample] },
     { ...fixture, samples: {} },
     { ...fixture, samples: [] },
   ]) {
@@ -59,6 +75,8 @@ test("requires a nonempty array of exact sample records with canonical UTC times
     null,
     [],
     { ...sample, stage: 1 },
+    { ...sample, stage: [sample.stage] },
+    { from: sample.start, end: sample.end, stage: sample.stage },
     { ...sample, subject: "synthetic-id" },
   ]) {
     assert.throws(
@@ -66,7 +84,17 @@ test("requires a nonempty array of exact sample records with canonical UTC times
       /Unexpected sample fields or stage/,
     );
   }
-  for (const start of [123, "2025-01-10T23:00:00Z", "2025-01-10T23:00:00.000+00:00"]) {
+});
+
+test("requires the entire timestamp to be a canonical UTC string", () => {
+  for (const start of [
+    123,
+    [sample.start],
+    ` ${sample.start}`,
+    `${sample.start} `,
+    "2025-01-10T23:00:00Z",
+    "2025-01-10T23:00:00.000+00:00",
+  ]) {
     assert.throws(
       () => validateFixture({ ...fixture, samples: [{ ...sample, start }] }),
       /Expected a UTC timestamp/,
@@ -76,11 +104,6 @@ test("requires a nonempty array of exact sample records with canonical UTC times
     () =>
       validateFixture({ ...fixture, samples: [{ ...sample, start: "2025-99-10T23:00:00.000Z" }] }),
     /Invalid UTC timestamp/,
-  );
-  assert.throws(
-    () =>
-      validateFixture({ ...fixture, samples: [{ ...sample, end: "2025-01-10T22:00:00.000Z" }] }),
-    /positive duration/,
   );
 });
 
@@ -97,10 +120,12 @@ test("counts valid fixture files and rejects other filesystem entries", (context
   assert.throws(() => validateFixtureDirectory(root), /Invalid medical fixture/);
   rmSync(malformed);
 
-  const unexpected = join(root, "fixture.json");
-  writeFileSync(unexpected, JSON.stringify(fixture));
-  assert.throws(() => validateFixtureDirectory(root), /Unexpected entry/);
-  rmSync(unexpected);
+  for (const name of ["fixture.json", "copy-synthetic-a.json", "synthetic-a.json.bak"]) {
+    const unexpected = join(root, name);
+    writeFileSync(unexpected, JSON.stringify(fixture));
+    assert.throws(() => validateFixtureDirectory(root), /Unexpected entry/);
+    rmSync(unexpected);
+  }
 
   const subdirectory = join(root, "synthetic-dir.json");
   mkdirSync(subdirectory);
