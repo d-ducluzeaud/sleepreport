@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import {
   copyFileSync,
   mkdirSync,
@@ -17,7 +18,9 @@ import { test, type TestContext } from "node:test";
 const sha = "a".repeat(40);
 const simulator = "00000000-0000-0000-0000-000000000001";
 
-function runPilot(t: TestContext, failure?: "build" | "smoke") {
+type Failure = "build" | "smoke" | "cleanup" | "metadata" | "version" | "lock" | "archive";
+
+function runPilot(t: TestContext, failure?: Failure) {
   const work = realpathSync(mkdtempSync(join(tmpdir(), "sleepreport-pilot-test-")));
   t.after(() => rmSync(work, { recursive: true, force: true }));
   const candidate = join(work, "candidate");
@@ -41,13 +44,20 @@ function runPilot(t: TestContext, failure?: "build" | "smoke") {
     "git",
     `case "$3 $4" in
     "rev-parse --show-toplevel") echo "$2" ;;
-    "rev-parse HEAD") echo "$GITHUB_SHA" ;;
-    "show $GITHUB_SHA:app.json") echo '{"expo":{"ios":{"bundleIdentifier":"test.example"}}}' ;;
+    "rev-parse HEAD") echo "${sha}" ;;
+    "show ${sha}:app.json") echo '{"expo":{"ios":{"bundleIdentifier":"test.example"}}}' ;;
     "status --porcelain") ;;
     *) exit 1 ;;
   esac`,
   );
-  tool("node", '[ "$1" = --test ] || exec "$NODE" "$@"');
+  tool(
+    "node",
+    `case "$1" in
+      --test) ;;
+      --version) echo sensitive-output >&2; echo "$NODE_VERSION" ;;
+      *) exec "$NODE" "$@" ;;
+    esac`,
+  );
   tool(
     "jq",
     `cat >/dev/null
@@ -56,7 +66,10 @@ function runPilot(t: TestContext, failure?: "build" | "smoke") {
   tool(
     "xcrun",
     `echo "$*" >> "$WORK/calls"
-    if [ "$2" = create ]; then echo "${simulator}"; fi`,
+    echo sensitive-output >&2
+    if [ "$2" = boot ]; then echo sensitive-output; fi
+    if [ "$2" = create ]; then echo "${simulator}"; fi
+    if [ "$2" = delete ] && [ "$FAILURE" = cleanup ]; then exit 1; fi`,
   );
   tool(
     "npm",
@@ -64,11 +77,34 @@ function runPilot(t: TestContext, failure?: "build" | "smoke") {
     printf '#!/bin/sh\\nmkdir ios\\n' > node_modules/.bin/expo
     chmod +x node_modules/.bin/expo`,
   );
-  tool("pod", 'if [ "$1" = --version ]; then echo 1; else touch ios/Podfile.lock; fi');
-  tool("ditto", 'if [ "$1" = -c ]; then touch "$5"; fi');
+  tool(
+    "pod",
+    `if [ "$1" = --version ]; then
+      echo sensitive-output >&2
+      echo "$POD_VERSION"
+      if [ "$FAILURE" = version ]; then exit 42; fi
+    else
+      echo lock > ios/Podfile.lock
+    fi`,
+  );
+  tool("ditto", 'if [ "$1" = -c ]; then echo archive > "$5"; fi');
+  if (failure === "lock" || failure === "archive") {
+    tool(
+      "shasum",
+      `echo sensitive-output >&2
+      if [ "$FAILURE" = lock ]; then
+        echo invalid
+      elif [ "$PWD" = "$WORK/candidate" ]; then
+        echo "${"e".repeat(64)}  -"
+      else
+        echo "${"f".repeat(64)}  -"
+        echo ::warning::sensitive-output
+      fi`,
+    );
+  }
   tool(
     "xcodebuild",
-    `if [ "$1" = -version ]; then echo Xcode; exit 0; fi
+    `if [ "$1" = -version ]; then echo sensitive-output >&2; echo "$XCODE_VERSION"; exit 0; fi
     echo "$*" >> "$WORK/calls"
     while [ "$1" != -derivedDataPath ]; do shift; done
     app="$2/Build/Products/Release-iphonesimulator/SleepReport.app"
@@ -106,6 +142,8 @@ function runPilot(t: TestContext, failure?: "build" | "smoke") {
   `,
   );
   const summaryPath = join(work, "summary");
+  writeFileSync(summaryPath, "existing-summary\n");
+  const invalid = failure === "metadata";
   const result = spawnSync("/bin/bash", [script, candidate, sha], {
     encoding: "utf8",
     timeout: 15000,
@@ -117,19 +155,45 @@ function runPilot(t: TestContext, failure?: "build" | "smoke") {
       RUNNER_TEMP: work,
       BUILD_STATUS: failure === "build" ? "65" : "0",
       SMOKE_STATUS: failure === "smoke" ? "1" : "0",
-      PILOT_BASE_SHA: sha,
-      GITHUB_SHA: sha,
+      FAILURE: failure ?? "",
+      ImageOS:
+        failure === "version"
+          ? undefined
+          : invalid
+            ? "macos26\n::warning::sensitive-output"
+            : "macos-26-arm64",
+      ImageVersion: invalid ? "20261207.0551.1/sensitive-output" : "20261207.0551.1",
+      XCODE_VERSION: invalid
+        ? "Xcode 27.2\nBuild version 27B52\nsensitive-output"
+        : "Xcode 27.2\nBuild version 27B52",
+      NODE_VERSION: invalid ? "v24.22.3\n::warning::sensitive-output" : "v24.22.3",
+      POD_VERSION: invalid ? "1.17.0-sensitive-output" : "1.17.0",
+      PILOT_BASE_SHA: "b".repeat(64),
+      GITHUB_SHA: "c".repeat(40),
       GITHUB_ACTIONS: "true",
-      GITHUB_RUN_ID: "1",
-      GITHUB_RUN_ATTEMPT: "1",
+      GITHUB_RUN_ID: "71",
+      GITHUB_RUN_ATTEMPT: "2",
       GITHUB_STEP_SUMMARY: summaryPath,
     },
   });
   assert.equal(result.error, undefined);
-  const calls = readFileSync(join(work, "calls"), "utf8");
+  const calls = failure === "version" ? "" : readFileSync(join(work, "calls"), "utf8");
   const summary = readFileSync(summaryPath, "utf8");
-  assert.doesNotMatch(result.stdout + result.stderr + summary, /sensitive-output|\/private\/path/);
-  assert.match(calls, new RegExp(`simctl shutdown ${simulator}\\nsimctl delete ${simulator}\\n$`));
+  assert.doesNotMatch(result.stdout + result.stderr, /existing-summary/);
+  const output = result.stdout + result.stderr + summary;
+  assert.doesNotMatch(output, /sensitive-output|\/private\/path|::warning::/);
+  assert.ok(!output.includes(work));
+  if (failure !== "version") {
+    assert.match(
+      calls,
+      new RegExp(`simctl shutdown ${simulator}\\nsimctl delete ${simulator}\\n$`),
+    );
+  }
+  const expected = result.status === 0 ? "passed" : "failed";
+  const resultLine = summary.match(/^Result: .*$/gm);
+  assert.equal(resultLine?.length, 1);
+  assert.match(resultLine[0], new RegExp(`^Result: ${expected} \\(\\d+ s total\\)`));
+  assert.deepEqual(result.stdout.match(/^Pilot: Result: .*$/gm), [`Pilot: ${resultLine[0]}`]);
   assert.deepEqual(
     readdirSync(work).filter((name) => name.startsWith("sleepreport-pilot.")),
     [],
@@ -150,7 +214,28 @@ test("reports live stage times and safe Xcode counters while building a single-a
   assert.match(result.stdout, /Xcode progress \(\d+ s\): compile=3 link=1 script=1/);
   assert.match(result.stdout, /Finished: Build simulator Release \(\d+ s, \d+ s total\)/);
   assert.match(result.calls, /smoke .*\/install\/SleepReport.app/);
-  assert.match(result.summary, /Install input archive SHA-256: `[a-f0-9]{64}`/);
+  const digest = (data: string) => createHash("sha256").update(data).digest("hex");
+  const fields = [
+    "Pull request: main baseline",
+    `Candidate: ${sha}`,
+    `Base: ${"b".repeat(64)}`,
+    `Workflow: ${"c".repeat(40)}`,
+    "Run ID: 71 (attempt 2)",
+    "Runner image: macos-26-arm64 (20261207.0551.1)",
+    "Xcode: Xcode 27.2 Build version 27B52",
+    "Node: v24.22.3",
+    "CocoaPods: 1.17.0",
+    "Candidate bundle identifier: test.example",
+    "Simulator: com.apple.CoreSimulator.SimDeviceType.iPhone-16 (iOS 18.6)",
+    `Generated Podfile.lock SHA-256: ${digest("lock\n")}`,
+    `Install input archive SHA-256: ${digest("archive\n")}`,
+  ];
+  assert.deepEqual(
+    result.stdout.match(/^Pilot: (?!Result:).*$/gm),
+    fields.map((field) => `Pilot: ${field}`),
+  );
+  const summary = result.summary.replaceAll("`", "").split("\n");
+  for (const field of fields) assert.ok(summary.includes(`- ${field}`), field);
   assert.match(result.summary, /Result: passed/);
 });
 
@@ -160,6 +245,8 @@ test("fails and cleans up when Xcode exits unsuccessfully despite producing a bu
   assert.match(result.stdout, /Failed: Build simulator Release \(\d+ s, \d+ s total\)/);
   assert.match(result.summary, /Failed: Build simulator Release .*\s+Result: failed/);
   assert.doesNotMatch(result.calls, /smoke/);
+  assert.match(result.stdout, /Pilot: Generated Podfile.lock SHA-256: [a-f0-9]{64}/);
+  assert.doesNotMatch(result.stdout + result.summary, /Install input archive SHA-256/);
 });
 
 test("keeps smoke failures private and reports their duration after a successful build", (t) => {
@@ -171,4 +258,44 @@ test("keeps smoke failures private and reports their duration after a successful
     /Failed: Install, launch, and check the title and PID \(\d+ s, \d+ s total\)/,
   );
   assert.match(result.summary, /Result: failed/);
+});
+
+test("replaces unexpected runner and tool output without publishing any part of it", (t) => {
+  const result = runPilot(t, "metadata");
+  assert.equal(result.status, 0);
+  for (const text of [result.summary.replaceAll("`", ""), result.stdout]) {
+    assert.match(text, /Runner image: unavailable \(unavailable\)/);
+    assert.match(text, /Xcode: unavailable/);
+    assert.match(text, /Node: unavailable/);
+    assert.match(text, /CocoaPods: unavailable/);
+  }
+});
+
+test("retains prior evidence when a version probe fails despite returning valid output", (t) => {
+  const result = runPilot(t, "version");
+  assert.equal(result.status, 42);
+  assert.match(result.stdout, /Pilot: Runner image: unavailable \(20261207\.0551\.1\)/);
+  assert.match(result.stdout, /Pilot: Node: v24\.22\.3/);
+  assert.doesNotMatch(result.stdout + result.summary, /CocoaPods: 1\.17\.0/);
+});
+
+for (const stage of ["lock", "archive"] as const) {
+  test(`rejects a malformed ${stage} digest before installation`, (t) => {
+    const result = runPilot(t, stage);
+    assert.equal(result.status, 1);
+    assert.doesNotMatch(result.calls, /smoke/);
+    assert.doesNotMatch(result.stdout + result.summary, /Install input archive SHA-256/);
+    if (stage === "lock") {
+      assert.doesNotMatch(result.stdout + result.summary, /Generated Podfile.lock SHA-256/);
+    } else {
+      assert.match(result.stdout, /Pilot: Generated Podfile.lock SHA-256: e{64}/);
+    }
+  });
+}
+
+test("reports failure after a successful smoke check if simulator cleanup fails", (t) => {
+  const result = runPilot(t, "cleanup");
+  assert.equal(result.status, 1);
+  assert.match(result.stdout, /Finished: Install, launch, and check the title and PID/);
+  assert.match(result.stderr, /Could not delete the dedicated pilot simulator/);
 });

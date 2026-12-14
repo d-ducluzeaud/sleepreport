@@ -60,7 +60,25 @@ The local pilot passed on iPhone 16 Pro with iOS 18.6, Xcode 27.2 and CocoaPods 
 
 The maintainer agreed to the [sample and budgets in PR #6](https://github.com/d-ducluzeaud/sleepreport/pull/6) before the first hosted dispatch. The sample is the first baseline and two representative protected `main` revisions after merging changes to iOS build configuration and startup or the home route. The budgets are up to 5 minutes waiting for macOS, up to 25 minutes total per run, and at most one infrastructure retry across the three planned runs. Count rejected dispatches and negative smoke cases separately. These budgets guide evaluation of the advisory pilot.
 
-Record the runner image, Xcode, CocoaPods, simulator, artifact digest, and build and test durations from each summary. Read the job timestamps and workflow run attempt to measure queue time, total duration, and retries. Evaluate the sample against the agreed budgets before proposing any required check.
+Record build and smoke durations and count infrastructure retries across the sample. Evaluate the sample against the agreed budgets before proposing any required check.
+
+### Read the evidence for one attempt
+
+The [first successful hosted pilot](https://github.com/d-ducluzeaud/sleepreport/actions/runs/49180080545/attempts/1) took 22 min 38 s, including 14 min 11 s in Xcode. Its job log contained timings, but the check API and public page did not expose the step summary. That run predates the new `Pilot:` lines. Dispatch from protected `main` after merge to test the new diagnostics.
+
+For a completed run, set `RUN_ID` and `ATTEMPT` to the numbers in the run's attempt URL. Inspect that same attempt in both commands.
+
+```sh
+repo=d-ducluzeaud/sleepreport
+gh run view "$RUN_ID" -R "$repo" --attempt "$ATTEMPT" \
+  --json workflowName,event,headBranch,headSha,attempt,status,conclusion,createdAt,startedAt,updatedAt,jobs
+gh run view "$RUN_ID" -R "$repo" --attempt "$ATTEMPT" --log |
+  grep -E 'Pilot: |Starting: |Finished: |Failed: |Xcode progress'
+```
+
+Check for a manual `iOS Simulator Pilot` run on `main`. Match its full head SHA, run ID and attempt to the log. Record the runner, tool versions, simulator, iOS version, bundle identifier and both SHA-256 digests. The archive digest identifies the install input. The Podfile.lock digest identifies the generated native dependency lockfile. Treat missing or unavailable fields as gaps in the record. A cancelled job may contain only the stages reached before cancellation.
+
+Use GitHub's conclusion for the outcome. Log lines and the step summary are diagnostics from the same runner, never independent review or merge evidence. For an initial dispatch, measure the wait from run creation to job start and total time from dispatch to completion, including cleanup. For a rerun, use the selected attempt's start time instead of the original creation time. The driver's elapsed time excludes runner wait and workflow setup.
 
 ## Test coverage and mutation
 
