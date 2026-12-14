@@ -30,6 +30,10 @@ bash scripts/ios-simulator-smoke.sh "$IOS_SIMULATOR_UUID" \
 
 The simulator Release build includes the JavaScript bundle and runs without Metro or Apple developer credentials. The smoke check installs the app, launches it, and uses Apple Vision to check for the visible `SleepReport` heading on the home screen, then verifies that the launched app process is still running. It checks up to 15 screenshots, removes them on exit, and exits nonzero if the heading never appears or a tool fails. Record the commit, simulator runtime and result in the draft PR.
 
+Vision uses `.fast` with language correction off for this single Latin heading. In a local comparison, `.fast` and `.accurate` agreed on the synthetic examples, and `.fast` took less time. The top candidate must match `SleepReport` exactly in the central half of each axis, with a normalized bounding box height of at least 0.04. A miss allows a fresh screenshot. An image or Vision error stops the check immediately without printing the path, recognized text or underlying error.
+
+On macOS, run `node --test test/integration/ios-simulator-heading.test.ts` to compile the helper and check real Vision results on generated light and dark screenshots, incorrect, small and off-center labels, and invalid input. This test runs during `npm run verify` on macOS and skips on other platforms.
+
 ## Manual iOS simulator pilot
 
 Dispatch `iOS Simulator Pilot` from protected `main` after the workflow is present on the default branch. A maintainer with repository write access can run the exact commit selected by the dispatch.
@@ -46,12 +50,12 @@ The pilot rejects a wrong bundle before building, then builds and archives one R
 2. The controlled exit reinstalls and launches the app. After Vision recognizes the heading in a fresh screenshot, the script verifies the new launch's PID and bundle, then runs `simctl terminate` for that bundle only. It repeats the ordinary final process check, allowing up to ten 100 ms retries while that PID is still running.
 3. The pilot accepts only the expected process loss (smoke exit 42 and a matching new private marker). A missed heading, failed command, invalid or unavailable process list, replacement process, still-live app or unexpected success fails the pilot. The check observes the process list at that moment. It cannot prove the app stays stopped.
 
-For local validation of both cases, use a fresh, clean, disposable checkout of the exact candidate with the prerequisites above and `jq`. Run the following from that checkout before installing dependencies. Set `BASE_SHA` to the full PR base SHA. The run ID and attempt below are local placeholders. Label the result as local evidence in the draft PR.
+For local validation of both cases, use a fresh, clean, disposable checkout of the exact candidate with the prerequisites above and `jq`. Run the following from that checkout before installing dependencies. Set `BASE_SHA` to the full PR base SHA and replace `15` with the PR number under test. The run ID and attempt below are local placeholders. Label the result as local evidence in the draft PR.
 
 ```sh
 candidate="$(git rev-parse HEAD)"
 summary="$(mktemp)"
-PILOT_BASE_SHA="${BASE_SHA:?Set the full PR base SHA}" GITHUB_SHA="$candidate" \
+PILOT_PR_NUMBER=15 PILOT_BASE_SHA="${BASE_SHA:?Set the full PR base SHA}" GITHUB_SHA="$candidate" \
   GITHUB_RUN_ID=1 GITHUB_RUN_ATTEMPT=1 GITHUB_STEP_SUMMARY="$summary" \
   bash scripts/ios-simulator-pilot.sh "$PWD" "$candidate"
 ```
