@@ -1,0 +1,560 @@
+import { useRef, useState } from "react";
+import {
+  Image,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+  useWindowDimensions,
+} from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { phases, type Night } from "./night";
+import { Timeline } from "./timeline";
+
+const messages = {
+  loading: "Chargement de la nuit…",
+  noSleep: "Aucun sommeil enregistré",
+  empty: "Aucune donnée pour cette nuit",
+  partial: "Nuit incomplète",
+  conflict: "Données incohérentes",
+  error: "Impossible de charger la nuit",
+};
+
+type State =
+  | { status: "ready"; report: Night }
+  | { status: "loading" | "noSleep" | "empty" | "conflict" }
+  | { status: "partial"; missing?: string }
+  | { status: "error"; onRetry: () => void };
+
+export function ReportScreen({ state }: { state: State }) {
+  const { top, bottom, left, right } = useSafeAreaInsets();
+  const { fontScale } = useWindowDimensions();
+  const [pageWidth, setPageWidth] = useState(390);
+  const compact = pageWidth / fontScale < 350;
+  const layout = { top, compact, pageWidth };
+  return (
+    <View
+      testID="report"
+      onLayout={({ nativeEvent }) =>
+        setPageWidth(Math.min(520, nativeEvent.layout.width - left - right))
+      }
+      style={{ flex: 1, backgroundColor: "#0a1021", paddingLeft: left, paddingRight: right }}
+    >
+      {state.status === "ready" ? (
+        <NightView key={state.report.date} report={state.report} layout={layout} bottom={bottom} />
+      ) : (
+        <ScrollView
+          contentContainerStyle={{
+            width: "100%",
+            maxWidth: 520,
+            alignSelf: "center",
+            paddingBottom: bottom + 24,
+          }}
+        >
+          <Hero layout={layout} />
+          <View style={styles.inset}>
+            <Text
+              selectable
+              accessibilityRole="header"
+              accessibilityLiveRegion="polite"
+              style={styles.heading}
+            >
+              {messages[state.status]}
+            </Text>
+            {state.status === "partial" && state.missing && (
+              <Text selectable style={styles.body}>
+                Durée sans données : {state.missing}
+              </Text>
+            )}
+            {state.status === "error" && <Action label="Réessayer" onPress={state.onRetry} />}
+          </View>
+        </ScrollView>
+      )}
+    </View>
+  );
+}
+
+type Layout = { top: number; compact: boolean; pageWidth: number };
+
+function NightView({ report, layout, bottom }: { report: Night; layout: Layout; bottom: number }) {
+  const scroll = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const [details, setDetails] = useState(false);
+  const { compact, top } = layout;
+  return (
+    <ScrollView
+      ref={scroll}
+      key={details ? "details" : "summary"}
+      contentContainerStyle={{
+        width: "100%",
+        maxWidth: 520,
+        alignSelf: "center",
+        paddingBottom: Math.max(bottom, 24),
+      }}
+    >
+      {details ? (
+        <View style={[styles.inset, { paddingTop: top + 10 }]}>
+          <View style={[styles.row, { marginBottom: 20 }]}>
+            <Arrow label="Retour au résumé" onPress={() => setDetails(false)} />
+            <Text
+              accessibilityRole="header"
+              style={[styles.title, !compact && layout.pageWidth >= 390 && styles.center]}
+            >
+              Ma nuit
+            </Text>
+            <Badge />
+          </View>
+          <Text selectable style={styles.date}>
+            {report.date}
+          </Text>
+          <Summary report={report} compact={compact} detail />
+          <Details
+            compact={compact}
+            report={report}
+            show={(y) => scroll.current?.scrollTo({ y: y - top, animated: false })}
+          />
+        </View>
+      ) : (
+        <>
+          <Hero layout={layout} report={report} />
+          <View style={styles.inset}>
+            <Summary report={report} compact={compact} />
+            <Text accessibilityRole="header" style={styles.heading}>
+              Phases de la nuit
+            </Text>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`Explorer la chronologie de ${report.start} à ${report.end}`}
+              onPress={() => setDetails(true)}
+            >
+              <View pointerEvents="none">
+                <Timeline report={report} compact={compact} />
+              </View>
+            </Pressable>
+            <View style={{ marginTop: 6 }}>
+              {(["light", "deep", "rem", "awake"] as const).map((key) => (
+                <View key={key} style={[styles.row, { minHeight: 36 }]}>
+                  <View style={styles.inline}>
+                    <Dot color={phases[key].color} />
+                    <Text selectable style={styles.body}>
+                      {phases[key].label}
+                    </Text>
+                  </View>
+                  <Text selectable style={styles.bold}>
+                    {report.phases[key]}
+                  </Text>
+                </View>
+              ))}
+            </View>
+            <Action label="Explorer ma nuit" onPress={() => setDetails(true)} />
+          </View>
+        </>
+      )}
+    </ScrollView>
+  );
+}
+
+function Badge() {
+  return <Text style={styles.badge}>Données simulées</Text>;
+}
+
+function Hero({ layout, report }: { layout: Layout; report?: Night }) {
+  const { top, compact, pageWidth } = layout;
+  const size = Math.min(82, pageWidth * 0.2);
+  const height = (pageWidth * 350) / 390;
+  return (
+    <View style={[styles.inset, { paddingTop: Math.max(top, 40) + 14, minHeight: height - 14 }]}>
+      <Image
+        accessible={false}
+        testID="night-sky"
+        source={require("./sky.jpg")}
+        style={{ position: "absolute", width: pageWidth, height, left: 0, top: -14 }}
+      />
+      <View
+        style={[
+          styles.row,
+          compact && {
+            alignSelf: "flex-start",
+            alignItems: "flex-start",
+            flexDirection: "column",
+            backgroundColor: "#0a102199",
+            borderRadius: 18,
+            padding: 12,
+          },
+        ]}
+      >
+        <View style={styles.inline}>
+          <Image
+            accessible={false}
+            source={require("./logo.png")}
+            style={{ height: 26, width: 26 }}
+          />
+          <Text accessibilityRole="header" style={styles.title}>
+            SleepReport
+          </Text>
+        </View>
+        <Badge />
+      </View>
+      {report && (
+        <View style={{ marginTop: compact ? height * 0.38 : 25 }}>
+          <Text selectable style={[styles.date, { marginBottom: 0, color: "#eff2ff" }]}>
+            {report.title}
+          </Text>
+          <Text
+            selectable
+            accessibilityLabel={`${report.hours} heures ${report.minutes} minutes de sommeil enregistré`}
+            style={[
+              styles.time,
+              { fontSize: compact ? 42 : size, letterSpacing: compact ? -1 : -4 },
+            ]}
+          >
+            {report.hours}
+            <Text style={{ fontSize: compact ? 22 : size * 0.46, letterSpacing: 0 }}> h </Text>
+            {report.minutes}
+          </Text>
+          <Text selectable style={[styles.bold, { marginBottom: 16 }]}>
+            Sommeil enregistré
+          </Text>
+        </View>
+      )}
+    </View>
+  );
+}
+
+function Summary({
+  report,
+  compact,
+  detail = false,
+}: {
+  report: Night;
+  compact: boolean;
+  detail?: boolean;
+}) {
+  return (
+    <View style={[styles.card, { paddingVertical: 13 }]}>
+      <View style={{ flexDirection: compact ? "column" : "row", gap: compact ? 12 : 0 }}>
+        <View
+          accessible
+          accessibilityLabel={`Endormissement à ${report.onset}`}
+          style={[styles.moment, !compact && { flex: 0.54 }]}
+        >
+          <Image accessible={false} style={styles.icon} source={require("./onset.png")} />
+          <View style={{ flexShrink: 1 }}>
+            <Text style={styles.caption}>Endormissement</Text>
+            <Text selectable style={styles.clock}>
+              {report.onset}
+            </Text>
+          </View>
+        </View>
+        <View
+          accessible
+          accessibilityLabel={`Réveil à ${report.wake}`}
+          style={[
+            styles.moment,
+            !compact && { flex: 0.46, borderLeftWidth: 1, borderColor: "#fafaff20" },
+          ]}
+        >
+          <Image accessible={false} style={styles.icon} source={require("./wake.png")} />
+          <View style={{ flexShrink: 1 }}>
+            <Text style={styles.caption}>Réveil</Text>
+            <Text selectable style={styles.clock}>
+              {report.wake}
+            </Text>
+          </View>
+        </View>
+      </View>
+      <View style={styles.totals}>
+        <View style={styles.inline}>
+          <Text style={styles.caption}>{detail ? "Sommeil" : "Nuit observée"}</Text>
+          <Text selectable style={styles.total}>
+            {detail ? `${report.hours} h ${report.minutes}` : report.observed}
+          </Text>
+        </View>
+        <View
+          style={{
+            display: compact ? "none" : "flex",
+            width: 3,
+            height: 3,
+            borderRadius: 2,
+            backgroundColor: "#a0aec9",
+          }}
+        />
+        <View style={styles.inline}>
+          <Text style={styles.caption}>Éveil</Text>
+          <Text selectable style={styles.total}>
+            {report.phases.awake}
+          </Text>
+        </View>
+      </View>
+    </View>
+  );
+}
+
+function Dot({ color }: { color: string }) {
+  return <View style={{ width: 10, height: 10, borderRadius: 4, backgroundColor: color }} />;
+}
+
+function Details({
+  report,
+  show,
+  compact,
+}: {
+  report: Night;
+  show: (y: number) => void;
+  compact: boolean;
+}) {
+  const [selection, choose] = useState(1);
+  const current = report.periods[selection];
+  const index = current ? selection : 0;
+  const period = current ?? report.periods[0];
+  const phase = phases[period.phase];
+  const last = report.periods.length - 1;
+  const cardY = useRef(0);
+  return (
+    <>
+      <Text accessibilityRole="header" style={styles.heading}>
+        Chronologie
+      </Text>
+      <Timeline report={report} compact={compact} selection={{ index, choose }} />
+      <View
+        accessible
+        accessibilityLiveRegion="polite"
+        accessibilityLabel={`${phase.label}, ${period.range}, ${period.duration}`}
+        onLayout={(event) => {
+          cardY.current = event.nativeEvent.layout.y;
+        }}
+        style={[styles.row, styles.card, { padding: 16, marginTop: 8 }]}
+      >
+        <View style={{ gap: 6 }}>
+          <View style={styles.inline}>
+            <Dot color={phase.color} />
+            <Text selectable style={styles.bold}>
+              {phase.label}
+            </Text>
+          </View>
+          <Text selectable style={styles.body}>
+            {period.range}
+          </Text>
+        </View>
+        <Text selectable style={[styles.bold, { fontSize: 24 }]}>
+          {period.duration}
+        </Text>
+      </View>
+      <View style={[styles.row, { marginTop: 13 }]}>
+        <Arrow
+          label="Période précédente"
+          disabled={index === 0}
+          onPress={() => choose(index - 1)}
+        />
+        <Text style={styles.muted}>
+          Période {index + 1} sur {last + 1}
+        </Text>
+        <Arrow
+          label="Période suivante"
+          next
+          disabled={index === last}
+          onPress={() => choose(index + 1)}
+        />
+      </View>
+      <Text accessibilityRole="header" style={styles.heading}>
+        Toutes les périodes
+      </Text>
+      {report.periods.map(({ phase, range, duration }, i) => {
+        const { color, label, short } = phases[phase];
+        const selected = index === i;
+        return (
+          <Pressable
+            key={i}
+            accessibilityRole="button"
+            accessibilityLabel={`${range}, ${label}, ${duration}`}
+            accessibilityState={{ selected }}
+            onPress={() => {
+              choose(i);
+              show(cardY.current);
+            }}
+            style={[styles.inline, styles.period, selected && styles.selected]}
+          >
+            <Dot color={color} />
+            <Text style={styles.muted}>{range}</Text>
+            <Text style={[styles.item, selected && { color }]}>{short}</Text>
+            <Text style={[styles.item, { marginLeft: "auto", fontWeight: "600" }]}>{duration}</Text>
+          </Pressable>
+        );
+      })}
+    </>
+  );
+}
+
+function Arrow({
+  label,
+  onPress,
+  next = false,
+  disabled = false,
+}: {
+  label: string;
+  onPress: () => void;
+  next?: boolean;
+  disabled?: boolean;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      disabled={disabled}
+      onPress={onPress}
+      style={({ pressed }) => [styles.arrow, { opacity: disabled ? 0.35 : pressed ? 0.6 : 1 }]}
+    >
+      <View
+        style={{
+          width: 10,
+          height: 10,
+          borderTopWidth: 2,
+          borderRightWidth: 2,
+          borderColor: "white",
+          transform: [{ rotate: next ? "45deg" : "-135deg" }],
+        }}
+      />
+    </Pressable>
+  );
+}
+
+function Action({ label, onPress }: { label: string; onPress: () => void }) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      onPress={onPress}
+      style={({ pressed }) => [styles.action, pressed && { opacity: 0.78 }]}
+    >
+      <Text style={{ color: "#0b1532", fontSize: 17, fontWeight: "700", textAlign: "center" }}>
+        {label} →
+      </Text>
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  inset: { paddingHorizontal: "5.65%" },
+  inline: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 9,
+    flexWrap: "wrap",
+    maxWidth: "100%",
+  },
+  row: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    justifyContent: "space-between",
+    alignItems: "center",
+    gap: 8,
+  },
+  title: {
+    fontSize: 19.5,
+    fontWeight: "700",
+    letterSpacing: -0.7,
+    color: "#f7f8ff",
+    flexShrink: 1,
+  },
+  center: {
+    position: "absolute",
+    left: -5,
+    alignSelf: "center",
+    width: "100%",
+    textAlign: "center",
+    pointerEvents: "none",
+  },
+  badge: {
+    fontSize: 11.5,
+    fontWeight: "600",
+    color: "#ebecff",
+    borderRadius: 18,
+    overflow: "hidden",
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    backgroundColor: "#d9dbff16",
+    borderWidth: 1,
+    borderColor: "#e8e9ff1a",
+  },
+  date: { fontSize: 15.5, fontWeight: "500", marginBottom: 16, color: "#cad3ef" },
+  time: { color: "#f7f8ff", fontWeight: "600", fontVariant: ["tabular-nums"] },
+  body: { color: "#f7f8ff", fontSize: 16, fontWeight: "500", flexShrink: 1 },
+  bold: {
+    color: "#f7f8ff",
+    fontSize: 16,
+    fontWeight: "600",
+    fontVariant: ["tabular-nums"],
+    flexShrink: 1,
+  },
+  heading: {
+    fontSize: 21,
+    fontWeight: "700",
+    letterSpacing: -0.7,
+    color: "#f7f8ff",
+    marginTop: 21,
+    marginBottom: 10,
+  },
+  card: {
+    backgroundColor: "#18223c",
+    borderWidth: 1,
+    borderColor: "#e4e6ff10",
+    borderRadius: 22,
+    borderCurve: "continuous",
+  },
+  moment: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 9,
+    paddingHorizontal: 6,
+  },
+  icon: { height: 23, width: 23 },
+  caption: { color: "#c3cae0", fontSize: 13.5, fontWeight: "500" },
+  clock: {
+    color: "#f7f8ff",
+    fontSize: 22,
+    fontWeight: "600",
+    marginTop: 3,
+    fontVariant: ["tabular-nums"],
+  },
+  totals: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    justifyContent: "center",
+    alignItems: "center",
+    gap: 10,
+    marginHorizontal: "6%",
+    marginTop: 12,
+    paddingTop: 10,
+    borderTopWidth: 1,
+    borderColor: "#ffffff15",
+  },
+  total: { color: "#f7f8ff", fontWeight: "600", fontSize: 13.5, fontVariant: ["tabular-nums"] },
+  action: {
+    marginTop: 13,
+    borderRadius: 28,
+    minHeight: 54,
+    padding: 10,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "#c9d6ff",
+  },
+  arrow: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "#ffffff10",
+  },
+  period: {
+    minHeight: 51,
+    borderBottomWidth: 1,
+    borderColor: "#ffffff14",
+    paddingVertical: 10,
+    paddingHorizontal: 3,
+  },
+  item: { color: "#f7f8ff", fontSize: 14.5, fontVariant: ["tabular-nums"] },
+  muted: { color: "#c4cce1", fontSize: 14.5, fontVariant: ["tabular-nums"] },
+  selected: { backgroundColor: "#ffffff08", borderLeftWidth: 3, borderLeftColor: "#fff" },
+});
