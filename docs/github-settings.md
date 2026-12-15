@@ -10,6 +10,26 @@ A repository administrator applies these settings after the initial harness setu
 
 [GitHub protected branches](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches) · [Required checks](https://docs.github.com/en/pull-requests/how-tos/merge-and-close-pull-requests/troubleshooting-required-status-checks) · [Codex GitHub review](https://learn.chatgpt.com/docs/third-party/github)
 
+## Dependency updates and code scanning
+
+### Dependabot
+
+With owner authorization, check **Settings → Advanced Security**. Confirm the dependency graph is active, enable **Dependabot alerts** for notifications and separately enable **Dependabot security updates** for fix PRs. Keep **Grouped security updates** disabled. Check the effective settings and [security update configuration](https://docs.github.com/en/code-security/how-tos/secure-your-supply-chain/secure-your-dependencies/configure-security-updates) even if weekly PRs are arriving.
+
+Once [dependabot.yml](../.github/dependabot.yml) reaches `main`, check the Dependabot update logs for both weekly jobs. Allow up to three open npm version PRs and two for Actions. Only patch releases of the listed development tools share a PR. Review major upgrades to TypeScript, Node and React types, and React testing tools separately. Minor and patch releases remain eligible for individual PRs. Upgrade the Expo, React and React Native runtime packages together against the supported SDK. These [SemVer filters](https://docs.github.com/en/code-security/how-tos/secure-your-supply-chain/manage-your-dependency-security/controlling-dependencies-updated) and PR limits apply to version updates. Triage vulnerable packages promptly even if a fix requires a coordinated upgrade or Dependabot cannot open a PR.
+
+Review exact npm versions, lockfile changes and full action SHAs against upstream releases. Preserve CODEOWNERS review for manifests, lockfiles and `.github/`. The [controller](development.md) accepts only same-repository `codex/*` drafts against `main`. For `dependabot/*`, reproduce the vetted update on a fresh `codex/*` draft with its requirements, then run the normal trusted checks, independent review and owner authorization on that draft. Close the superseded bot PR. Grant no bot merge rights.
+
+### CodeQL
+
+Use the checked-in [advanced setup](../.github/workflows/codeql.yml) and keep default setup off. Refer to [GitHub’s setup guide](https://docs.github.com/en/code-security/how-tos/find-and-fix-code-vulnerabilities/configure-code-scanning/configuring-advanced-setup-for-code-scanning) when enabling scanning. The two Linux jobs run extended security queries for JavaScript/TypeScript and Actions without installing project packages or building the app. Review `scripts/ios-simulator-heading.swift` separately. Swift needs a separately planned native scan.
+
+Each job requests only checkout access (`contents: read`) and results upload (`security-events: write`). Keep fork and Dependabot tokens restricted. The [pull request event supports uploads](https://docs.github.com/en/code-security/reference/code-scanning/troubleshoot-analysis-errors/resource-not-accessible) with read-only tokens. Investigate upload failures without supplying secrets, enabling privileged triggers or widening permissions.
+
+Check both categories in code scanning on the first `main` push to establish the comparison baseline. Confirm subsequent PR comparisons, pushes and weekly Wednesday scans (04:37 UTC). Inspect both analyses for the current revision, including alerts even when jobs succeed. A missing, failed or unexpectedly cancelled scan needs investigation and a fresh result. Check event eligibility, Actions logs and upload errors. A superseded PR run needs a successful replacement.
+
+Keep CodeQL advisory during rollout. Preserve **Quality**, dependency audit, secret scan and independent review. The maintainer triages alerts by severity and exposure, records a fix or justified dismissal and confirms resolution on rescan. Follow the [approval policy](security/approval-policy.md) for security findings and invalidate stale reviews before proceeding.
+
 ## Commit signing
 
 Prefer verified SSH signatures for maintainer commits. If the repository will require signatures, provision a separate signing identity for the controller, enable commit signing in its trusted Git configuration, and verify a correction commit on GitHub before turning on the rule. Keep the signing key outside the Codex permission profile. GitHub evaluates signatures for commits introduced by a PR even when the final merge is a squash. [GitHub signature verification](https://docs.github.com/en/authentication/managing-commit-signature-verification/about-commit-signature-verification) · [Required signed commits](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets#require-signed-commits)
