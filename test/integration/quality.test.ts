@@ -133,12 +133,12 @@ test("Oxlint rejects unsafe patterns and inconsistent declarations in the app an
 
   const result = run("oxlint", "--deny-warnings", "--format", "json", ".");
   assert.equal(result.status, 1, result.stdout + result.stderr);
-  const { diagnostics }: { diagnostics: { filename: string; code: string; severity: string }[] } =
-    JSON.parse(result.stdout);
-  for (const [file, code] of cases) {
-    assert.ok(
-      diagnostics.some((d) => d.filename === file && d.code === code && d.severity === "error"),
-      `Expected ${code} in ${file}`,
+  const report: unknown = JSON.parse(result.stdout);
+  for (const [filename, code] of cases) {
+    assert.partialDeepStrictEqual(
+      report,
+      { diagnostics: [{ filename, code, severity: "error" }] },
+      `Expected ${code} in ${filename}`,
     );
   }
 });
