@@ -1,7 +1,10 @@
 import { beforeEach, expect, jest, test } from "@jest/globals";
 import { render, screen, fireEvent } from "@testing-library/react-native";
 import { SafeAreaInsetsContext } from "react-native-safe-area-context";
-import { useWindowDimensions } from "react-native";
+import { AccessibilityInfo, useWindowDimensions } from "react-native";
+import minuit from "../../../../fixtures/medical/synthetic-minuit.json";
+import { summarizeNight, type Observation } from "../model/night";
+import { presentNight } from "./night";
 import { ReportScreen } from "./report-screen";
 
 jest.mock("react-native", () => {
@@ -16,47 +19,27 @@ beforeEach(() => {
     .mocked(useWindowDimensions)
     .mockReturnValue({ width: 390, height: 844, fontScale: 1, scale: 2 });
 });
-const report = {
-  title: "Nuit du 12 au 13 décembre",
-  date: "12 – 13 décembre 2026 · Paris",
-  start: "23:12",
-  end: "07:04",
-  onset: "23:12",
-  wake: "07:04",
-  observed: "7 h 52",
-  hours: "7",
-  minutes: "28",
-  phases: { light: "4 h 07", deep: "1 h 46", rem: "1 h 35", awake: "24 min" },
-  ticks: [
-    { label: "02:00", position: 168 / 472 },
-    { label: "05:00", position: 348 / 472 },
-  ],
-  periods: [
-    { phase: "light", range: "23:12 – 23:36", duration: "24 min", weight: 24 },
-    { phase: "deep", range: "23:36 – 00:17", duration: "41 min", weight: 41 },
-    { phase: "light", range: "00:17 – 00:50", duration: "33 min", weight: 33 },
-    { phase: "rem", range: "00:50 – 01:01", duration: "11 min", weight: 11 },
-    { phase: "awake", range: "01:01 – 01:06", duration: "5 min", weight: 5 },
-    { phase: "light", range: "01:06 – 01:33", duration: "27 min", weight: 27 },
-    { phase: "deep", range: "01:33 – 02:07", duration: "34 min", weight: 34 },
-    { phase: "light", range: "02:07 – 02:28", duration: "21 min", weight: 21 },
-    { phase: "rem", range: "02:28 – 02:46", duration: "18 min", weight: 18 },
-    { phase: "awake", range: "02:46 – 02:53", duration: "7 min", weight: 7 },
-    { phase: "light", range: "02:53 – 03:23", duration: "30 min", weight: 30 },
-    { phase: "deep", range: "03:23 – 03:44", duration: "21 min", weight: 21 },
-    { phase: "light", range: "03:44 – 04:11", duration: "27 min", weight: 27 },
-    { phase: "rem", range: "04:11 – 04:36", duration: "25 min", weight: 25 },
-    { phase: "awake", range: "04:36 – 04:39", duration: "3 min", weight: 3 },
-    { phase: "light", range: "04:39 – 05:01", duration: "22 min", weight: 22 },
-    { phase: "deep", range: "05:01 – 05:11", duration: "10 min", weight: 10 },
-    { phase: "light", range: "05:11 – 05:29", duration: "18 min", weight: 18 },
-    { phase: "rem", range: "05:29 – 05:48", duration: "19 min", weight: 19 },
-    { phase: "awake", range: "05:48 – 05:57", duration: "9 min", weight: 9 },
-    { phase: "light", range: "05:57 – 06:22", duration: "25 min", weight: 25 },
-    { phase: "rem", range: "06:22 – 06:44", duration: "22 min", weight: 22 },
-    { phase: "light", range: "06:44 – 07:04", duration: "20 min", weight: 20 },
-  ],
+const window = {
+  startMs: Date.parse("2026-12-12T22:12:00Z"),
+  endMs: Date.parse("2026-12-13T06:04:00Z"),
+  timeZone: "Europe/Paris",
 } as const;
+const samples = minuit.samples.map(({ start, end, stage }) => ({
+  startMs: Date.parse(start),
+  endMs: Date.parse(end),
+  stage,
+}));
+function prepare(
+  observations: readonly Observation[],
+  startMs: number = window.startMs,
+  endMs: number = window.endMs,
+) {
+  const request = { ...window, startMs, endMs };
+  const state = presentNight(request, summarizeNight(request, observations));
+  if (state.status !== "ready") throw new Error("Expected a recorded night");
+  return state.report;
+}
+const report = prepare(samples);
 
 const overview = <ReportScreen state={{ status: "ready", report }} />;
 function wrapper({ children }: { children: React.ReactNode }) {
@@ -66,6 +49,8 @@ function wrapper({ children }: { children: React.ReactNode }) {
     </SafeAreaInsetsContext.Provider>
   );
 }
+const segment = (index: number) =>
+  screen.getByTestId(`segment-${index}`, { includeHiddenElements: true });
 function button(name: string) {
   return screen.getByRole("button", { name });
 }
@@ -86,20 +71,21 @@ test("shows the simulated Minuit night with all four totals and both times", asy
   await render(overview, { wrapper });
   expect(screen.getByRole("header", { name: "SleepReport" })).toBeVisible();
   expect(screen.getByText("Données simulées")).toBeVisible();
+  expect(screen.getByText("Données simulées")).toHaveStyle({ backgroundColor: "#303961" });
   expect(screen.getByLabelText("7 heures 28 minutes de sommeil enregistré")).toBeVisible();
   for (const text of [
-    report.title,
-    report.observed,
+    "Nuit du 12 au 13 décembre",
+    "7 h 52",
     "Sommeil léger",
     "Sommeil profond",
     "Sommeil paradoxal",
-    report.phases.light,
-    report.phases.deep,
-    report.phases.rem,
+    "4 h 07",
+    "1 h 46",
+    "1 h 35",
   ]) {
     expect(screen.getByText(text)).toBeVisible();
   }
-  expect(screen.getAllByText(report.phases.awake)).toHaveLength(2);
+  expect(screen.getAllByText("24 min")).toHaveLength(2);
   expect(screen.getByLabelText("Endormissement à 23:12")).toBeVisible();
   expect(screen.getByLabelText("Réveil à 07:04")).toBeVisible();
 });
@@ -108,7 +94,7 @@ test("explores every period, stops at both ends and returns to the summary", asy
   await render(overview, { wrapper });
   await fireEvent.press(button("Explorer ma nuit"));
   expect(screen.getByText("Données simulées")).toBeVisible();
-  expect(screen.getByText(report.date)).toBeVisible();
+  expect(screen.getByText("12 – 13 décembre 2026 · Paris")).toBeVisible();
   expect(screen.getByText("Période 2 sur 23")).toBeVisible();
   await fireEvent(screen.getByLabelText("Sommeil profond, 23:36 – 00:17, 41 min"), "layout", {
     nativeEvent: { layout: { y: 500 } },
@@ -136,8 +122,6 @@ test("explores every period, stops at both ends and returns to the summary", asy
 test.each([
   ["loading", "Chargement de la nuit…"],
   ["empty", "Aucune donnée pour cette nuit"],
-  ["noSleep", "Aucun sommeil enregistré"],
-  ["partial", "Nuit incomplète"],
   ["conflict", "Données incohérentes"],
   ["error", "Impossible de charger la nuit"],
 ] as const)(
@@ -163,19 +147,17 @@ test.each([
 );
 
 test("uses observation bounds on the chart even when the night begins and ends awake", async () => {
-  const bounded = {
-    ...report,
-    start: "23:10",
-    end: "07:07",
-    observed: "7 h 57",
-    phases: { ...report.phases, awake: "29 min" },
-    ticks: [],
-    periods: [
-      { phase: "awake", range: "23:10 – 23:12", duration: "2 min", weight: 2 },
-      ...report.periods,
-      { phase: "awake", range: "07:04 – 07:07", duration: "3 min", weight: 3 },
+  const before = window.startMs - 120000;
+  const after = window.endMs + 180000;
+  const bounded = prepare(
+    [
+      { startMs: before, endMs: window.startMs, stage: "awake" },
+      ...samples,
+      { startMs: window.endMs, endMs: after, stage: "awake" },
     ],
-  } as const;
+    before,
+    after,
+  );
   await render(<ReportScreen state={{ status: "ready", report: bounded }} />, { wrapper });
   await fireEvent.press(button("Explorer la chronologie de 23:10 à 07:07"));
   expect(screen.getByLabelText("Endormissement à 23:12")).toBeVisible();
@@ -188,21 +170,12 @@ test("resets a stale selection when the same night shrinks to one period on a na
   jest
     .mocked(useWindowDimensions)
     .mockReturnValue({ width: 320, height: 640, fontScale: 2, scale: 2 });
-  const single = {
-    ...report,
-    end: "23:36",
-    wake: "23:36",
-    observed: "24 min",
-    hours: "0",
-    minutes: "24",
-    phases: { light: "24 min", deep: "0 min", rem: "0 min", awake: "0 min" },
-    ticks: [],
-    periods: [report.periods[0]],
-  } as const;
+  const single = prepare([{ ...window, stage: "core" }]);
   const { rerender } = await render(overview, { wrapper });
   await fireEvent(screen.getByTestId("report"), "layout", {
     nativeEvent: { layout: { width: 320 } },
   });
+  expect(screen.getByTestId("night-sky")).toHaveStyle({ alignSelf: "center", width: 320 });
   await fireEvent.press(button("Explorer ma nuit"));
   await fireEvent.press(button("06:44 – 07:04, Sommeil léger, 20 min"));
   await rerender(<ReportScreen state={{ status: "ready", report: single }} />);
@@ -210,11 +183,135 @@ test("resets a stale selection when the same night shrinks to one period on a na
   expect(screen.queryByText("20 min")).toBeNull();
   expect(button("Période précédente")).toBeDisabled();
   expect(button("Période suivante")).toBeDisabled();
-  expect(button("23:12 – 23:36, Sommeil léger, 24 min")).toBeSelected();
+  expect(button("23:12 – 07:04, Sommeil léger, 7 h 52")).toBeSelected();
+  await rerender(overview);
+  expect(screen.getByText("Période 2 sur 23")).toBeVisible();
+  expect(button("06:44 – 07:04, Sommeil léger, 20 min")).not.toBeSelected();
 });
 
-test("labels missing time without treating it as awake", async () => {
-  await render(<ReportScreen state={{ status: "partial", missing: "10 min" }} />, { wrapper });
+test("separates missing and unclassified time from observed wakefulness", async () => {
+  const start = window.startMs;
+  const minute = 60_000;
+  const night = prepare([
+    { startMs: start, endMs: start + 10 * minute, stage: "awake" },
+    { startMs: start + 20 * minute, endMs: start + 35 * minute, stage: "unclassified" },
+    { startMs: start + 35 * minute, endMs: window.endMs, stage: "deep" },
+  ]);
+  await render(<ReportScreen state={{ status: "ready", report: night }} />, { wrapper });
+  expect(screen.getByText("Nuit incomplète")).toBeVisible();
   expect(screen.getByText("Durée sans données : 10 min")).toBeVisible();
-  expect(screen.queryByText("Éveil")).toBeNull();
+  expect(screen.getByText("Phase inconnue : 15 min")).toBeVisible();
+  expect(screen.getByLabelText("Éveil, 10 min")).toBeVisible();
+  expect(screen.queryByText("Sommeil léger")).toBeNull();
+  expect(screen.queryByText("Sommeil enregistré")).toBeNull();
+  expect(screen.queryByText("Nuit observée")).toBeNull();
+  expect(screen.queryByLabelText(/Endormissement à/)).toBeNull();
+  await fireEvent.press(button("Explorer ma nuit"));
+  expect(screen.getByLabelText("Sans données, 23:22 – 23:32, 10 min")).toBeVisible();
+  for (const index of [1, 0, 1, 2, 3, 2, 1]) {
+    await fireEvent.press(segment(index));
+    expect(screen.getByText(`Période ${index + 1} sur 4`)).toBeVisible();
+    for (const [i, minutes] of [10, 10, 15, 437].entries()) {
+      expect(segment(i)).toHaveStyle({ flex: minutes * minute });
+      expect(segment(i)).not.toHaveStyle({ position: "absolute" });
+    }
+    if (index === 1 || index === 2) {
+      const label =
+        index === 1
+          ? "23:22 – 23:32, Sans données, 10 min"
+          : "23:32 – 23:47, Phase inconnue, 15 min";
+      expect(button(label)).toBeSelected();
+      const outline = screen.getByTestId("gap-outline", { includeHiddenElements: true });
+      expect(segment(index)).toContainElement(outline);
+      expect(outline).toHaveProp("pointerEvents", "none");
+      expect(outline).toHaveStyle({ position: "absolute", borderWidth: 2 });
+    }
+  }
+  expect(screen.queryByText("Sommeil")).toBeNull();
+});
+
+test("fills a 30-second timeline with a single period or proportional periods and a gap", async () => {
+  const { startMs } = window;
+  const endMs = startMs + 30_000;
+  const full = prepare([{ startMs, endMs, stage: "deep" }], startMs, endMs);
+  const partial = prepare(
+    [
+      { startMs, endMs: startMs + 5_000, stage: "core" },
+      { startMs: startMs + 15_000, endMs, stage: "deep" },
+    ],
+    startMs,
+    endMs,
+  );
+  await render(<ReportScreen state={{ status: "ready", report: full }} />, { wrapper });
+  expect(segment(0)).toHaveStyle({ flex: 30_000 });
+  await screen.rerender(<ReportScreen state={{ status: "ready", report: partial }} />);
+  expect(segment(0)).toHaveStyle({ flex: 5_000 });
+  expect(segment(1)).toHaveStyle({ flex: 10_000 });
+  expect(segment(2)).toHaveStyle({ flex: 15_000 });
+});
+
+test("shows and announces less than a minute of sleep on the summary and detail", async () => {
+  const end = window.startMs + 30_000;
+  const night = prepare([
+    { startMs: window.startMs, endMs: end, stage: "core" },
+    { startMs: end, endMs: window.endMs, stage: "awake" },
+  ]);
+  await render(<ReportScreen state={{ status: "ready", report: night }} />, { wrapper });
+  for (const detail of [false, true]) {
+    if (detail) await fireEvent.press(button("Explorer ma nuit"));
+    const total = screen.getByLabelText("Moins d’une minute de sommeil enregistré");
+    expect(total).toBeVisible();
+    expect(total).toHaveTextContent("< 1 min");
+    expect(screen.queryByText("0 h 00")).toBeNull();
+    expect(screen.queryByText("Aucun sommeil enregistré")).toBeNull();
+  }
+});
+
+test("shows zero sleep, the observed night and no sleep endpoints for an all-awake night", async () => {
+  const night = prepare([{ ...window, stage: "awake" }]);
+  await render(<ReportScreen state={{ status: "ready", report: night }} />, { wrapper });
+  expect(screen.getByText("Aucun sommeil enregistré")).toBeVisible();
+  expect(screen.getByLabelText("0 heures 00 minutes de sommeil enregistré")).toBeVisible();
+  expect(screen.getByLabelText("Éveil, 7 h 52")).toBeVisible();
+  expect(screen.queryByText(/Endormissement|Réveil/)).toBeNull();
+  await fireEvent.press(button("Explorer ma nuit"));
+  expect(screen.getByText("Période 1 sur 1")).toBeVisible();
+  expect(screen.getByText("0 h 00")).toBeVisible();
+  expect(button("23:12 – 07:04, Éveil, 7 h 52")).toBeSelected();
+});
+
+test("selects repeated wall-clock intervals independently and announces the position on iOS", async () => {
+  const start = Date.parse("2026-10-25T00:00:00Z");
+  const halfHour = 1800000;
+  const night = prepare(
+    ["core", "awake", "core"].map((stage, i) => ({
+      startMs: start + i * halfHour,
+      endMs: start + (i + 1) * halfHour,
+      stage,
+    })),
+    start,
+    start + 3 * halfHour,
+  );
+  const announce = jest
+    .spyOn(AccessibilityInfo, "announceForAccessibility")
+    .mockImplementation(() => {});
+  await render(<ReportScreen state={{ status: "ready", report: night }} />, { wrapper });
+  await fireEvent.press(button("Explorer ma nuit"));
+  const rows = screen.getAllByRole("button", { name: "02:00 – 02:30, Sommeil léger, 30 min" });
+  expect(rows).toHaveLength(2);
+  await fireEvent.press(rows[0]!);
+  expect(rows[0]).toBeSelected();
+  expect(rows[1]).not.toBeSelected();
+  expect(announce).toHaveBeenLastCalledWith(
+    "Période 1 sur 3, Sommeil léger, 02:00 – 02:30, 30 min",
+  );
+  await fireEvent.press(screen.getByTestId("segment-2", { includeHiddenElements: true }));
+  expect(rows[1]).toBeSelected();
+  expect(rows[0]).not.toBeSelected();
+  expect(announce).toHaveBeenLastCalledWith(
+    "Période 3 sur 3, Sommeil léger, 02:00 – 02:30, 30 min",
+  );
+  await fireEvent.press(button("Période précédente"));
+  expect(announce).toHaveBeenLastCalledWith("Période 2 sur 3, Éveil, 02:30 – 02:00, 30 min");
+  announce.mockRestore();
 });

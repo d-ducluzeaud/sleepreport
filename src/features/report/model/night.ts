@@ -1,14 +1,23 @@
-type Interval = { readonly startMs: number; readonly endMs: number };
-type Observation = Interval & { readonly stage: string };
+export type Interval = { readonly startMs: number; readonly endMs: number };
+export type Observation = Interval & { readonly stage: string };
 type Stage = "core" | "deep" | "rem" | "awake";
 type StageDurations = Record<Stage, number>;
 
-type Night =
+type Period = Interval & { readonly stage: Stage | "missing" | "unknown" };
+
+export type Night =
   | { status: "empty" }
   | { status: "inconsistent" }
-  | { status: "incomplete"; stageMs: StageDurations; missingMs: number; unknownMs: number }
+  | {
+      status: "incomplete";
+      periods: readonly Period[];
+      stageMs: StageDurations;
+      missingMs: number;
+      unknownMs: number;
+    }
   | {
       status: "complete";
+      periods: readonly Period[];
       observedMs: number;
       asleepMs: number;
       stageMs: StageDurations;
@@ -43,6 +52,7 @@ export function summarizeNight(window: Interval, samples: readonly Observation[]
 
   // In start order only the last counted stage can overlap the next sample.
   let coveredUntil = window.startMs;
+  const periods: Period[] = [];
   let previousStage: string | undefined;
   for (const sample of [...samples].sort((a, b) => a.startMs - b.startMs)) {
     const { stage } = sample;
@@ -52,23 +62,42 @@ export function summarizeNight(window: Interval, samples: readonly Observation[]
 
     if (startMs < coveredUntil && previousStage !== stage) return { status: "inconsistent" };
     if (endMs <= coveredUntil) continue;
+    if (startMs > coveredUntil) {
+      periods.push({ startMs: coveredUntil, endMs: startMs, stage: "missing" });
+    }
+    const last = periods.at(-1);
+    const phase = isKnown(stage) ? stage : "unknown";
+    if (last?.stage === phase) {
+      periods[periods.length - 1] = { startMs: last.startMs, endMs, stage: phase };
+    } else {
+      periods.push({ startMs, endMs, stage: phase });
+    }
     const duration = endMs - Math.max(startMs, coveredUntil);
     missingMs -= duration;
     coveredUntil = endMs;
     previousStage = stage;
-    if (!isKnown(stage)) {
+    if (phase === "unknown") {
       unknownMs += duration;
       continue;
     }
-    stageMs[stage] += duration;
-    if (stage !== "awake") {
+    stageMs[phase] += duration;
+    if (phase !== "awake") {
       if (sleep === null) sleep = { startMs, endMs };
       else sleep.endMs = endMs;
     }
   }
 
   if (previousStage === undefined) return { status: "empty" };
+  if (coveredUntil < window.endMs)
+    periods.push({ startMs: coveredUntil, endMs: window.endMs, stage: "missing" });
   if (unknownMs > 0 || missingMs > 0)
-    return { status: "incomplete", stageMs, missingMs, unknownMs };
-  return { status: "complete", observedMs, asleepMs: observedMs - stageMs.awake, stageMs, sleep };
+    return { status: "incomplete", periods, stageMs, missingMs, unknownMs };
+  return {
+    status: "complete",
+    periods,
+    observedMs,
+    asleepMs: observedMs - stageMs.awake,
+    stageMs,
+    sleep,
+  };
 }

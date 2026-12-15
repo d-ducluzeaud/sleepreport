@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import {
+  AccessibilityInfo,
   Image,
   Pressable,
   ScrollView,
@@ -10,7 +11,8 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import logo from "./logo.png";
-import { phases, type Night } from "./night";
+import type { Night } from "./night";
+import { phases, periodStyles } from "./phases";
 import onsetIcon from "./onset.png";
 import sky from "./sky.jpg";
 import { Timeline } from "./timeline";
@@ -18,17 +20,14 @@ import wakeIcon from "./wake.png";
 
 const messages = {
   loading: "Chargement de la nuit…",
-  noSleep: "Aucun sommeil enregistré",
   empty: "Aucune donnée pour cette nuit",
-  partial: "Nuit incomplète",
   conflict: "Données incohérentes",
   error: "Impossible de charger la nuit",
 };
 
 type State =
   | { status: "ready"; report: Night }
-  | { status: "loading" | "noSleep" | "empty" | "conflict" }
-  | { status: "partial"; missing?: string }
+  | { status: "loading" | "empty" | "conflict" }
   | { status: "error"; onRetry: () => void };
 
 export function ReportScreen({ state }: { state: State }) {
@@ -66,15 +65,22 @@ export function ReportScreen({ state }: { state: State }) {
             >
               {messages[state.status]}
             </Text>
-            {state.status === "partial" && state.missing && (
-              <Text selectable style={styles.body}>
-                Durée sans données : {state.missing}
-              </Text>
-            )}
             {state.status === "error" && <Action label="Réessayer" onPress={state.onRetry} />}
           </View>
         </ScrollView>
       )}
+      <View
+        pointerEvents="none"
+        style={{
+          position: "absolute",
+          top: 0,
+          left: 0,
+          right: 0,
+          height: top + 8,
+          backgroundImage:
+            "linear-gradient(to bottom, #0a1021 0%, #0a1021 80%, rgba(10,16,33,0) 100%)",
+        }}
+      />
     </View>
   );
 }
@@ -113,6 +119,7 @@ function NightView({ report, layout, bottom }: { report: Night; layout: Layout; 
           </Text>
           <Summary report={report} compact={compact} detail />
           <Details
+            key={report.periods.map((period) => period.startMs).join(",")}
             compact={compact}
             report={report}
             show={(y) => scroll.current?.scrollTo({ y: y - top, animated: false })}
@@ -136,19 +143,27 @@ function NightView({ report, layout, bottom }: { report: Night; layout: Layout; 
               </View>
             </Pressable>
             <View style={{ marginTop: 6 }}>
-              {(["light", "deep", "rem", "awake"] as const).map((key) => (
-                <View key={key} style={[styles.row, { minHeight: 36 }]}>
-                  <View style={styles.inline}>
-                    <Dot color={phases[key].color} />
-                    <Text selectable style={styles.body}>
-                      {phases[key].label}
-                    </Text>
-                  </View>
-                  <Text selectable style={styles.bold}>
-                    {report.phases[key]}
-                  </Text>
-                </View>
-              ))}
+              {(["light", "deep", "rem", "awake"] as const).map(
+                (key) =>
+                  report.phases[key] && (
+                    <View
+                      key={key}
+                      accessible
+                      accessibilityLabel={`${phases[key].label}, ${report.phases[key]}`}
+                      style={[styles.row, { minHeight: 36 }]}
+                    >
+                      <View style={styles.inline}>
+                        <Dot color={phases[key].color} />
+                        <Text selectable style={styles.body}>
+                          {phases[key].label}
+                        </Text>
+                      </View>
+                      <Text selectable style={styles.bold}>
+                        {report.phases[key]}
+                      </Text>
+                    </View>
+                  ),
+              )}
             </View>
             <Action label="Explorer ma nuit" onPress={() => setDetails(true)} />
           </View>
@@ -168,12 +183,28 @@ function Hero({ layout, report }: { layout: Layout; report?: Night }) {
   const height = (pageWidth * 350) / 390;
   return (
     <View style={[styles.inset, { paddingTop: Math.max(top, 40) + 14, minHeight: height - 14 }]}>
-      <Image
-        accessible={false}
-        testID="night-sky"
-        source={sky}
-        style={{ position: "absolute", width: pageWidth, height, left: 0, top: -14 }}
-      />
+      {!compact && (
+        <>
+          <Image
+            accessible={false}
+            testID="night-sky"
+            source={sky}
+            style={{ position: "absolute", width: pageWidth, height, left: 0, top: -14 }}
+          />
+          <View
+            pointerEvents="none"
+            style={{
+              position: "absolute",
+              left: 0,
+              top: -14,
+              width: pageWidth,
+              height,
+              backgroundImage:
+                "linear-gradient(to right, rgba(10,16,33,0.32) 0%, rgba(10,16,33,0.52) 46%, rgba(10,16,33,0) 66%)",
+            }}
+          />
+        </>
+      )}
       <View
         style={[
           styles.row,
@@ -181,9 +212,7 @@ function Hero({ layout, report }: { layout: Layout; report?: Night }) {
             alignSelf: "flex-start",
             alignItems: "flex-start",
             flexDirection: "column",
-            backgroundColor: "#0a102199",
-            borderRadius: 18,
-            padding: 12,
+            marginBottom: 14,
           },
         ]}
       >
@@ -195,26 +224,47 @@ function Hero({ layout, report }: { layout: Layout; report?: Night }) {
         </View>
         <Badge />
       </View>
+      {compact && (
+        <Image
+          accessible={false}
+          testID="night-sky"
+          source={sky}
+          style={{ alignSelf: "center", width: pageWidth, height: pageWidth * 0.45 }}
+        />
+      )}
       {report && (
-        <View style={{ marginTop: compact ? height * 0.38 : 25 }}>
+        <View style={{ marginTop: compact ? 14 : 25 }}>
           <Text selectable style={[styles.date, { marginBottom: 0, color: "#eff2ff" }]}>
             {report.title}
           </Text>
-          <Text
-            selectable
-            accessibilityLabel={`${report.hours} heures ${report.minutes} minutes de sommeil enregistré`}
-            style={[
-              styles.time,
-              { fontSize: compact ? 42 : size, letterSpacing: compact ? -1 : -4 },
-            ]}
-          >
-            {report.hours}
-            <Text style={{ fontSize: compact ? 22 : size * 0.46, letterSpacing: 0 }}> h </Text>
-            {report.minutes}
-          </Text>
-          <Text selectable style={[styles.bold, { marginBottom: 16 }]}>
-            Sommeil enregistré
-          </Text>
+          {report.status === "complete" && (
+            <>
+              <Text
+                selectable
+                accessibilityLabel={report.total.spoken}
+                style={[
+                  styles.time,
+                  { fontSize: compact ? 42 : size, letterSpacing: compact ? -1 : -4 },
+                ]}
+              >
+                {report.total.parts ? (
+                  <>
+                    {report.total.parts.hours}
+                    <Text style={{ fontSize: compact ? 22 : size * 0.46, letterSpacing: 0 }}>
+                      {" "}
+                      h{" "}
+                    </Text>
+                    {report.total.parts.minutes}
+                  </>
+                ) : (
+                  report.total.text
+                )}
+              </Text>
+              <Text selectable style={[styles.bold, { marginBottom: 16 }]}>
+                Sommeil enregistré
+              </Text>
+            </>
+          )}
         </View>
       )}
     </View>
@@ -230,44 +280,72 @@ function Summary({
   compact: boolean;
   detail?: boolean;
 }) {
+  if (report.status === "incomplete") {
+    return (
+      <View style={[styles.card, { padding: 16, gap: 8 }]}>
+        <Text accessibilityRole="header" style={styles.bold}>
+          Nuit incomplète
+        </Text>
+        {report.missing && (
+          <Text selectable style={styles.body}>
+            Durée sans données : {report.missing}
+          </Text>
+        )}
+        {report.unknown && (
+          <Text selectable style={styles.body}>
+            Phase inconnue : {report.unknown}
+          </Text>
+        )}
+        <Text style={styles.caption}>Heures d’endormissement et de réveil inconnues</Text>
+      </View>
+    );
+  }
   return (
     <View style={[styles.card, { paddingVertical: 13 }]}>
-      <View style={{ flexDirection: compact ? "column" : "row", gap: compact ? 12 : 0 }}>
-        <View
-          accessible
-          accessibilityLabel={`Endormissement à ${report.onset}`}
-          style={[styles.moment, !compact && { flex: 0.54 }]}
-        >
-          <Image accessible={false} style={styles.icon} source={onsetIcon} />
-          <View style={{ flexShrink: 1 }}>
-            <Text style={styles.caption}>Endormissement</Text>
-            <Text selectable style={styles.clock}>
-              {report.onset}
-            </Text>
+      {report.sleep ? (
+        <View style={{ flexDirection: compact ? "column" : "row", gap: compact ? 12 : 0 }}>
+          <View
+            accessible
+            accessibilityLabel={`Endormissement à ${report.sleep.onset}`}
+            style={[styles.moment, !compact && { flex: 0.54 }]}
+          >
+            <Image accessible={false} style={styles.icon} source={onsetIcon} />
+            <View style={{ flexShrink: 1 }}>
+              <Text style={styles.caption}>Endormissement</Text>
+              <Text selectable style={styles.clock}>
+                {report.sleep.onset}
+              </Text>
+            </View>
+          </View>
+          <View
+            accessible
+            accessibilityLabel={`Réveil à ${report.sleep.wake}`}
+            style={[
+              styles.moment,
+              !compact && { flex: 0.46, borderLeftWidth: 1, borderColor: "#fafaff20" },
+            ]}
+          >
+            <Image accessible={false} style={styles.icon} source={wakeIcon} />
+            <View style={{ flexShrink: 1 }}>
+              <Text style={styles.caption}>Réveil</Text>
+              <Text selectable style={styles.clock}>
+                {report.sleep.wake}
+              </Text>
+            </View>
           </View>
         </View>
-        <View
-          accessible
-          accessibilityLabel={`Réveil à ${report.wake}`}
-          style={[
-            styles.moment,
-            !compact && { flex: 0.46, borderLeftWidth: 1, borderColor: "#fafaff20" },
-          ]}
-        >
-          <Image accessible={false} style={styles.icon} source={wakeIcon} />
-          <View style={{ flexShrink: 1 }}>
-            <Text style={styles.caption}>Réveil</Text>
-            <Text selectable style={styles.clock}>
-              {report.wake}
-            </Text>
-          </View>
-        </View>
-      </View>
+      ) : (
+        <Text style={[styles.bold, { textAlign: "center" }]}>Aucun sommeil enregistré</Text>
+      )}
       <View style={styles.totals}>
         <View style={styles.inline}>
           <Text style={styles.caption}>{detail ? "Sommeil" : "Nuit observée"}</Text>
-          <Text selectable style={styles.total}>
-            {detail ? `${report.hours} h ${report.minutes}` : report.observed}
+          <Text
+            selectable
+            accessibilityLabel={detail ? report.total.spoken : undefined}
+            style={styles.total}
+          >
+            {detail ? report.total.text : report.observed}
           </Text>
         </View>
         <View
@@ -303,11 +381,17 @@ function Details({
   show: (y: number) => void;
   compact: boolean;
 }) {
-  const [selection, choose] = useState(1);
-  const current = report.periods[selection];
-  const index = current ? selection : 0;
-  const period = current ?? report.periods[0];
-  const phase = phases[period.phase];
+  const [index, setIndex] = useState(report.periods.length > 1 ? 1 : 0);
+  const period = report.periods[index] ?? report.periods[0];
+  const phase = periodStyles[period.phase];
+  function choose(next: number) {
+    const selected = report.periods[next];
+    if (!selected) return;
+    setIndex(next);
+    AccessibilityInfo.announceForAccessibility(
+      `Période ${next + 1} sur ${report.periods.length}, ${periodStyles[selected.phase].label}, ${selected.range}, ${selected.duration}`,
+    );
+  }
   const last = report.periods.length - 1;
   const cardY = useRef(0);
   return (
@@ -359,12 +443,12 @@ function Details({
       <Text accessibilityRole="header" style={styles.heading}>
         Toutes les périodes
       </Text>
-      {report.periods.map(({ phase, range, duration }, i) => {
-        const { color, label, short } = phases[phase];
+      {report.periods.map(({ startMs, phase, range, duration }, i) => {
+        const { color, label, short } = periodStyles[phase];
         const selected = index === i;
         return (
           <Pressable
-            key={i}
+            key={startMs}
             accessibilityRole="button"
             accessibilityLabel={`${range}, ${label}, ${duration}`}
             accessibilityState={{ selected }}
@@ -427,7 +511,8 @@ function Action({ label, onPress }: { label: string; onPress: () => void }) {
       style={({ pressed }) => [styles.action, pressed && { opacity: 0.78 }]}
     >
       <Text style={{ color: "#0b1532", fontSize: 17, fontWeight: "700", textAlign: "center" }}>
-        {label} →
+        {label}
+        {"\u00a0→"}
       </Text>
     </Pressable>
   );
@@ -472,7 +557,7 @@ const styles = StyleSheet.create({
     overflow: "hidden",
     paddingHorizontal: 10,
     paddingVertical: 6,
-    backgroundColor: "#d9dbff16",
+    backgroundColor: "#303961",
     borderWidth: 1,
     borderColor: "#e8e9ff1a",
   },

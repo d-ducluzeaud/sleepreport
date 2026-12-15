@@ -1,8 +1,181 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { summarizeNight } from "../../src/features/report/model/night.ts";
+import { presentNight } from "../../src/features/report/ui/night.ts";
 import { cases } from "./night-cases.ts";
+import { tickCases } from "./presentation-cases.ts";
 
 for (const { name, window, samples, expected } of cases) {
   test(name, () => assert.deepEqual(summarizeNight(window, samples), expected));
+}
+
+const minute = 60_000;
+const startMs = Date.parse("2026-12-12T22:12:00Z");
+function windowAt(minutes: number, start = startMs) {
+  return { startMs: start, endMs: start + minutes * minute, timeZone: "Europe/Paris" } as const;
+}
+
+test("complete Paris presentation keeps the timeline, stage totals and sleep bounds distinct", () => {
+  const window = windowAt(472);
+  const stages = [
+    ["awake", 0, 1, "23:12 – 23:13", "1 min"],
+    ["core", 1, 248, "23:13 – 03:20", "4 h 07"],
+    ["deep", 248, 354, "03:20 – 05:06", "1 h 46"],
+    ["rem", 354, 449, "05:06 – 06:41", "1 h 35"],
+    ["awake", 449, 472, "06:41 – 07:04", "23 min"],
+  ] as const;
+  const samples = stages.map(([stage, start, end]) => ({
+    stage,
+    startMs: startMs + start * minute,
+    endMs: startMs + end * minute,
+  }));
+  assert.deepEqual(presentNight(window, summarizeNight(window, samples)), {
+    status: "ready",
+    report: {
+      status: "complete",
+      title: "Nuit du 12 au 13 décembre",
+      date: "12 – 13 décembre 2026 · Paris",
+      start: "23:12",
+      end: "07:04",
+      total: {
+        text: "7 h 28",
+        spoken: "7 heures 28 minutes de sommeil enregistré",
+        parts: { hours: "7", minutes: "28" },
+      },
+      observed: "7 h 52",
+      sleep: { onset: "23:13", wake: "06:41" },
+      phases: { light: "4 h 07", deep: "1 h 46", rem: "1 h 35", awake: "24 min" },
+      ticks: [
+        { label: "02:00", position: 168 / 472 },
+        { label: "05:00", position: 348 / 472 },
+      ],
+      periods: stages.map(([stage, start, end, range, duration]) => ({
+        startMs: startMs + start * minute,
+        phase: stage === "core" ? "light" : stage,
+        weight: (end - start) * minute,
+        range,
+        duration,
+      })),
+    },
+  });
+});
+
+test("incomplete reports never turn missing or unknown durations into wakefulness", () => {
+  const window = windowAt(30);
+  const samples = [
+    { startMs, endMs: startMs + 10 * minute, stage: "awake" },
+    { startMs: startMs + 20 * minute, endMs: window.endMs, stage: "other" },
+  ];
+  assert.deepEqual(presentNight(window, summarizeNight(window, samples)), {
+    status: "ready",
+    report: {
+      status: "incomplete",
+      title: "Nuit du 12 décembre",
+      date: "12 décembre 2026 · Paris",
+      start: "23:12",
+      end: "23:42",
+      unknown: "10 min",
+      missing: "10 min",
+      phases: { light: null, deep: null, rem: null, awake: "10 min" },
+      ticks: [],
+      periods: [
+        {
+          startMs,
+          phase: "awake",
+          weight: 10 * minute,
+          range: "23:12 – 23:22",
+          duration: "10 min",
+        },
+        {
+          startMs: startMs + 10 * minute,
+          phase: "missing",
+          weight: 10 * minute,
+          range: "23:22 – 23:32",
+          duration: "10 min",
+        },
+        {
+          startMs: startMs + 20 * minute,
+          phase: "unknown",
+          weight: 10 * minute,
+          range: "23:32 – 23:42",
+          duration: "10 min",
+        },
+      ],
+    },
+  });
+  assert.deepEqual(presentNight(window, summarizeNight(window, [])), { status: "empty" });
+  assert.deepEqual(
+    presentNight(window, summarizeNight(window, [{ startMs, endMs: startMs, stage: "core" }])),
+    { status: "conflict" },
+  );
+});
+
+for (const [start, minutes, title, date] of [
+  [
+    "2026-12-31T22:30:00Z",
+    60,
+    "Nuit du 31 décembre 2026 au 1 janvier 2027",
+    "31 décembre 2026 – 1 janvier 2027 · Paris",
+  ],
+  [
+    "2026-09-30T21:30:00Z",
+    60,
+    "Nuit du 30 septembre au 1 octobre",
+    "30 septembre – 1 octobre 2026 · Paris",
+  ],
+  ["2026-10-24T23:30:00Z", 180, "Nuit du 25 octobre", "25 octobre 2026 · Paris"],
+] as const) {
+  test(`uses local calendar boundaries starting at ${start}`, () => {
+    const window = windowAt(minutes, Date.parse(start));
+    const state = presentNight(window, summarizeNight(window, [{ ...window, stage: "awake" }]));
+    assert.equal(state.status, "ready");
+    assert.equal(state.report.status, "complete");
+    assert.equal(state.report.title, title);
+    assert.equal(state.report.date, date);
+    assert.equal(state.report.sleep, null);
+    assert.equal(state.report.phases.light, "0 min");
+    assert.equal(state.report.phases.awake, `${minutes / 60} h 00`);
+    if (minutes === 180) assert.deepEqual(state.report.ticks, [{ label: "02:00", position: 0.5 }]);
+  });
+}
+
+for (const { minutes, expected } of tickCases) {
+  test(`places whole-hour labels in a ${minutes}-minute window`, () => {
+    const window = windowAt(minutes, Date.parse("2026-12-13T00:00:00Z"));
+    const state = presentNight(window, summarizeNight(window, [{ ...window, stage: "core" }]));
+    assert.equal(state.status, "ready");
+    assert.deepEqual(state.report.ticks, expected);
+  });
+}
+
+test("a one-millisecond gap still has an explicit non-zero label", () => {
+  const window = windowAt(1);
+  const summary = summarizeNight(window, [{ ...window, endMs: window.endMs - 1, stage: "deep" }]);
+  assert.equal(summary.status, "incomplete");
+  const state = presentNight(window, summary);
+  assert.equal(state.status, "ready");
+  assert.equal(state.report.status, "incomplete");
+  assert.equal(state.report.missing, "< 1 min");
+  assert.equal(state.report.unknown, null);
+  assert.throws(() => presentNight(window, { ...summary, periods: [] }), /Missing observation/);
+});
+
+for (const [asleepMs, text, spoken] of [
+  [0, "0 h 00", "0 heures 00 minutes"],
+  [1, "< 1 min", "Moins d’une minute"],
+  [59_999, "< 1 min", "Moins d’une minute"],
+  [60_000, "0 h 01", "0 heures 01 minutes"],
+] as const) {
+  test(`formats ${asleepMs} ms of sleep in a complete night`, () => {
+    const window = windowAt(2);
+    const endMs = startMs + asleepMs;
+    const samples = [{ startMs: endMs, endMs: window.endMs, stage: "awake" }];
+    if (asleepMs) samples.unshift({ startMs, endMs, stage: "deep" });
+    const state = presentNight(window, summarizeNight(window, samples));
+    assert.equal(state.status, "ready");
+    assert.equal(state.report.status, "complete");
+    assert.equal(state.report.total.text, text);
+    assert.equal(state.report.total.spoken, `${spoken} de sommeil enregistré`);
+    assert.equal(state.report.total.parts === null, text === "< 1 min");
+  });
 }
