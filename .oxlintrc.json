@@ -4,7 +4,21 @@
   "rules": {
     "typescript/no-explicit-any": "error",
     "react/rules-of-hooks": "error",
-    "react/exhaustive-deps": "warn"
+    "react/exhaustive-deps": "warn",
+    "no-eval": "error",
+    "no-new-func": "error",
+    "no-implied-eval": "error",
+    "no-script-url": "error",
+    "react/no-danger": "error",
+    "react/jsx-no-script-url": "error",
+    "typescript/ban-ts-comment": [
+      "error",
+      {
+        "ts-ignore": true,
+        "ts-nocheck": true,
+        "ts-expect-error": true
+      }
+    ]
   },
   "ignorePatterns": [
     ".agents/skills/expo-*/**",
@@ -14,5 +28,18 @@
     "dist/**",
     "ios/**",
     "android/**"
+  ],
+  "globals": {
+    "setTimeout": "readonly",
+    "setInterval": "readonly",
+    "window": "readonly"
+  },
+  "overrides": [
+    {
+      "files": ["src/**/*"],
+      "rules": {
+        "no-console": "error"
+      }
+    }
   ]
 }
