@@ -8,7 +8,11 @@ type Case = {
 };
 
 const interval = (startMs: number, endMs: number) => ({ startMs, endMs });
-const sample = (startMs: number, endMs: number, stage: string) => ({ startMs, endMs, stage });
+const sample = <T extends string>(startMs: number, endMs: number, stage: T) => ({
+  startMs,
+  endMs,
+  stage,
+});
 const window = interval(0, 10);
 
 export const cases: Case[] = [
@@ -30,6 +34,12 @@ export const cases: Case[] = [
       status: "complete",
       observedMs: 10,
       asleepMs: 8,
+      periods: [
+        sample(0, 1, "awake"),
+        sample(1, 3, "core"),
+        sample(3, 9, "deep"),
+        sample(9, 10, "awake"),
+      ],
       stageMs: { awake: 2, core: 2, deep: 6, rem: 0 },
       sleep: interval(1, 9),
     },
@@ -47,6 +57,7 @@ export const cases: Case[] = [
       status: "complete",
       observedMs: 10,
       asleepMs: 9,
+      periods: [sample(0, 4, "rem"), sample(4, 5, "awake"), sample(5, 10, "core")],
       stageMs: { awake: 1, core: 5, deep: 0, rem: 4 },
       sleep: window,
     },
@@ -59,11 +70,24 @@ export const cases: Case[] = [
       status: "complete",
       observedMs: 10,
       asleepMs: 0,
+      periods: [sample(0, 10, "awake")],
       stageMs: { awake: 10, core: 0, deep: 0, rem: 0 },
       sleep: null,
     },
   },
 
+  {
+    name: "joins touching observations of one stage but keeps a gap between equal stages",
+    window,
+    samples: [sample(0, 3, "core"), sample(3, 5, "core"), sample(6, 10, "core")],
+    expected: {
+      status: "incomplete",
+      stageMs: { awake: 0, core: 9, deep: 0, rem: 0 },
+      unknownMs: 0,
+      missingMs: 1,
+      periods: [sample(0, 5, "core"), sample(5, 6, "missing"), sample(6, 10, "core")],
+    },
+  },
   { name: "no samples", window, samples: [], expected: { status: "empty" } },
   {
     name: "nothing inside the half-open window",
@@ -82,6 +106,14 @@ export const cases: Case[] = [
     ],
     expected: {
       status: "incomplete",
+      periods: [
+        sample(0, 1, "missing"),
+        sample(1, 2, "awake"),
+        sample(2, 3, "missing"),
+        sample(3, 5, "core"),
+        sample(5, 9, "unknown"),
+        sample(9, 10, "missing"),
+      ],
       stageMs: { awake: 1, core: 2, deep: 0, rem: 0 },
       unknownMs: 4,
       missingMs: 3,
@@ -93,6 +125,7 @@ export const cases: Case[] = [
     samples: [sample(0, 9, "core")],
     expected: {
       status: "incomplete",
+      periods: [sample(0, 9, "core"), sample(9, 10, "missing")],
       stageMs: { awake: 0, core: 9, deep: 0, rem: 0 },
       unknownMs: 0,
       missingMs: 1,
@@ -104,6 +137,7 @@ export const cases: Case[] = [
     samples: [sample(1, 10, "deep")],
     expected: {
       status: "incomplete",
+      periods: [sample(0, 1, "missing"), sample(1, 10, "deep")],
       stageMs: { awake: 0, core: 0, deep: 9, rem: 0 },
       unknownMs: 0,
       missingMs: 1,
@@ -115,6 +149,7 @@ export const cases: Case[] = [
     samples: [sample(0, 10, "other")],
     expected: {
       status: "incomplete",
+      periods: [sample(0, 10, "unknown")],
       stageMs: { awake: 0, core: 0, deep: 0, rem: 0 },
       unknownMs: 10,
       missingMs: 0,
@@ -126,6 +161,7 @@ export const cases: Case[] = [
     samples: [sample(0, 2, "rem"), sample(3, 10, "rem")],
     expected: {
       status: "incomplete",
+      periods: [sample(0, 2, "rem"), sample(2, 3, "missing"), sample(3, 10, "rem")],
       stageMs: { awake: 0, core: 0, deep: 0, rem: 9 },
       unknownMs: 0,
       missingMs: 1,
@@ -157,6 +193,7 @@ for (const startMs of [-dateLimit, dateLimit - 1]) {
       status: "complete",
       observedMs: 1,
       asleepMs: 1,
+      periods: [{ ...edge, stage: "deep" }],
       stageMs: { awake: 0, core: 0, deep: 1, rem: 0 },
       sleep: edge,
     },

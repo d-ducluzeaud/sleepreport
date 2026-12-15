@@ -29,6 +29,7 @@ test("Minuit spans midnight in Paris and accounts for all 472 minutes", () => {
   const report = summarizeNight(window, samples);
   expect(report).toStrictEqual({
     status: "complete",
+    periods: samples,
     observedMs: 472 * minute,
     asleepMs: 448 * minute,
     stageMs: { core: 247 * minute, deep: 106 * minute, rem: 95 * minute, awake: 24 * minute },
@@ -51,6 +52,7 @@ test.each([
   expect(paris.format(window.endMs)).toBe("03:30");
   expect(summarizeNight(window, [{ ...window, stage: "deep" }])).toStrictEqual({
     status: "complete",
+    periods: [{ ...window, stage: "deep" }],
     observedMs: minutes * minute,
     asleepMs: minutes * minute,
     stageMs: { core: 0, rem: 0, deep: minutes * minute, awake: 0 },

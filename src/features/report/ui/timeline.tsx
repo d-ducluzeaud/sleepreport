@@ -1,5 +1,6 @@
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import { phases, type Night } from "./night";
+import type { Night } from "./night";
+import { phases } from "./phases";
 
 type Selection = { index: number; choose: (index: number) => void };
 
@@ -53,9 +54,9 @@ export function Timeline({
             )}
           </View>
         ))}
-        {ticks.map(({ label, position }) => (
+        {ticks.map(({ position }) => (
           <View
-            key={label}
+            key={position}
             style={{
               position: "absolute",
               left: `${position * 100}%`,
@@ -65,13 +66,29 @@ export function Timeline({
             }}
           />
         ))}
-        {report.periods.map(({ phase, weight }, index) => {
+        {report.periods.map(({ startMs, phase, weight }, index) => {
+          if (phase === "missing" || phase === "unknown") {
+            return (
+              <Pressable
+                key={startMs}
+                testID={`segment-${index}`}
+                accessible={false}
+                focusable={false}
+                disabled={!selection}
+                onPress={() => selection?.choose(index)}
+                style={[
+                  { flex: weight, backgroundColor: phase === "missing" ? "#0a1021" : "#c4cce133" },
+                  selection?.index === index && styles.outline,
+                ]}
+              />
+            );
+          }
           const y = top(phase);
           const previous = report.periods[index - 1];
           const color = phases[phase].color;
           return (
             <Pressable
-              key={index}
+              key={startMs}
               testID={`segment-${index}`}
               accessible={false}
               focusable={false}
@@ -79,7 +96,7 @@ export function Timeline({
               onPress={() => selection?.choose(index)}
               style={{ flex: weight }}
             >
-              {previous && (
+              {previous && previous.phase !== "unknown" && previous.phase !== "missing" && (
                 <View
                   style={{
                     position: "absolute",
@@ -109,7 +126,7 @@ export function Timeline({
         <Text style={styles.tick}>{report.start}</Text>
         {ticks.map(({ label, position }) => (
           <View
-            key={label}
+            key={position}
             style={{
               position: "absolute",
               left: `${position * 100}%`,

@@ -1,10 +1,34 @@
 import { expect, test } from "@jest/globals";
+import { fireEvent } from "@testing-library/react-native";
 import { renderRouter, screen } from "expo-router/testing-library";
 import RootLayout from "@/app/_layout";
 import HomeRoute from "@/app/index";
 
-test("the root layout opens the home route", async () => {
+test("the home route presents Minuit and keeps the selected period out of the URL", async () => {
   await renderRouter({ _layout: RootLayout, index: HomeRoute });
   expect(screen).toHavePathname("/");
   expect(screen.getByRole("header", { name: "SleepReport" })).toBeVisible();
+  expect(await screen.findByText("Nuit du 12 au 13 décembre")).toBeVisible();
+  expect(screen.getByText("Données simulées")).toBeVisible();
+  expect(screen.getByLabelText("7 heures 28 minutes de sommeil enregistré")).toBeVisible();
+  expect(screen.getByLabelText("Endormissement à 23:12")).toBeVisible();
+  expect(screen.getByLabelText("Réveil à 07:04")).toBeVisible();
+  expect(screen.getAllByText("24 min")).toHaveLength(2);
+  for (const text of ["7 h 52", "4 h 07", "1 h 46", "1 h 35"])
+    expect(screen.getByText(text)).toBeVisible();
+  const press = (name: string) => fireEvent.press(screen.getByRole("button", { name }));
+  await press("Explorer ma nuit");
+  expect(screen.getByText("Période 2 sur 23")).toBeVisible();
+  expect(screen.getByLabelText("Sommeil profond, 23:36 – 00:17, 41 min")).toBeVisible();
+  await press("Période précédente");
+  expect(screen.getByText("Période 1 sur 23")).toBeVisible();
+  await press("Période suivante");
+  expect(screen.getByText("Période 2 sur 23")).toBeVisible();
+  await fireEvent.press(screen.getByTestId("segment-4", { includeHiddenElements: true }));
+  expect(screen.getByLabelText("Éveil, 01:01 – 01:06, 5 min")).toBeVisible();
+  await press("06:44 – 07:04, Sommeil léger, 20 min");
+  expect(screen.getByText("Période 23 sur 23")).toBeVisible();
+  expect(screen).toHavePathnameWithParams("/");
+  await press("Retour au résumé");
+  expect(screen.getByText("Sommeil enregistré")).toBeVisible();
 });

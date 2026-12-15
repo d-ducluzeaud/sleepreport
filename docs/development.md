@@ -38,11 +38,36 @@ bash scripts/ios-simulator-smoke.sh "$IOS_SIMULATOR_UUID" \
   "$IOS_SMOKE_BUILD/Build/Products/Release-iphonesimulator/SleepReport.app"
 ```
 
-The simulator Release build includes the JavaScript bundle and runs without Metro or Apple developer credentials. The smoke check installs the app, launches it, and uses Apple Vision to check for the visible `SleepReport` heading on the home screen, then verifies that the launched app process is still running. It checks up to 15 screenshots, removes them on exit, and exits nonzero if the heading never appears or a tool fails. Record the commit, simulator runtime and result in the draft PR.
+The Release bundle runs without Metro or Apple developer credentials. At default text size in portrait the smoke check installs the app, launches it, then looks for both `SleepReport` in the upper left and `Sommeil enregistré` below the duration in the same screenshot. It checks the bundle and launched process, tries up to 15 screenshots and removes them on exit. Record the commit, runtime and result in the draft PR.
 
-Vision uses `.fast` with language correction off for this single Latin heading. In a local comparison, `.fast` and `.accurate` agreed on the synthetic examples, and `.fast` took less time. The top candidate must match `SleepReport` exactly in the central half of each axis, with a normalized bounding box height of at least 0.04. A miss allows a fresh screenshot. An image or Vision error stops the check immediately without printing the path, recognized text or underlying error.
+Vision uses `.accurate` with French and English recognition and language correction disabled. Each region needs an exact top candidate at least 1.4% of the full image height. A miss allows a fresh screenshot. A tool or image error stops the check without logging recognized content. Run `node --test test/integration/ios-simulator-heading.test.ts` on macOS for generated light and dark examples, the former placeholder, loading, wrong case, misplaced, tiny and incorrect labels and invalid input. This suite runs in `npm run verify` on macOS and skips elsewhere.
 
-On macOS, run `node --test test/integration/ios-simulator-heading.test.ts` to compile the helper and check real Vision results on generated light and dark screenshots, incorrect, small and off-center labels, and invalid input. This test runs during `npm run verify` on macOS and skips on other platforms.
+## Local Minuit journey
+
+Use the installed Release build above on a dedicated iPhone 16 Pro or SE (3rd generation) in portrait at default text size. The standalone [XCTest suite](../test/ios/MinuitJourney.swift) opens the app by bundle ID, checks the synthetic totals, walks all 23 periods and tests list, chart and back navigation. The segment tap targets the seventh period at these screen sizes. Generate the disposable test project with the Ruby environment used by CocoaPods (`xcodeproj` gem).
+
+```sh
+JOURNEY="$(mktemp -d)"
+cp test/ios/MinuitJourney.swift test/ios/project.rb "$JOURNEY/"
+(
+  set -eu
+  cd "$JOURNEY"
+  ruby project.rb
+  run_journey() {
+    xcodebuild test -project Journey.xcodeproj -scheme Journey \
+      -destination "id=$IOS_SIMULATOR_UUID" -derivedDataPath "$JOURNEY/build" \
+      CODE_SIGNING_ALLOWED=NO -parallel-testing-enabled NO \
+      -only-testing:"Journey/MinuitJourney/$1" -resultBundlePath "$1.xcresult"
+    xcrun xcresulttool export attachments --path "$1.xcresult" --output-path "$1"
+  }
+  run_journey testReport
+  trap 'xcrun simctl ui "$IOS_SIMULATOR_UUID" content_size large' EXIT
+  xcrun simctl ui "$IOS_SIMULATOR_UUID" content_size accessibility-large
+  run_journey testLargeText
+)
+```
+
+Inspect the named PNG attachments under `$JOURNEY` for clipping, contrast, status bar overlap and provenance. Share only reviewed synthetic app captures. Keep the result bundles, logs and smoke screenshots private. The large-text run exercises scrolling, selection and return. Verify spoken VoiceOver output separately on a device.
 
 ## Manual iOS simulator pilot
 

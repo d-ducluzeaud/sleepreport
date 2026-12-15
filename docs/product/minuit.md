@@ -12,4 +12,11 @@ Toucher le graphique ou « Explorer ma nuit » ouvre le détail. Dans cet exempl
 
 Pendant le chargement ou après une erreur, les valeurs précédentes disparaissent. « Réessayer » relance la demande. Une absence de données se distingue d’une observation sans sommeil. Une nuit incomplète peut indiquer la durée sans données. Un conflit entre phases empêche l’affichage des totaux.
 
-Les [composants](../../src/features/report/ui/report-screen.tsx) reçoivent des valeurs préparées. Le [scénario illustré](../../src/features/report/ui/report-screen.test.tsx) sert aux tests. L’intégration du modèle, de la route d’accueil et du contrôle sur simulateur iOS reste une étape distincte.
+La [route d’accueil](../../src/app/index.tsx) fournit la [nuit simulée](../../src/composition/minuit.ts) au [rapport](../../src/features/report/report.tsx). Le modèle découpe les observations aux bornes demandées et regroupe les périodes contiguës de même phase. Les durées reposent sur le temps écoulé. Les heures locales utilisent le fuseau de Paris. La fenêtre observée reste indépendante des données disponibles. Aucun accès à Santé ni stockage des nuits.
+
+## Vérification sur iPhone
+
+Le [parcours automatisé](../development.md#local-minuit-journey) vérifie le résumé et les interactions sur simulateur iOS. Les captures suivantes proviennent de la version Release sur iOS 18.6 avec des données fictives.
+
+- Sur iPhone 16 Pro, consulter le [résumé](minuit-ios/overview.png) et le [détail](minuit-ios/detail.png).
+- Sur iPhone SE de troisième génération, comparer le [résumé](minuit-ios/compact.png) à sa [version en gros caractères](minuit-ios/large-summary.png) et vérifier la [sélection dans le détail](minuit-ios/large-detail.png).

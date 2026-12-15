@@ -1,6 +1,6 @@
 # SleepReport sur iPhone · Comprendre sa nuit au réveil
 
-**Proposition de MVP à discuter.** Aujourd’hui, [l’accueil](../../src/features/home/ui/home-screen.tsx) affiche uniquement le titre « SleepReport ». Les maquettes explorent un premier parcours en français. Aucune fonctionnalité ni autorisation ne change.
+**Premier parcours du MVP.** [Minuit V2](minuit.md) présente une nuit simulée dès [l’accueil](../../src/app/index.tsx). Les trois pistes ci-dessous retracent le choix visuel.
 
 ## La question du matin
 
@@ -56,4 +56,4 @@ Suivre l’[ADR 0002](../adr/0002-expo-architecture-and-quality.md) et les [limi
 
 1. Comparer les maquettes sur iPhone en demandant de retrouver le total et d’expliquer l’écart. Valider le choix visuel et le périmètre du détail.
 2. Ajouter des exemples synthétiques validés sous `fixtures/medical/`. Tester les règles de calcul et leurs mutations, puis les états de l’écran avec des tests voisins du code.
-3. Brancher la route, couvrir le parcours dans `test/app/`, exécuter `npm run verify` et vérifier le parcours et l’accessibilité sur simulateur iOS ou appareil. Adapter le contrôle du titre « SleepReport » avant de déplacer le titre actuel. Le [pilote iOS](../development.md#manual-ios-simulator-pilot) recherche aujourd’hui ce titre au centre de l’écran.
+3. Brancher la route, couvrir le parcours dans `test/app/`, exécuter `npm run verify` et vérifier le parcours et l’accessibilité sur simulateur iOS ou appareil. Le [contrôle de lancement](../development.md#ios-simulator-smoke-test) vérifie le titre et la légende du total de sommeil.
