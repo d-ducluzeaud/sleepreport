@@ -25,6 +25,8 @@ Set reasoning effort for each session when the client and model support it. Incr
 | `high`                        | Independent review, ambiguous architecture, complex debugging, or decisions involving security, HealthKit, health data, or CI policy. |
 | Above `high`, where supported | Unusually difficult analysis that requires deeper investigation.                                                                      |
 
+For runtime guards, schemas and parsers at app and Node input boundaries, read [sleepreport-validation](.agents/skills/sleepreport-validation/SKILL.md) and [proposed ADR 0005](docs/adr/0005-runtime-validation.md).
+
 ## Testing Rules
 
 - Run the tests relevant to each pull request. Record the commands, outcomes, and reasons for any checks you could not run. Attach screenshots when a change affects visible behavior or when they help reviewers verify the result. Use synthetic data and keep private information out of captures.
