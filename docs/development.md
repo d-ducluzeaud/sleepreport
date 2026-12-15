@@ -174,9 +174,16 @@ The weekly npm Dependabot job monitors both lockfiles. Review compiler and platf
 
 `npm run test:coverage` checks the app with Jest and the critical Node modules with Node's test runner. The app gate requires 90% for each of lines, statements, branches and functions. The Node gate requires 98% of lines, 95% of branches and 100% of functions across the fixture validator, review policy, and Fixer patch staging. The reports describe these scopes; operating the full review controller and exercising native device behavior require separate validation.
 
-`npm run test:mutation` runs Stryker separately against those critical Node modules and the report model. Each run must pass its baseline tests and score at least 85%. The model runs the same interval cases as Jest directly in Node to keep mutation tests within the CI budget. Check `coverage/mutation/mutation.json` and `coverage/mutation/report.json` for surviving mutants. Expand the configured scope and runner as new critical decisions are introduced. A surviving mutation that changes a security or medical validation decision needs a regression test before merge.
+`npm run verify` runs `npm run test:mutation` after code verification. Locally, the mutation command runs two groups in order and stops at the first failed suite.
 
-CI runs **Verification** and **Mutation tests** in parallel. **Verification** runs `npm run verify:code`, `npm run verify:expo`, the Expo skills check, and actionlint. **Mutation tests** runs `npm run test:mutation`. The required **Quality** check passes only when both jobs succeed. **Dependency audit** and **Secret scan** run independently and require separate evidence during the [manual rollout](github-settings.md).
+1. `npm run test:mutation:harness` tests Fixer patch staging, review policy and fixture validation.
+2. `npm run test:mutation:report-review-input` tests the report model and presentation, then runs a separate suite for review input. The report suite runs the same interval cases as Jest directly in Node.
+
+Each Stryker suite must pass its baseline tests and score at least 85%. Check `mutation.json`, `report.json` and `review-input.json` under `coverage/mutation/` for surviving mutants. Expand the configured scope and runner as new critical decisions are introduced. A surviving mutation that changes a security or medical validation decision needs a regression test before merge.
+
+CI runs the two **Mutation tests** groups in parallel alongside **Verification**, which runs `npm run verify:code`, `npm run verify:expo`, the Expo skills check and actionlint. Each group has ten minutes. If one group fails, the other continues. Compare each group's duration with the previous combined job and check the elapsed time until **Quality** completes. Both groups install dependencies, so total runner time can increase even if the wait is shorter.
+
+The required **Quality** check passes only when **Verification** and both mutation groups succeed. Inspect the individual jobs for failures, timeouts, skips or cancellations. **Dependency audit** and **Secret scan** run independently and require separate evidence during the [manual rollout](github-settings.md).
 
 ## Start from a GitHub issue
 

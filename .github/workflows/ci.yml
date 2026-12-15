@@ -43,9 +43,13 @@ jobs:
           "$scanner/actionlint"
 
   mutation:
-    name: Mutation tests
+    name: Mutation tests (${{ matrix.group }})
     runs-on: ubuntu-24.04
     timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [harness, report-review-input]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -55,7 +59,7 @@ jobs:
           node-version-file: .node-version
           package-manager-cache: false
       - run: npm ci --ignore-scripts --no-audit
-      - run: npm run test:mutation
+      - run: npm run test:mutation:${{ matrix.group }}
 
   quality:
     name: Quality
@@ -65,7 +69,7 @@ jobs:
     timeout-minutes: 5
     permissions: {}
     steps:
-      - name: Require both jobs to pass
+      - name: Require verification and all mutation groups to pass
         env:
           VERIFICATION_RESULT: ${{ needs.verification.result }}
           MUTATION_RESULT: ${{ needs.mutation.result }}
