@@ -66,6 +66,7 @@ function run(t: TestContext, review: unknown, response = receipt, ledger?: strin
       join(home, name),
       `#!/bin/sh
 set -eu
+/bin/cat >/dev/null
 echo "${name} $*" >> "$HOME/events"
 ${script}
 `,
@@ -147,12 +148,14 @@ test("malformed ledgers are preserved and never echoed or reset", (t) => {
 test("contradictory reviews stop before publication", (t) => {
   const result = run(t, { ...blocking, verdict: "clean" });
   assert.equal(result.status, 1);
+  assert.match(result.stderr, /Escalation: incomplete or contradictory independent review/);
   assert.doesNotMatch(result.events, /\/reviews|checkout-index/);
 });
 
 test("a mismatched receipt stops after POST, before charging a correction", (t) => {
   const result = run(t, blocking, { ...receipt, commit_id: base });
   assert.equal(result.status, 1);
+  assert.match(result.stderr, /Escalation: unexpected GitHub review after POST/);
   assert.match(result.events, /\/reviews/);
   assert.doesNotMatch(result.events, /checkout-index/);
   assert.deepEqual(JSON.parse(result.state), { ...revision, attempts: 0 });
@@ -162,6 +165,7 @@ test("a mismatched receipt stops after POST, before charging a correction", (t) 
 test("invalid Fixer output charges the attempt without staging or pushing", (t) => {
   const result = run(t, blocking);
   assert.equal(result.status, 1);
+  assert.match(result.stderr, /Escalation: invalid data from Fixer/);
   assert.match(result.events, /fixer-output.json/);
   assert.doesNotMatch(result.events, /rev-parse|apply|commit|push/);
   assert.deepEqual(JSON.parse(result.state), { ...revision, attempts: 1 });
