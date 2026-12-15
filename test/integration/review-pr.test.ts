@@ -94,11 +94,15 @@ ${script}
   esac`,
   );
   stub("which", 'echo "$HOME/codex"');
+  writeFileSync(
+    join(home, "review-output"),
+    typeof review === "string" ? review : JSON.stringify(review),
+  );
   stub(
     "codex",
     `while [ "$1" != "--output-last-message" ]; do shift; done
   case "$2" in
-    */review.json) echo '${JSON.stringify(review)}' > "$2" ;;
+    */review.json) /bin/cat "$HOME/review-output" > "$2" ;;
     */fixer-output.json) echo '{"patch":"synthetic","unexpected":true}' > "$2" ;;
     *) exit 1 ;;
   esac`,
@@ -135,6 +139,7 @@ test("malformed ledgers are preserved and never echoed or reset", (t) => {
   for (const ledger of [
     "synthetic-sensitive-input",
     JSON.stringify({ ...revision, attempts: 1, extra: true }),
+    JSON.stringify({ ...revision, attempts: 3 }).replace(/}$/, ',"attempts":0}'),
   ]) {
     const result = run(t, clean, receipt, ledger);
     assert.equal(result.status, 1);
@@ -143,6 +148,18 @@ test("malformed ledgers are preserved and never echoed or reset", (t) => {
     assert.equal(result.state, ledger);
     assert.doesNotMatch(result.events, /clone|codex -a|\/reviews/);
   }
+});
+
+test("a second verdict cannot override escalation or trigger publication", (t) => {
+  const ledger = JSON.stringify({ ...revision, attempts: 2 });
+  const review = JSON.stringify(clean).replace(/^{/, '{"\\u0076erdict":"human_required",');
+  const result = run(t, review, receipt, ledger);
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /Escalation: invalid JSON from independent review/);
+  assert.doesNotMatch(result.stderr, /human_required/);
+  assert.equal(result.stdout, "");
+  assert.equal(result.state, ledger);
+  assert.doesNotMatch(result.events, /\/reviews|checkout-index|fixer-output/);
 });
 
 test("contradictory reviews stop before publication", (t) => {

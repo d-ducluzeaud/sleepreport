@@ -29,6 +29,33 @@ function rejects(parse: (input: string) => unknown, source: string, values: unkn
   }
 }
 
+test("duplicate object keys are rejected by decoded name without revealing the input", () => {
+  for (const input of [
+    '{"id":0,"login":"tester","id":1}',
+    '{"id":1,"login":"tester","\\u0069d" \n\t:1}',
+    '{"id":1,"login":"tester","extra":[{"SYNTHETIC_PRIVATE_INPUT":1,"SYNTHETIC_PRIVATE_INPUT":2}]}',
+    '{"id":1,"login":"tester","a\\"b":{},"a\\u0022b":null}',
+    '{"id":1,"login":"tester","":1,"":2}',
+  ]) {
+    assert.throws(() => parseActor(input), {
+      message: "Escalation: invalid JSON from GitHub publisher.",
+    });
+  }
+});
+
+test("sibling and nested objects may reuse keys, and quoted punctuation is data", () => {
+  const actor = {
+    id: 1,
+    login: "tester",
+    extra: [{ id: '}{": "id": \\\\' }, { id: '}{": "id": \\\\' }],
+    'a"b': "id",
+    "a\\b": "id",
+    "\\u0069d": "id",
+    "": "id",
+  };
+  assert.deepEqual(parseActor(json(actor)), actor);
+});
+
 test("publisher identity needs a positive safe ID and a login safe for Git", () => {
   const actor = { id: 1, login: "Tester-0", extra: true };
   for (const id of [1, Number.MAX_SAFE_INTEGER]) {

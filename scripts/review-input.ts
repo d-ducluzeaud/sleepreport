@@ -31,12 +31,40 @@ function object(properties: Record<string, Schema>, additionalProperties = false
   return { type: "object", properties, required: Object.keys(properties), additionalProperties };
 }
 
+// JSON.parse validates syntax but keeps only the last value for each name.
+// In valid JSON each colon outside a string follows a quoted key and optional whitespace.
+function requireUniqueKeys(input: string): void {
+  const objects: Set<unknown>[] = [];
+  let inString = false;
+  let start = 0;
+  for (let i = 0; i < input.length; i++) {
+    const char = input[i];
+    if (inString) {
+      if (char === "\\") i++;
+      else if (char === '"') inString = false;
+    } else if (char === '"') {
+      start = i;
+      inString = true;
+    } else if (char === "{") {
+      objects.push(new Set());
+    } else if (char === "}") {
+      objects.pop();
+    } else if (char === ":") {
+      const keys = objects.at(-1)!;
+      const key: unknown = JSON.parse(input.slice(start, i));
+      if (keys.has(key)) throw new SyntaxError();
+      keys.add(key);
+    }
+  }
+}
+
 function decoder<T>(source: string, schema: Schema) {
   const valid = ajv.compile<T>(schema);
   return (input: string): T => {
     let value: unknown;
     try {
       value = JSON.parse(input);
+      requireUniqueKeys(input);
     } catch {
       // SyntaxError messages can include excerpts from the untrusted input.
       throw new Error(`Escalation: invalid JSON from ${source}.`);
