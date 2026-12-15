@@ -35,14 +35,74 @@ test("Oxlint permits harness diagnostics and safe application code", (t) => {
   write("src/app/index.tsx", 'export const screen = <span>{"Sample"}</span>;');
   write("src/timer.ts", "export const delay = (run: () => void) => setTimeout(run, 10);");
 
+  write("src/item.ts", "export type Item = { value: number };");
+  write(
+    "src/list.ts",
+    `
+    import type { Item } from "./item";
+    export type List<T> = T[];
+    export function first(items: List<Item>) {
+      if (items.length === 0) throw new Error("Missing item");
+      return items[0];
+    }
+  `,
+  );
+  write("scripts/reject.ts", 'export const fail = () => Promise.reject(new Error("failed"));');
+
   const result = run("oxlint", "--deny-warnings", ".");
   assert.equal(result.status, 0, result.stdout + result.stderr);
 });
 
-test("Oxlint rejects application logging, executable strings, raw HTML and type suppressions", (t) => {
+test("Oxlint rejects unsafe patterns and inconsistent declarations in the app and harness", (t) => {
   const { cwd, write, run } = fixture(t);
   copyFileSync(".oxlintrc.json", join(cwd, ".oxlintrc.json"));
   const cases = [
+    ["src/equality.ts", "eslint(eqeqeq)", "export const isZero = (n: number) => n == 0;"],
+    [
+      "scripts/imports.ts",
+      "eslint(no-duplicate-imports)",
+      'import { a } from "./pair";\nimport { b } from "./pair";\nexport const pair = [a, b];',
+    ],
+    ["src/variable.ts", "eslint(no-var)", "export var count = 0;"],
+    ["src/constant.ts", "eslint(prefer-const)", "export let count = 0;"],
+    ["src/prototype.ts", "eslint(no-proto)", "export const prototype = ({}).__proto__;"],
+    ["src/throw.ts", "eslint(no-throw-literal)", 'throw "failed";'],
+    [
+      "scripts/reject.ts",
+      "eslint(prefer-promise-reject-errors)",
+      'export const fail = () => Promise.reject("failed");',
+    ],
+    [
+      "src/function-type.ts",
+      "typescript(no-unsafe-function-type)",
+      "export type Callback = Function;",
+    ],
+    [
+      "src/side-effects.ts",
+      "typescript(no-import-type-side-effects)",
+      'import { type Item } from "./item";\nexport type List = Item[];',
+    ],
+    ["src/empty.ts", "typescript(no-empty-object-type)", "export type Item = {};"],
+    [
+      "src/delete.ts",
+      "typescript(no-dynamic-delete)",
+      "export function remove(items: Record<string, number>, key: string) { delete items[key]; }",
+    ],
+    [
+      "src/types.ts",
+      "typescript(consistent-type-imports)",
+      'import { Item } from "./item";\nexport type List = Item[];',
+    ],
+    [
+      "src/constraint.ts",
+      "typescript(no-unnecessary-type-constraint)",
+      "export type List<T extends unknown> = T[];",
+    ],
+    [
+      "src/assertion.ts",
+      "typescript(no-confusing-non-null-assertion)",
+      "export const isZero = (n?: number) => n! === 0;",
+    ],
     ["src/log.ts", "eslint(no-console)", 'console.log("sample");'],
     ["src/features/home/index.tsx", "eslint(no-console)", 'console.error("sample");'],
     ["scripts/eval.ts", "eslint(no-eval)", 'eval("1 + 1");'],
@@ -83,6 +143,27 @@ test("Oxlint rejects application logging, executable strings, raw HTML and type 
   }
 });
 
+test("Oxlint reports unused disable directives as errors", (t) => {
+  const { cwd, write, run } = fixture(t);
+  copyFileSync(".oxlintrc.json", join(cwd, ".oxlintrc.json"));
+  write("src/disable.ts", "// oxlint-disable-next-line no-console\nexport const value = 1;");
+
+  const result = run("oxlint", "--format", "json", ".");
+  assert.equal(result.status, 1, result.stdout + result.stderr);
+  const { diagnostics } = JSON.parse(result.stdout);
+  assert.equal(diagnostics.length, 1);
+  assert.equal(diagnostics[0].filename, "src/disable.ts");
+  assert.equal(diagnostics[0].severity, "error");
+  assert.match(diagnostics[0].message, /^Unused oxlint-disable directive/);
+});
+
+const appCases = [
+  ["signature", 4111, "export const read = (items: Record<string, number>) => items.value;"],
+  ["imports", 1484, 'import { Item } from "./item";\nexport type List = Item[];'],
+  ["ambient", 2748, "declare const enum Flags { A }\nexport const flag = Flags.A;"],
+  ["enum", 1294, "export enum Flags { A }"],
+] as const;
+
 for (const config of ["tsconfig.json", "tsconfig.harness.json"]) {
   test(`${config} checks types, control flow, overrides and unused code`, (t) => {
     const { write, run } = fixture(t);
@@ -90,10 +171,22 @@ for (const config of ["tsconfig.json", "tsconfig.harness.json"]) {
     const check = () =>
       run("tsc", "--noEmit", "--pretty", "false", "--typeRoots", resolve("node_modules/@types"));
     write("safe.ts", "export function first(values: number[]) { return values[0] ?? 0; }");
+    if (config === "tsconfig.json") {
+      write("item.ts", "export type Item = { value: number };");
+      write(
+        "lookup.ts",
+        `
+        import type { Item } from "./item";
+        export const flags = { A: 0 } as const;
+        export const read = (items: Record<string, Item>) => items["value"]?.value;
+      `,
+      );
+    }
     const safe = check();
     assert.equal(safe.status, 0, safe.stdout + safe.stderr);
 
     const cases = [
+      ...(config === "tsconfig.json" ? appCases : []),
       ["implicit", 7006, "export function read(value) { return value; }"],
       ["index", 2322, "export const item: number = [1][0];"],
       ["optional", 2375, "export const item: { x?: number } = { x: undefined };"],
@@ -113,6 +206,12 @@ for (const config of ["tsconfig.json", "tsconfig.harness.json"]) {
 
     const result = check();
     assert.equal(result.status, 2, result.stdout + result.stderr);
+    // TS2748 is also implied by verbatimModuleSyntax, so check the explicit isolation setting.
+    if (config === "tsconfig.json") {
+      const shown = run("tsc", "--showConfig");
+      assert.equal(shown.status, 0, shown.stdout + shown.stderr);
+      assert.equal(JSON.parse(shown.stdout).compilerOptions.isolatedModules, true);
+    }
     for (const [name, code] of cases) {
       assert.match(
         result.stdout,
