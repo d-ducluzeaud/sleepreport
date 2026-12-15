@@ -4,7 +4,35 @@
   "rules": {
     "typescript/no-explicit-any": "error",
     "react/rules-of-hooks": "error",
-    "react/exhaustive-deps": "warn"
+    "react/exhaustive-deps": "warn",
+    "no-eval": "error",
+    "no-new-func": "error",
+    "no-implied-eval": "error",
+    "no-script-url": "error",
+    "react/no-danger": "error",
+    "react/jsx-no-script-url": "error",
+    "typescript/ban-ts-comment": [
+      "error",
+      {
+        "ts-ignore": true,
+        "ts-nocheck": true,
+        "ts-expect-error": true
+      }
+    ],
+    "eqeqeq": "error",
+    "no-duplicate-imports": "error",
+    "no-var": "error",
+    "prefer-const": "error",
+    "no-proto": "error",
+    "no-throw-literal": "error",
+    "prefer-promise-reject-errors": "error",
+    "typescript/no-unsafe-function-type": "error",
+    "typescript/no-import-type-side-effects": "error",
+    "typescript/no-empty-object-type": "error",
+    "typescript/no-dynamic-delete": "error",
+    "typescript/consistent-type-imports": "error",
+    "typescript/no-unnecessary-type-constraint": "error",
+    "typescript/no-confusing-non-null-assertion": "error"
   },
   "ignorePatterns": [
     ".agents/skills/expo-*/**",
@@ -14,5 +42,21 @@
     "dist/**",
     "ios/**",
     "android/**"
-  ]
+  ],
+  "globals": {
+    "setTimeout": "readonly",
+    "setInterval": "readonly",
+    "window": "readonly"
+  },
+  "overrides": [
+    {
+      "files": ["src/**/*"],
+      "rules": {
+        "no-console": "error"
+      }
+    }
+  ],
+  "options": {
+    "reportUnusedDisableDirectives": "error"
+  }
 }
