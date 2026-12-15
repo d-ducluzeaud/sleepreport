@@ -212,9 +212,9 @@ for (const config of ["tsconfig.json", "tsconfig.harness.json"]) {
 
     const result = check();
     assert.equal(result.status, 2, result.stdout + result.stderr);
-    // TS2748 is also implied by verbatimModuleSyntax, so check the explicit isolation setting.
+    // Disable verbatimModuleSyntax for this probe because --showConfig includes implied options.
     if (config === "tsconfig.json") {
-      const shown = run("tsc", "--showConfig");
+      const shown = run("tsc", "--showConfig", "--verbatimModuleSyntax", "false");
       assert.equal(shown.status, 0, shown.stdout + shown.stderr);
       const configReport: unknown = JSON.parse(shown.stdout);
       assert.partialDeepStrictEqual(configReport, { compilerOptions: { isolatedModules: true } });
