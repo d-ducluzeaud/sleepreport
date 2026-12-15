@@ -49,6 +49,8 @@ function wrapper({ children }: { children: React.ReactNode }) {
     </SafeAreaInsetsContext.Provider>
   );
 }
+const segment = (index: number) =>
+  screen.getByTestId(`segment-${index}`, { includeHiddenElements: true });
 function button(name: string) {
   return screen.getByRole("button", { name });
 }
@@ -206,13 +208,11 @@ test("separates missing and unclassified time from observed wakefulness", async 
   expect(screen.queryByLabelText(/Endormissement à/)).toBeNull();
   await fireEvent.press(button("Explorer ma nuit"));
   expect(screen.getByLabelText("Sans données, 23:22 – 23:32, 10 min")).toBeVisible();
-  const segment = (index: number) =>
-    screen.getByTestId(`segment-${index}`, { includeHiddenElements: true });
   for (const index of [1, 0, 1, 2, 3, 2, 1]) {
     await fireEvent.press(segment(index));
     expect(screen.getByText(`Période ${index + 1} sur 4`)).toBeVisible();
-    for (const [i, weight] of [10, 10, 15, 437].entries()) {
-      expect(segment(i)).toHaveStyle({ flex: weight });
+    for (const [i, minutes] of [10, 10, 15, 437].entries()) {
+      expect(segment(i)).toHaveStyle({ flex: minutes * minute });
       expect(segment(i)).not.toHaveStyle({ position: "absolute" });
     }
     if (index === 1 || index === 2) {
@@ -228,6 +228,26 @@ test("separates missing and unclassified time from observed wakefulness", async 
     }
   }
   expect(screen.queryByText("Sommeil")).toBeNull();
+});
+
+test("fills a 30-second timeline with a single period or proportional periods and a gap", async () => {
+  const { startMs } = window;
+  const endMs = startMs + 30_000;
+  const full = prepare([{ startMs, endMs, stage: "deep" }], startMs, endMs);
+  const partial = prepare(
+    [
+      { startMs, endMs: startMs + 5_000, stage: "core" },
+      { startMs: startMs + 15_000, endMs, stage: "deep" },
+    ],
+    startMs,
+    endMs,
+  );
+  await render(<ReportScreen state={{ status: "ready", report: full }} />, { wrapper });
+  expect(segment(0)).toHaveStyle({ flex: 30_000 });
+  await screen.rerender(<ReportScreen state={{ status: "ready", report: partial }} />);
+  expect(segment(0)).toHaveStyle({ flex: 5_000 });
+  expect(segment(1)).toHaveStyle({ flex: 10_000 });
+  expect(segment(2)).toHaveStyle({ flex: 15_000 });
 });
 
 test("shows and announces less than a minute of sleep on the summary and detail", async () => {

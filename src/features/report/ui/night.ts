@@ -92,7 +92,8 @@ function prepare(window: NightWindow, night: Recorded): Night {
     phase: stage === "core" ? "light" : stage,
     range: `${clock.format(startMs)} – ${clock.format(endMs)}`,
     duration: duration(endMs - startMs),
-    weight: (endMs - startMs) / minute,
+    // Yoga leaves space unused when flex weights sum to less than one.
+    weight: endMs - startMs,
   }));
   const [first, ...rest] = periods;
   if (!first) throw new Error("Missing observation");

@@ -52,7 +52,7 @@ test("complete Paris presentation keeps the timeline, stage totals and sleep bou
       periods: stages.map(([stage, start, end, range, duration]) => ({
         startMs: startMs + start * minute,
         phase: stage === "core" ? "light" : stage,
-        weight: end - start,
+        weight: (end - start) * minute,
         range,
         duration,
       })),
@@ -79,18 +79,24 @@ test("incomplete reports never turn missing or unknown durations into wakefulnes
       phases: { light: null, deep: null, rem: null, awake: "10 min" },
       ticks: [],
       periods: [
-        { startMs, phase: "awake", weight: 10, range: "23:12 – 23:22", duration: "10 min" },
+        {
+          startMs,
+          phase: "awake",
+          weight: 10 * minute,
+          range: "23:12 – 23:22",
+          duration: "10 min",
+        },
         {
           startMs: startMs + 10 * minute,
           phase: "missing",
-          weight: 10,
+          weight: 10 * minute,
           range: "23:22 – 23:32",
           duration: "10 min",
         },
         {
           startMs: startMs + 20 * minute,
           phase: "unknown",
-          weight: 10,
+          weight: 10 * minute,
           range: "23:32 – 23:42",
           duration: "10 min",
         },
