@@ -24,8 +24,7 @@ export type Night = {
 } & (
   | {
       status: "complete";
-      hours: string;
-      minutes: string;
+      total: ReturnType<typeof sleepTotal>;
       observed: string;
       sleep: { onset: string; wake: string } | null;
     }
@@ -35,15 +34,30 @@ export type Night = {
 const minute = 60_000;
 const hour = 60 * minute;
 function parts(ms: number) {
+  if (ms > 0 && ms < minute) return null;
   return {
     hours: String(Math.floor(ms / hour)),
     minutes: String(Math.floor((ms % hour) / minute)).padStart(2, "0"),
   };
 }
 
+const underMinute = "< 1 min";
+
+function sleepTotal(ms: number) {
+  const time = parts(ms);
+  if (!time)
+    return { text: underMinute, spoken: "Moins d’une minute de sommeil enregistré", parts: null };
+  return {
+    text: `${time.hours} h ${time.minutes}`,
+    spoken: `${time.hours} heures ${time.minutes} minutes de sommeil enregistré`,
+    parts: time,
+  };
+}
+
 function duration(ms: number) {
-  if (ms > 0 && ms < minute) return "< 1 min";
-  const { hours, minutes } = parts(ms);
+  const time = parts(ms);
+  if (!time) return underMinute;
+  const { hours, minutes } = time;
   return hours === "0" ? `${Number(minutes)} min` : `${hours} h ${minutes}`;
 }
 
@@ -115,7 +129,7 @@ function prepare(window: NightWindow, night: Recorded): Night {
   return {
     ...common,
     status: night.status,
-    ...parts(night.asleepMs),
+    total: sleepTotal(night.asleepMs),
     observed: duration(night.observedMs),
     sleep: night.sleep && {
       onset: clock.format(night.sleep.startMs),

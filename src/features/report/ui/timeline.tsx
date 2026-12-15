@@ -76,11 +76,15 @@ export function Timeline({
                 focusable={false}
                 disabled={!selection}
                 onPress={() => selection?.choose(index)}
-                style={[
-                  { flex: weight, backgroundColor: phase === "missing" ? "#0a1021" : "#c4cce133" },
-                  selection?.index === index && styles.outline,
-                ]}
-              />
+                style={{
+                  flex: weight,
+                  backgroundColor: phase === "missing" ? "#0a1021" : "#c4cce133",
+                }}
+              >
+                {selection?.index === index && (
+                  <View testID="gap-outline" pointerEvents="none" style={styles.outline} />
+                )}
+              </Pressable>
             );
           }
           const y = top(phase);

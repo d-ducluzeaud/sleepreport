@@ -241,15 +241,24 @@ function Hero({ layout, report }: { layout: Layout; report?: Night }) {
             <>
               <Text
                 selectable
-                accessibilityLabel={`${report.hours} heures ${report.minutes} minutes de sommeil enregistré`}
+                accessibilityLabel={report.total.spoken}
                 style={[
                   styles.time,
                   { fontSize: compact ? 42 : size, letterSpacing: compact ? -1 : -4 },
                 ]}
               >
-                {report.hours}
-                <Text style={{ fontSize: compact ? 22 : size * 0.46, letterSpacing: 0 }}> h </Text>
-                {report.minutes}
+                {report.total.parts ? (
+                  <>
+                    {report.total.parts.hours}
+                    <Text style={{ fontSize: compact ? 22 : size * 0.46, letterSpacing: 0 }}>
+                      {" "}
+                      h{" "}
+                    </Text>
+                    {report.total.parts.minutes}
+                  </>
+                ) : (
+                  report.total.text
+                )}
               </Text>
               <Text selectable style={[styles.bold, { marginBottom: 16 }]}>
                 Sommeil enregistré
@@ -331,8 +340,12 @@ function Summary({
       <View style={styles.totals}>
         <View style={styles.inline}>
           <Text style={styles.caption}>{detail ? "Sommeil" : "Nuit observée"}</Text>
-          <Text selectable style={styles.total}>
-            {detail ? `${report.hours} h ${report.minutes}` : report.observed}
+          <Text
+            selectable
+            accessibilityLabel={detail ? report.total.spoken : undefined}
+            style={styles.total}
+          >
+            {detail ? report.total.text : report.observed}
           </Text>
         </View>
         <View

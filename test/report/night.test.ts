@@ -37,8 +37,11 @@ test("complete Paris presentation keeps the timeline, stage totals and sleep bou
       date: "12 – 13 décembre 2026 · Paris",
       start: "23:12",
       end: "07:04",
-      hours: "7",
-      minutes: "28",
+      total: {
+        text: "7 h 28",
+        spoken: "7 heures 28 minutes de sommeil enregistré",
+        parts: { hours: "7", minutes: "28" },
+      },
       observed: "7 h 52",
       sleep: { onset: "23:13", wake: "06:41" },
       phases: { light: "4 h 07", deep: "1 h 46", rem: "1 h 35", awake: "24 min" },
@@ -150,3 +153,23 @@ test("a one-millisecond gap still has an explicit non-zero label", () => {
   assert.equal(state.report.unknown, null);
   assert.throws(() => presentNight(window, { ...summary, periods: [] }), /Missing observation/);
 });
+
+for (const [asleepMs, text, spoken] of [
+  [0, "0 h 00", "0 heures 00 minutes"],
+  [1, "< 1 min", "Moins d’une minute"],
+  [59_999, "< 1 min", "Moins d’une minute"],
+  [60_000, "0 h 01", "0 heures 01 minutes"],
+] as const) {
+  test(`formats ${asleepMs} ms of sleep in a complete night`, () => {
+    const window = windowAt(2);
+    const endMs = startMs + asleepMs;
+    const samples = [{ startMs: endMs, endMs: window.endMs, stage: "awake" }];
+    if (asleepMs) samples.unshift({ startMs, endMs, stage: "deep" });
+    const state = presentNight(window, summarizeNight(window, samples));
+    assert.equal(state.status, "ready");
+    assert.equal(state.report.status, "complete");
+    assert.equal(state.report.total.text, text);
+    assert.equal(state.report.total.spoken, `${spoken} de sommeil enregistré`);
+    assert.equal(state.report.total.parts === null, text === "< 1 min");
+  });
+}

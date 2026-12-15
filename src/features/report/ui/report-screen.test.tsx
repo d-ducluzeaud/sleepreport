@@ -206,9 +206,45 @@ test("separates missing and unclassified time from observed wakefulness", async 
   expect(screen.queryByLabelText(/Endormissement à/)).toBeNull();
   await fireEvent.press(button("Explorer ma nuit"));
   expect(screen.getByLabelText("Sans données, 23:22 – 23:32, 10 min")).toBeVisible();
-  await fireEvent.press(screen.getByTestId("segment-2", { includeHiddenElements: true }));
-  expect(button("23:32 – 23:47, Phase inconnue, 15 min")).toBeSelected();
+  const segment = (index: number) =>
+    screen.getByTestId(`segment-${index}`, { includeHiddenElements: true });
+  for (const index of [1, 0, 1, 2, 3, 2, 1]) {
+    await fireEvent.press(segment(index));
+    expect(screen.getByText(`Période ${index + 1} sur 4`)).toBeVisible();
+    for (const [i, weight] of [10, 10, 15, 437].entries()) {
+      expect(segment(i)).toHaveStyle({ flex: weight });
+      expect(segment(i)).not.toHaveStyle({ position: "absolute" });
+    }
+    if (index === 1 || index === 2) {
+      const label =
+        index === 1
+          ? "23:22 – 23:32, Sans données, 10 min"
+          : "23:32 – 23:47, Phase inconnue, 15 min";
+      expect(button(label)).toBeSelected();
+      const outline = screen.getByTestId("gap-outline", { includeHiddenElements: true });
+      expect(segment(index)).toContainElement(outline);
+      expect(outline).toHaveProp("pointerEvents", "none");
+      expect(outline).toHaveStyle({ position: "absolute", borderWidth: 2 });
+    }
+  }
   expect(screen.queryByText("Sommeil")).toBeNull();
+});
+
+test("shows and announces less than a minute of sleep on the summary and detail", async () => {
+  const end = window.startMs + 30_000;
+  const night = prepare([
+    { startMs: window.startMs, endMs: end, stage: "core" },
+    { startMs: end, endMs: window.endMs, stage: "awake" },
+  ]);
+  await render(<ReportScreen state={{ status: "ready", report: night }} />, { wrapper });
+  for (const detail of [false, true]) {
+    if (detail) await fireEvent.press(button("Explorer ma nuit"));
+    const total = screen.getByLabelText("Moins d’une minute de sommeil enregistré");
+    expect(total).toBeVisible();
+    expect(total).toHaveTextContent("< 1 min");
+    expect(screen.queryByText("0 h 00")).toBeNull();
+    expect(screen.queryByText("Aucun sommeil enregistré")).toBeNull();
+  }
 });
 
 test("shows zero sleep, the observed night and no sleep endpoints for an all-awake night", async () => {
@@ -220,6 +256,7 @@ test("shows zero sleep, the observed night and no sleep endpoints for an all-awa
   expect(screen.queryByText(/Endormissement|Réveil/)).toBeNull();
   await fireEvent.press(button("Explorer ma nuit"));
   expect(screen.getByText("Période 1 sur 1")).toBeVisible();
+  expect(screen.getByText("0 h 00")).toBeVisible();
   expect(button("23:12 – 07:04, Éveil, 7 h 52")).toBeSelected();
 });
 
