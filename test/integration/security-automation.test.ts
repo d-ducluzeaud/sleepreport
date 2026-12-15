@@ -104,7 +104,7 @@ function assertDependabot(document: Document) {
     updates: [
       {
         "package-ecosystem": "npm",
-        directory: "/",
+        directories: ["/", "/.github/typescript7"],
         schedule: { interval: "weekly" },
         "open-pull-requests-limit": 3,
         "versioning-strategy": "increase",
@@ -153,6 +153,7 @@ test("Dependabot rejects broader exclusions, grouped security fixes and widened 
     [["ignore", 0], { "dependency-name": "*" }],
     [["groups", "development-tools", "applies-to"], "security-updates"],
     [["versioning-strategy"], "widen"],
+    [["directories"], ["/"]],
   ] as const) {
     const changed = config("dependabot.yml");
     changed.setIn(["updates", 0, ...path], value);
