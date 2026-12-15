@@ -2,8 +2,13 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import {
   chmodSync,
+  closeSync,
+  constants,
+  fstatSync,
   lstatSync,
+  mkdirSync,
   mkdtempSync,
+  openSync,
   readdirSync,
   readFileSync,
   rmSync,
@@ -27,15 +32,24 @@ const pins = {
   },
 };
 
+function readSkillFile(path: string) {
+  const fd = openSync(path, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
+  try {
+    const stat = fstatSync(fd);
+    assert.ok(stat.isFile() && !(stat.mode & 0o111), "Expected a regular non-executable file");
+    return readFileSync(fd);
+  } finally {
+    closeSync(fd);
+  }
+}
+
 function verifySkill(dir: string, name: keyof typeof pins) {
   const files = pins[name];
   assert.ok(lstatSync(dir).isDirectory(), "Expected an ordinary skill directory");
   assert.deepEqual(readdirSync(dir).sort(), Object.keys(files).sort(), "Unexpected skill contents");
   for (const [file, digest] of Object.entries(files)) {
     const path = join(dir, file);
-    const stat = lstatSync(path);
-    assert.ok(stat.isFile() && !(stat.mode & 0o111), "Expected a regular non-executable file");
-    const bytes = readFileSync(path);
+    const bytes = readSkillFile(path);
     if (file === "SKILL.md") {
       const header = /^---\n([\s\S]+?)\n---\n/.exec(bytes.toString("utf8"))?.[1];
       assert.ok(header, "Missing frontmatter");
@@ -91,11 +105,18 @@ test("rejects extra scripts and missing attribution", (t) => {
   assert.throws(verify, /Unexpected skill contents/);
 });
 
-test("rejects executable files and symbolic links", (t) => {
+test("rejects executable files and directories in place of text files", (t) => {
   const { file, verify } = fixture(t);
   chmodSync(file, 0o755);
   assert.throws(verify, /regular non-executable/);
   rmSync(file);
-  symlinkSync(fixture(t).file, file);
+  mkdirSync(file);
   assert.throws(verify, /regular non-executable/);
+});
+
+test("refuses to open a symbolic link even when it targets reviewed text", (t) => {
+  const { file, verify } = fixture(t);
+  rmSync(file);
+  symlinkSync(join(process.cwd(), ".agents/skills", quality, "SKILL.md"), file);
+  assert.throws(verify, { code: "ELOOP", syscall: "open" });
 });
