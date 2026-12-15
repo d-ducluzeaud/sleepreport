@@ -10,6 +10,16 @@ npm run verify:expo
 
 `npm run verify` runs `npm run verify:code` followed by mutation tests. `npm run verify:code` runs Oxfmt, Oxlint, strict TypeScript, architecture checks, Knip, unit and integration tests with coverage, and synthetic medical fixture validation. `npm run verify:expo` runs Expo Doctor and exports the iOS, Android and web bundles. Run `npm run format` to apply formatting. Follow the [mobile architecture](architecture.md) and the [official Expo skills](expo-skills.md) for Expo-specific work.
 
+## Type-aware linting
+
+`npm run lint` runs the repository-wide syntax checks, then `npm run lint:typed`. Both treat warnings as failures. The typed pass checks for unhandled promises (including discarded `void` expressions), non-Error rejections, promises in synchronous callbacks, unsafe assignments, calls, arguments, property access and returns, and incomplete switches over unions.
+
+[Oxlint discovers projects by filename](https://oxc.rs/docs/guide/usage/linter/cli#basic-configuration). The root `tsconfig.json` covers Expo source and `test/app`. The `tsconfig.json` files in `scripts` and `test/integration` extend `tsconfig.harness.json` so [typed lint](https://oxc.rs/docs/guide/usage/linter/type-aware) resolves Node types there. Run `node --test test/integration/typed-lint.test.ts` to check diagnostics in all four directories. If you add a directory, check project assignment with `OXC_LOG=debug npm run lint:typed`.
+
+The lockfile pins the development-only `oxlint-tsgolint` backend and its native packages. It uses TypeScript 7 semantics, so `npm run typecheck` still checks both projects with the pinned TypeScript 6 compiler. Root-level `knip.config.ts` remains under syntax lint and strict harness compilation because the nearest project is Expo and excludes it.
+
+The floating-promise rule recognizes `test` from `node:test` because the runner tracks top-level registrations. The same match can include subtests. Always await or return `t.test(...)` so a parent cannot finish before its children.
+
 ## iOS simulator smoke test
 
 Run this check on macOS with Xcode, an iOS Simulator runtime, CocoaPods and Node.js 24. Build from the commit under test in a disposable checkout because Expo prebuild generates native files and can update package metadata. Use a dedicated booted iPhone simulator with synthetic data only. Copy its UUID from `xcrun simctl list devices booted`.

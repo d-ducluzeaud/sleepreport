@@ -3,11 +3,11 @@ import { render, screen } from "@testing-library/react-native";
 import { useColorScheme } from "react-native";
 import { HomeScreen } from "./home-screen";
 
-jest.mock("react-native", () =>
-  Object.defineProperty(Object.create(jest.requireActual("react-native")), "useColorScheme", {
-    value: jest.fn(),
-  }),
-);
+jest.mock("react-native", () => {
+  const mock = { useColorScheme: jest.fn() };
+  Object.setPrototypeOf(mock, jest.requireActual<object>("react-native"));
+  return mock;
+});
 
 test.each([
   ["light", "#152239"],
