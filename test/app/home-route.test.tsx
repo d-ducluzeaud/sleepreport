@@ -19,14 +19,14 @@ test("the home route presents Minuit and keeps the selected period out of the UR
   const press = (name: string) => fireEvent.press(screen.getByRole("button", { name }));
   await press("Explorer ma nuit");
   expect(screen.getByText("Période 2 sur 23")).toBeVisible();
-  expect(screen.getByLabelText("Sommeil profond, 23:36 – 00:17, 41 min")).toBeVisible();
+  expect(screen.getByLabelText("Sommeil profond, 23:36 – 00:17, 41 minutes")).toBeVisible();
   await press("Période précédente");
   expect(screen.getByText("Période 1 sur 23")).toBeVisible();
   await press("Période suivante");
   expect(screen.getByText("Période 2 sur 23")).toBeVisible();
   await fireEvent.press(screen.getByTestId("segment-4", { includeHiddenElements: true }));
-  expect(screen.getByLabelText("Éveil, 01:01 – 01:06, 5 min")).toBeVisible();
-  await press("06:44 – 07:04, Sommeil léger, 20 min");
+  expect(screen.getByLabelText("Éveil, 01:01 – 01:06, 5 minutes")).toBeVisible();
+  await press("06:44 – 07:04, Sommeil léger, 20 minutes");
   expect(screen.getByText("Période 23 sur 23")).toBeVisible();
   expect(screen).toHavePathnameWithParams("/");
   await press("Retour au résumé");

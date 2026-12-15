@@ -5,11 +5,12 @@ import type { phases, periodStyles } from "./phases";
 export type NightWindow = Interval & { readonly timeZone: "Europe/Paris" };
 
 type Recorded = Extract<Summary, { status: "incomplete" | "complete" }>;
+type Duration = { text: string; spoken: string };
 type Period = {
   startMs: number;
   phase: keyof typeof periodStyles;
   range: string;
-  duration: string;
+  duration: Duration;
   weight: number;
 };
 
@@ -18,17 +19,22 @@ export type Night = {
   date: string;
   start: string;
   end: string;
-  phases: Record<keyof typeof phases, string | null>;
   ticks: readonly { label: string; position: number }[];
   periods: readonly [Period, ...Period[]];
 } & (
   | {
       status: "complete";
       total: ReturnType<typeof sleepTotal>;
-      observed: string;
+      observed: Duration;
+      phases: Record<keyof typeof phases, Duration>;
       sleep: { onset: string; wake: string } | null;
     }
-  | { status: "incomplete"; missing: string | null; unknown: string | null }
+  | {
+      status: "incomplete";
+      phases: Record<keyof typeof phases, Duration | null>;
+      missing: Duration | null;
+      unknown: Duration | null;
+    }
 );
 
 const minute = 60_000;
@@ -43,22 +49,33 @@ function parts(ms: number) {
 
 const underMinute = "< 1 min";
 
+function spokenDuration({ hours, minutes }: { hours: string; minutes: string }) {
+  const count = Number(minutes);
+  const minuteLabel = `${count} ${count > 1 ? "minutes" : "minute"}`;
+  if (hours === "0") return minuteLabel;
+  const hourLabel = `${hours} ${hours === "1" ? "heure" : "heures"}`;
+  return count === 0 ? hourLabel : `${hourLabel} ${minuteLabel}`;
+}
+
 function sleepTotal(ms: number) {
   const time = parts(ms);
   if (!time)
     return { text: underMinute, spoken: "Moins d’une minute de sommeil enregistré", parts: null };
   return {
     text: `${time.hours} h ${time.minutes}`,
-    spoken: `${time.hours} heures ${time.minutes} minutes de sommeil enregistré`,
+    spoken: `${spokenDuration(time)} de sommeil enregistré`,
     parts: time,
   };
 }
 
-function duration(ms: number) {
+function duration(ms: number): Duration {
   const time = parts(ms);
-  if (!time) return underMinute;
+  if (!time) return { text: underMinute, spoken: "moins d’une minute" };
   const { hours, minutes } = time;
-  return hours === "0" ? `${Number(minutes)} min` : `${hours} h ${minutes}`;
+  return {
+    text: hours === "0" ? `${Number(minutes)} min` : `${hours} h ${minutes}`,
+    spoken: spokenDuration(time),
+  };
 }
 
 function dates({ startMs, endMs, timeZone }: NightWindow) {
@@ -104,18 +121,16 @@ function prepare(window: NightWindow, night: Recorded): Night {
     .map((instant) => ({ label: clock.format(instant), position: (instant - startMs) / span }))
     .filter(({ position }) => position <= 0.8 && span >= 3 * hour);
 
-  const phaseDuration = (ms: number) =>
-    night.status === "incomplete" && ms === 0 ? null : duration(ms);
+  const phaseTotals = <T>(format: (ms: number) => T) => ({
+    light: format(core),
+    deep: format(deep),
+    rem: format(rem),
+    awake: format(awake),
+  });
   const common = {
     ...dates(window),
     start: clock.format(startMs),
     end: clock.format(endMs),
-    phases: {
-      light: phaseDuration(core),
-      deep: phaseDuration(deep),
-      rem: phaseDuration(rem),
-      awake: phaseDuration(awake),
-    },
     periods: [first, ...rest] as const,
     ticks,
   };
@@ -124,12 +139,14 @@ function prepare(window: NightWindow, night: Recorded): Night {
     return {
       ...common,
       status: night.status,
+      phases: phaseTotals((ms) => (ms === 0 ? null : duration(ms))),
       missing: night.missingMs ? duration(night.missingMs) : null,
       unknown: night.unknownMs ? duration(night.unknownMs) : null,
     };
   return {
     ...common,
     status: night.status,
+    phases: phaseTotals(duration),
     total: sleepTotal(night.asleepMs),
     observed: duration(night.observedMs),
     sleep: night.sleep && {
