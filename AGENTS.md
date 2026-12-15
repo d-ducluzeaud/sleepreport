@@ -26,6 +26,8 @@ Set reasoning effort for each session when the client and model support it. Incr
 | `high`                        | Independent review, ambiguous architecture, complex debugging, or decisions involving security, HealthKit, health data, or CI policy. |
 | Above `high`, where supported | Unusually difficult analysis that requires deeper investigation.                                                                      |
 
+For runtime guards, schemas and parsers at app and Node input boundaries, read [sleepreport-validation](.agents/skills/sleepreport-validation/SKILL.md) and [proposed ADR 0005](docs/adr/0005-runtime-validation.md).
+
 ## Testing Rules
 
 - Use [sleepreport-code-quality](.agents/skills/sleepreport-code-quality/SKILL.md) for external inputs, async failures, sleep stages, time zones and report behavior. Use [react-native-best-practices](.agents/skills/react-native-best-practices/SKILL.md) only for performance investigations. See [scope and provenance](docs/quality-skills.md).
