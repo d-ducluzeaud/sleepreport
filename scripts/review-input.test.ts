@@ -79,6 +79,7 @@ test("integer fields reject fractions even when conversion would round to a safe
     "0.99999999999999999",
     "10000000000000001E-16",
     "9007199254740991.1",
+    "90071992547409911.0e-1",
   ]) {
     assert.throws(() => parseActor(`{"\\u0069d":${raw},"login":"tester"}`), {
       message: "Escalation: invalid data from GitHub publisher.",
