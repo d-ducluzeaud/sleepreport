@@ -9,8 +9,12 @@ import {
   useWindowDimensions,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import logo from "./logo.png";
 import { phases, type Night } from "./night";
+import onsetIcon from "./onset.png";
+import sky from "./sky.jpg";
 import { Timeline } from "./timeline";
+import wakeIcon from "./wake.png";
 
 const messages = {
   loading: "Chargement de la nuit…",
@@ -167,7 +171,7 @@ function Hero({ layout, report }: { layout: Layout; report?: Night }) {
       <Image
         accessible={false}
         testID="night-sky"
-        source={require("./sky.jpg")}
+        source={sky}
         style={{ position: "absolute", width: pageWidth, height, left: 0, top: -14 }}
       />
       <View
@@ -184,11 +188,7 @@ function Hero({ layout, report }: { layout: Layout; report?: Night }) {
         ]}
       >
         <View style={styles.inline}>
-          <Image
-            accessible={false}
-            source={require("./logo.png")}
-            style={{ height: 26, width: 26 }}
-          />
+          <Image accessible={false} source={logo} style={{ height: 26, width: 26 }} />
           <Text accessibilityRole="header" style={styles.title}>
             SleepReport
           </Text>
@@ -238,7 +238,7 @@ function Summary({
           accessibilityLabel={`Endormissement à ${report.onset}`}
           style={[styles.moment, !compact && { flex: 0.54 }]}
         >
-          <Image accessible={false} style={styles.icon} source={require("./onset.png")} />
+          <Image accessible={false} style={styles.icon} source={onsetIcon} />
           <View style={{ flexShrink: 1 }}>
             <Text style={styles.caption}>Endormissement</Text>
             <Text selectable style={styles.clock}>
@@ -254,7 +254,7 @@ function Summary({
             !compact && { flex: 0.46, borderLeftWidth: 1, borderColor: "#fafaff20" },
           ]}
         >
-          <Image accessible={false} style={styles.icon} source={require("./wake.png")} />
+          <Image accessible={false} style={styles.icon} source={wakeIcon} />
           <View style={{ flexShrink: 1 }}>
             <Text style={styles.caption}>Réveil</Text>
             <Text selectable style={styles.clock}>

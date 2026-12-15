@@ -4,11 +4,12 @@ import { SafeAreaInsetsContext } from "react-native-safe-area-context";
 import { useWindowDimensions } from "react-native";
 import { ReportScreen } from "./report-screen";
 
-jest.mock("react-native", () =>
-  Object.defineProperty(Object.create(jest.requireActual("react-native")), "useWindowDimensions", {
-    value: jest.fn(),
-  }),
-);
+jest.mock("react-native", () => {
+  const mock = { useWindowDimensions: jest.fn<typeof useWindowDimensions>() };
+  // Inherit React Native's lazy getters without invoking them.
+  Object.setPrototypeOf(mock, jest.requireActual<object>("react-native"));
+  return mock;
+});
 
 beforeEach(() => {
   jest
