@@ -22,13 +22,23 @@ Review exact npm versions, lockfile changes and full action SHAs against upstrea
 
 ### CodeQL
 
-Use the checked-in [advanced setup](../.github/workflows/codeql.yml) and keep default setup off. Refer to [GitHub’s setup guide](https://docs.github.com/en/code-security/how-tos/find-and-fix-code-vulnerabilities/configure-code-scanning/configuring-advanced-setup-for-code-scanning) when enabling scanning. The two Linux jobs run extended security queries for JavaScript/TypeScript and Actions without installing project packages or building the app. Review `scripts/ios-simulator-heading.swift` separately. Swift needs a separately planned native scan.
+Use the checked-in [advanced setup](../.github/workflows/codeql.yml) and keep default setup off. Refer to [GitHub’s setup guide](https://docs.github.com/en/code-security/how-tos/find-and-fix-code-vulnerabilities/configure-code-scanning/configuring-advanced-setup-for-code-scanning) when enabling scanning. The two Linux jobs run extended security queries for JavaScript/TypeScript and Actions without installing project packages or building the app.
 
 Each job requests only checkout access (`contents: read`) and results upload (`security-events: write`). Keep fork and Dependabot tokens restricted. The [pull request event supports uploads](https://docs.github.com/en/code-security/reference/code-scanning/troubleshoot-analysis-errors/resource-not-accessible) with read-only tokens. Investigate upload failures without supplying secrets, enabling privileged triggers or widening permissions.
 
 Check both categories in code scanning on the first `main` push to establish the comparison baseline. Confirm subsequent PR comparisons, pushes and weekly Wednesday scans (04:37 UTC). Inspect both analyses for the current revision, including alerts even when jobs succeed. A missing, failed or unexpectedly cancelled scan needs investigation and a fresh result. Check event eligibility, Actions logs and upload errors. A superseded PR run needs a successful replacement.
 
 Keep CodeQL advisory during rollout. Preserve **Quality**, dependency audit, secret scan and independent review. The maintainer triages alerts by severity and exposure, records a fix or justified dismissal and confirms resolution on rescan. Follow the [approval policy](security/approval-policy.md) for security findings and invalidate stale reviews before proceeding.
+
+#### Swift helper
+
+The advisory [CodeQL Swift workflow](../.github/workflows/codeql-swift.yml) runs on Wednesdays at 05:23 UTC and on manual dispatch. The weekly run checks unchanged code against updated rules as the pinned tools advance. Keep reviewing Swift changes on PRs. This job has no PR or push trigger and covers only `scripts/ios-simulator-heading.swift`.
+
+A Linux job with no repository permissions checks the exact repository, protected `main` ref, workflow path and matching workflow and event SHAs before requesting macOS. The Mac repeats the check before checking out the event SHA. Keep the workflow and its permissions under owner review. Dispatch only the reviewed definition on `main` since a modified branch workflow can change its own checks.
+
+One Swift scan runs at a time with a 15-minute macOS timeout. The [Intel macOS 26 image](https://github.com/actions/runner-images/blob/main/images/macos/macos-26-Readme.md) uses Xcode 26 and avoids a [Rosetta dependency for traced builds](https://codeql.github.com/docs/codeql-overview/system-requirements/). The [manual build](https://docs.github.com/en/code-security/how-tos/find-and-fix-code-vulnerabilities/manage-your-configuration/codeql-for-compiled-languages) compiles the helper to a temporary object file for [extended security queries](https://codeql.github.com/codeql-query-help/swift/). It never executes the helper, reads screenshots, installs project dependencies, builds the app or uses repository secrets.
+
+After rollout, a maintainer can run `gh workflow run codeql-swift.yml --ref main` to establish the baseline. Verify the SHA, extraction of the helper and upload under `/language:swift` in code scanning. Review alerts even after a successful job. For missing coverage, check the guard, runner and Xcode compatibility, compiler tracing and upload logs before dispatching again. Apply the same triage and approval policy as for Linux scans. Revisit the build scope when adding Swift sources.
 
 ## Commit signing
 
