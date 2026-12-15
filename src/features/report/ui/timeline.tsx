@@ -1,0 +1,138 @@
+import { Pressable, StyleSheet, Text, View } from "react-native";
+import { phases, type Night } from "./night";
+
+type Selection = { index: number; choose: (index: number) => void };
+
+export function Timeline({
+  report,
+  selection,
+  compact,
+}: {
+  report: Night;
+  selection?: Selection;
+  compact: boolean;
+}) {
+  const detailed = selection !== undefined;
+  const labels = detailed && !compact;
+  const ticks = compact ? [] : report.ticks;
+  const pitch = detailed ? 34 : 19;
+  const height = detailed ? 17 : 12;
+  const top = (phase: keyof typeof phases) => (detailed ? 21 : 2) + phases[phase].lane * pitch;
+
+  // The text list and step buttons provide the same selections at full touch size.
+  return (
+    <View
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+      style={{ paddingLeft: labels ? 80 : 0, paddingRight: labels ? 16 : 0 }}
+    >
+      <View
+        style={{
+          height: detailed ? 151 : 71,
+          flexDirection: "row",
+          borderColor: "#95a1cf30",
+          borderLeftWidth: 1,
+          borderRightWidth: 1,
+        }}
+      >
+        {Object.values(phases).map(({ lane, short }) => (
+          <View
+            key={short}
+            style={{
+              position: "absolute",
+              left: 0,
+              right: 0,
+              top: (detailed ? 21 : 2) + lane * pitch,
+              height,
+              backgroundColor: detailed ? "#49659a30" : "#49659a1d",
+              justifyContent: "center",
+            }}
+          >
+            {labels && (
+              <Text style={[styles.tick, { position: "absolute", left: -80 }]}>{short}</Text>
+            )}
+          </View>
+        ))}
+        {ticks.map(({ label, position }) => (
+          <View
+            key={label}
+            style={{
+              position: "absolute",
+              left: `${position * 100}%`,
+              height: "100%",
+              width: 1,
+              backgroundColor: "#95a1cf30",
+            }}
+          />
+        ))}
+        {report.periods.map(({ phase, weight }, index) => {
+          const y = top(phase);
+          const previous = report.periods[index - 1];
+          const color = phases[phase].color;
+          return (
+            <Pressable
+              key={index}
+              testID={`segment-${index}`}
+              accessible={false}
+              focusable={false}
+              disabled={!selection}
+              onPress={() => selection?.choose(index)}
+              style={{ flex: weight }}
+            >
+              {previous && (
+                <View
+                  style={{
+                    position: "absolute",
+                    top: Math.min(y, top(previous.phase)) + height / 2,
+                    height: Math.abs(y - top(previous.phase)),
+                    width: 1.5,
+                    opacity: 0.46,
+                    backgroundColor: color,
+                  }}
+                />
+              )}
+              <View style={{ top: y, height, borderRadius: 4, backgroundColor: color }}>
+                {selection?.index === index && <View style={styles.outline} />}
+              </View>
+            </Pressable>
+          );
+        })}
+      </View>
+      <View
+        style={{
+          flexDirection: "row",
+          justifyContent: "space-between",
+          marginTop: 5,
+          flexWrap: "wrap",
+        }}
+      >
+        <Text style={styles.tick}>{report.start}</Text>
+        {ticks.map(({ label, position }) => (
+          <View
+            key={label}
+            style={{
+              position: "absolute",
+              left: `${position * 100}%`,
+              alignItems: "center",
+              width: 0,
+            }}
+          >
+            <Text style={[styles.tick, { width: 52, textAlign: "center" }]}>{label}</Text>
+          </View>
+        ))}
+        <Text style={styles.tick}>{report.end}</Text>
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  tick: { fontSize: 12, color: "#bac3dc", fontVariant: ["tabular-nums"] },
+  outline: {
+    position: "absolute",
+    inset: -3,
+    borderWidth: 2,
+    borderColor: "white",
+    borderRadius: 7,
+  },
+});
