@@ -46,7 +46,13 @@ const blocking = {
 };
 
 // Resolve all controller commands inside a disposable, offline home. No real Git or agent runs.
-function run(t: TestContext, review: unknown, response = receipt, ledger?: string) {
+function run(
+  t: TestContext,
+  review: unknown,
+  response: typeof receipt | string = receipt,
+  ledger?: string,
+  publisherId = "2",
+) {
   const home = mkdtempSync(join(tmpdir(), "review-"));
   t.after(() => rmSync(home, { recursive: true, force: true }));
   const directory = join(home, ".local/state/sleepreport-review/23");
@@ -76,10 +82,10 @@ ${script}
   stub(
     "gh",
     `case "$2" in
-    user) echo '{"id":2,"login":"tester"}' ;;
+    user) echo '{"id":${publisherId},"login":"tester"}' ;;
     */pulls/23) echo '${JSON.stringify(pr)}' ;;
     */issues/1) echo '${JSON.stringify(issue)}' ;;
-    */reviews) echo '${JSON.stringify(response)}' ;;
+    */reviews) echo '${typeof response === "string" ? response : JSON.stringify(response)}' ;;
     checks) echo '${JSON.stringify(checks)}' ;;
     *) exit 1 ;;
   esac`,
@@ -140,6 +146,8 @@ test("malformed ledgers are preserved and never echoed or reset", (t) => {
     "synthetic-sensitive-input",
     JSON.stringify({ ...revision, attempts: 1, extra: true }),
     JSON.stringify({ ...revision, attempts: 3 }).replace(/}$/, ',"attempts":0}'),
+    JSON.stringify({ ...revision, attempts: 2 }).replace(/2}$/, "2.0000000000000001}"),
+    JSON.stringify({ ...revision, attempts: 0 }).replace(/0}$/, "-1e-999}"),
   ]) {
     const result = run(t, clean, receipt, ledger);
     assert.equal(result.status, 1);
@@ -148,6 +156,27 @@ test("malformed ledgers are preserved and never echoed or reset", (t) => {
     assert.equal(result.state, ledger);
     assert.doesNotMatch(result.events, /clone|codex -a|\/reviews/);
   }
+});
+
+test("a rounded publisher ID stops before touching the ledger or publishing", (t) => {
+  const ledger = JSON.stringify({ ...revision, attempts: 2 }, null, 2);
+  const result = run(t, clean, receipt, ledger, "2.0000000000000001");
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /Escalation: invalid data from GitHub publisher/);
+  assert.equal(result.state, ledger);
+  assert.doesNotMatch(result.events, /clone|codex -a|\/reviews/);
+});
+
+test("a rounded receipt identity stops after POST without charging a correction", (t) => {
+  const ledger = JSON.stringify({ ...revision, attempts: 1 });
+  const response = JSON.stringify(receipt).replace('"id":2', '"id":2.0000000000000001');
+  const result = run(t, blocking, response, ledger);
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /Escalation: invalid data from GitHub review POST/);
+  assert.match(result.events, /\/reviews/);
+  assert.doesNotMatch(result.events, /checkout-index|fixer-output/);
+  assert.equal(result.stdout, "");
+  assert.equal(result.state, ledger);
 });
 
 test("a second verdict cannot override escalation or trigger publication", (t) => {

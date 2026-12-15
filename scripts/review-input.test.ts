@@ -73,6 +73,34 @@ test("publisher identity needs a positive safe ID and a login safe for Git", () 
   ]);
 });
 
+test("integer fields reject fractions even when conversion would round to a safe ID", () => {
+  for (const raw of [
+    "1.0000000000000001",
+    "0.99999999999999999",
+    "10000000000000001E-16",
+    "9007199254740991.1",
+  ]) {
+    assert.throws(() => parseActor(`{"\\u0069d":${raw},"login":"tester"}`), {
+      message: "Escalation: invalid data from GitHub publisher.",
+    });
+  }
+});
+
+test("exact integers accept decimal and exponent notation without altering unrelated metadata", () => {
+  for (const raw of [
+    "1.00",
+    "100e-2",
+    "0.01E+2",
+    "1.00E-0",
+    "0.1000e1",
+    "90071992547409910.00e-1",
+  ]) {
+    const input = `{"\\u0069d":${raw},"login":"tester",
+      "extra":[{"id":2.0000000000000001},-1e-999,0.5],"number":1.0000000000000001}`;
+    assert.deepEqual(parseActor(input), JSON.parse(input));
+  }
+});
+
 test("only the requested open draft and same-repository codex branch can be reviewed", () => {
   const parse = (input: string) => parsePull(input, "23");
   const pr = {
@@ -84,6 +112,10 @@ test("only the requested open draft and same-repository codex branch can be revi
     head: { ref: "codex/Task-2/sub_task", sha: head, repo, extra: true },
   };
   assert.deepEqual(parse(json(pr)), pr);
+  assert.throws(
+    () => parse(json(pr).replace('"number":23', '"number":23.000000000000001')),
+    /invalid data/,
+  );
   const fork = { full_name: "fork/sleepreport" };
   rejects(parse, "GitHub draft PR", [
     { ...pr, number: 24 },
@@ -114,6 +146,10 @@ test("only the requested open draft and same-repository codex branch can be revi
 test("issue requirements preserve nullable and empty bodies but reject PRs and absent fields", () => {
   const parse = (input: string) => parseIssue(input, "1");
   const issue = { number: 1, title: "Task", body: null, extra: 1 };
+  assert.throws(
+    () => parse(json(issue).replace('"number":1', '"number":1.0000000000000001')),
+    /invalid data/,
+  );
   for (const body of [null, "", "Requirements"]) {
     assert.deepEqual(parse(json({ ...issue, body })), { ...issue, body });
   }
@@ -159,6 +195,29 @@ test("every check must be complete, only requested metadata reaches the prompt",
 test("a ledger binds all three revision fields and an integral count up to three", () => {
   const parse = (input: string) => parseState(input, revision);
   const state = { ...revision, attempts: 2 };
+  const raw = (attempts: string) =>
+    json(state).replace('"attempts":2', `"\\u0061ttempts":${attempts}`);
+  for (const attempts of [
+    "2.0000000000000001",
+    "2.9999999999999999",
+    "-1e-999",
+    "9e-999999999999999999999",
+    "0.20000000000000001e+1",
+  ]) {
+    assert.throws(() => parse(raw(attempts)), {
+      message: "Escalation: invalid data from run ledger.",
+    });
+  }
+  for (const attempts of [
+    "0.000",
+    "0e-999999999999999999999",
+    "-0e+999",
+    "2.0",
+    "20E-1",
+    "0.03e2",
+  ]) {
+    assert.equal(parse(raw(attempts)).attempts, Number(attempts));
+  }
   for (const attempts of [0, 1, 2, 3]) {
     assert.deepEqual(parse(json({ ...state, attempts })), { ...state, attempts });
   }
@@ -268,6 +327,14 @@ test("receipt identifies a comment by this publisher, on this PR and exact commi
     extra: 1,
   };
   assert.equal(parse(json(receipt)), url);
+  for (const id of ["2", "3"]) {
+    assert.throws(
+      () => parse(json(receipt).replace(`"id":${id}`, `"\\u0069d":${id}.0000000000000001`)),
+      {
+        message: "Escalation: invalid data from GitHub review POST.",
+      },
+    );
+  }
   assert.throws(() => parse(json({ ...receipt, user: { id: "2" } })), {
     message: "Escalation: invalid data from GitHub review POST.",
   });

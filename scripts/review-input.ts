@@ -58,18 +58,45 @@ function requireUniqueKeys(input: string): void {
   }
 }
 
+// Node 24 supplies the original number token to the reviver. Check only the
+// digits right of the shifted decimal point, without expanding large exponents.
+function hasFraction(token: string): boolean {
+  const [mantissa = "", exponent = "0"] = token.split(/[eE]/);
+  const places = (mantissa.split(".")[1]?.length ?? 0) - Number(exponent);
+  return places > 0 && /[1-9]/.test(mantissa.replace(".", "").slice(-places));
+}
+
 function decoder<T>(source: string, schema: Schema) {
   const valid = ajv.compile<T>(schema);
   return (input: string): T => {
     let value: unknown;
+    const metadata: Array<() => void> = [];
     try {
-      value = JSON.parse(input);
+      value = JSON.parse(
+        input,
+        function (this: Record<string, unknown>, key, item: unknown, context?: { source: string }) {
+          // A fraction can round to an integer, even zero. Make it fail integer
+          // schemas, then restore values allowed as unrelated GitHub metadata.
+          if (
+            typeof item === "number" &&
+            Number.isInteger(item) &&
+            (!context || hasFraction(context.source))
+          ) {
+            metadata.push(() => {
+              this[key] = item;
+            });
+            return NaN;
+          }
+          return item;
+        },
+      );
       requireUniqueKeys(input);
     } catch {
       // SyntaxError messages can include excerpts from the untrusted input.
       throw new Error(`Escalation: invalid JSON from ${source}.`);
     }
     if (!valid(value)) throw new Error(`Escalation: invalid data from ${source}.`);
+    for (const restore of metadata) restore();
     return value;
   };
 }
