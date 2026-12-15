@@ -28,6 +28,7 @@ Set reasoning effort for each session when the client and model support it. Incr
 
 ## Testing Rules
 
+- Use [sleepreport-code-quality](.agents/skills/sleepreport-code-quality/SKILL.md) for external inputs, async failures, sleep stages, time zones and report behavior. Use [react-native-best-practices](.agents/skills/react-native-best-practices/SKILL.md) only for performance investigations. See [scope and provenance](docs/quality-skills.md).
 - Run the tests relevant to each pull request. Record the commands, outcomes, and reasons for any checks you could not run. Attach screenshots when a change affects visible behavior or when they help reviewers verify the result. Use synthetic data and keep private information out of captures.
 - Add colocated behavioral tests for every new or changed decision. Cover the expected behavior, rejection paths, and applicable boundaries. Keep route integration tests outside `src/app/` and use synthetic fixtures for health-related behavior.
 - Keep the coverage and mutation gates passing in `npm run verify`. Add new critical decision modules to the mutation scope with tests that kill the relevant mutants. Review surviving mutants before merging changes to critical logic.
