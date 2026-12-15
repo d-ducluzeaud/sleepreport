@@ -20,6 +20,16 @@ Use extensionless imports for platform modules with a portable default and `.ios
 
 ## Enforcement and next gates
 
+`npm run typecheck` applies strict TypeScript, checked index access and exact optional properties to both the app and the harness. It checks for missing returns, switch fallthrough, missing `override` modifiers, unused locals and parameters, unreachable code and unused labels.
+
+App modules must compile independently and use erasable TypeScript syntax. Prefer `as const` objects to enums. Access keys known only through an index signature with brackets, such as `items["key"]`. With `verbatimModuleSyntax`, use `import type` for type-only dependencies so the import disappears at runtime.
+
+`npm run lint` rejects direct `console` calls under `src/`, including colocated tests. Harness scripts may print diagnostics. Never log health data. Oxlint also checks app and harness code for `eval`, the `Function` constructor, string timers, React raw HTML, `javascript:` URLs and TypeScript suppression directives. The timer and window globals in the lint configuration let Oxlint recognize string timers.
+
+Both codebases require strict equality, `const` for bindings that never change and `let` for reassignment. Consolidate duplicate imports. Throw and reject with `Error` objects. Avoid `__proto__`, dynamic `delete`, the broad `Function` and `{}` types, redundant generic constraints and ambiguous non-null assertions. Oxlint also checks type-only imports and rejects unused disable directives.
+
+These checks catch common patterns. Review aliases, computed URLs and data passed to other logging APIs separately. The integration suite runs the pinned tools on isolated synthetic files without executing the examples.
+
 `npm run architecture:check` uses dependency-cruiser to check resolved and type-only imports. It blocks upward imports, cross-capability imports, private entry points, cycles, direct usage of known native health SDKs outside the platform boundary, Node built-ins in app code and impure model dependencies. Once `src/` exists, it checks iOS, Android and web with their respective extension variants. The graph checks approximate Metro resolution. Expo export checks bundling, and the [iOS simulator smoke test](development.md#ios-simulator-smoke-test) verifies that a native build renders the home screen.
 
 Knip checks unused files, exports and dependencies. Use sibling `*.test.ts` or `*.test.tsx` files for unit and component tests. Keep Expo Router integration tests in `test/app/` because Expo reserves `src/app/` for routes and layouts. Keep tests that exercise the harness end to end in `test/integration/`. Knip includes the colocated tests as entries. During Expo bootstrap, run Expo Doctor and add app-level checks using Expo's Jest setup and React Native Testing Library. When the first native user journey exists, add a simulator or device test for that journey. Keep the existing Node suite for the harness and pure validation code. [Knip Expo support](https://knip.dev/reference/plugins/expo) · [Expo tools](https://docs.expo.dev/develop/tools/) · [Expo unit testing](https://docs.expo.dev/develop/unit-testing/)
