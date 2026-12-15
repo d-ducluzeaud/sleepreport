@@ -28,7 +28,7 @@ test("clears the previous detail immediately and retries a failed read without d
     .mockReturnValueOnce(second.promise);
   const { rerender } = await render(<Report source={ready} />, { wrapper });
   await fireEvent.press(screen.getByRole("button", { name: "Explorer ma nuit" }));
-  expect(screen.getByLabelText("Sommeil léger, 01:30 – 03:30, 1 h 00")).toBeVisible();
+  expect(screen.getByLabelText("Sommeil léger, 01:30 – 03:30, 1 heure")).toBeVisible();
   await rerender(<Report source={{ window, read }} />);
   expect(read).toHaveBeenCalledWith(window);
   expect(screen.getByText("Chargement de la nuit…")).toBeVisible();
@@ -42,7 +42,7 @@ test("clears the previous detail immediately and retries a failed read without d
   expect(read).toHaveBeenCalledTimes(2);
   await act(() => second.resolve(samples));
   expect(screen.getByText("Sommeil enregistré")).toBeVisible();
-  expect(screen.getByLabelText("Sommeil léger, 1 h 00")).toBeVisible();
+  expect(screen.getByLabelText("Sommeil léger, 1 heure")).toBeVisible();
 });
 
 test.each(["resolve", "reject"] as const)(
@@ -58,7 +58,7 @@ test.each(["resolve", "reject"] as const)(
       if (outcome === "resolve") pending.resolve([]);
       else pending.reject(new Error("synthetic-secret"));
     });
-    expect(screen.getByLabelText("Sommeil léger, 1 h 00")).toBeVisible();
+    expect(screen.getByLabelText("Sommeil léger, 1 heure")).toBeVisible();
     expect(screen.queryByText("Aucune donnée pour cette nuit")).toBeNull();
     expect(screen.queryByText("Impossible de charger la nuit")).toBeNull();
   },

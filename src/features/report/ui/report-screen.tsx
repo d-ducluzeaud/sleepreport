@@ -149,7 +149,7 @@ function NightView({ report, layout, bottom }: { report: Night; layout: Layout; 
                     <View
                       key={key}
                       accessible
-                      accessibilityLabel={`${phases[key].label}, ${report.phases[key]}`}
+                      accessibilityLabel={`${phases[key].label}, ${report.phases[key].spoken}`}
                       style={[styles.row, { minHeight: 36 }]}
                     >
                       <View style={styles.inline}>
@@ -159,7 +159,7 @@ function NightView({ report, layout, bottom }: { report: Night; layout: Layout; 
                         </Text>
                       </View>
                       <Text selectable style={styles.bold}>
-                        {report.phases[key]}
+                        {report.phases[key].text}
                       </Text>
                     </View>
                   ),
@@ -238,10 +238,9 @@ function Hero({ layout, report }: { layout: Layout; report?: Night }) {
             {report.title}
           </Text>
           {report.status === "complete" && (
-            <>
+            <View accessible accessibilityLabel={report.total.spoken}>
               <Text
                 selectable
-                accessibilityLabel={report.total.spoken}
                 style={[
                   styles.time,
                   { fontSize: compact ? 42 : size, letterSpacing: compact ? -1 : -4 },
@@ -263,7 +262,7 @@ function Hero({ layout, report }: { layout: Layout; report?: Night }) {
               <Text selectable style={[styles.bold, { marginBottom: 16 }]}>
                 Sommeil enregistré
               </Text>
-            </>
+            </View>
           )}
         </View>
       )}
@@ -287,13 +286,21 @@ function Summary({
           Nuit incomplète
         </Text>
         {report.missing && (
-          <Text selectable style={styles.body}>
-            Durée sans données : {report.missing}
+          <Text
+            selectable
+            accessibilityLabel={`Durée sans données, ${report.missing.spoken}`}
+            style={styles.body}
+          >
+            Durée sans données : {report.missing.text}
           </Text>
         )}
         {report.unknown && (
-          <Text selectable style={styles.body}>
-            Phase inconnue : {report.unknown}
+          <Text
+            selectable
+            accessibilityLabel={`Phase inconnue, ${report.unknown.spoken}`}
+            style={styles.body}
+          >
+            Phase inconnue : {report.unknown.text}
           </Text>
         )}
         <Text style={styles.caption}>Heures d’endormissement et de réveil inconnues</Text>
@@ -338,14 +345,16 @@ function Summary({
         <Text style={[styles.bold, { textAlign: "center" }]}>Aucun sommeil enregistré</Text>
       )}
       <View style={styles.totals}>
-        <View style={styles.inline}>
+        <View
+          accessible
+          accessibilityLabel={
+            detail ? report.total.spoken : `Nuit observée, ${report.observed.spoken}`
+          }
+          style={styles.inline}
+        >
           <Text style={styles.caption}>{detail ? "Sommeil" : "Nuit observée"}</Text>
-          <Text
-            selectable
-            accessibilityLabel={detail ? report.total.spoken : undefined}
-            style={styles.total}
-          >
-            {detail ? report.total.text : report.observed}
+          <Text selectable style={styles.total}>
+            {detail ? report.total.text : report.observed.text}
           </Text>
         </View>
         <View
@@ -357,10 +366,14 @@ function Summary({
             backgroundColor: "#a0aec9",
           }}
         />
-        <View style={styles.inline}>
+        <View
+          accessible
+          accessibilityLabel={`Temps d’éveil, ${report.phases.awake.spoken}`}
+          style={styles.inline}
+        >
           <Text style={styles.caption}>Éveil</Text>
           <Text selectable style={styles.total}>
-            {report.phases.awake}
+            {report.phases.awake.text}
           </Text>
         </View>
       </View>
@@ -370,6 +383,10 @@ function Summary({
 
 function Dot({ color }: { color: string }) {
   return <View style={{ width: 10, height: 10, borderRadius: 4, backgroundColor: color }} />;
+}
+
+function periodLabel(period: Night["periods"][number]) {
+  return `${periodStyles[period.phase].label}, ${period.range}, ${period.duration.spoken}`;
 }
 
 function Details({
@@ -389,7 +406,7 @@ function Details({
     if (!selected) return;
     setIndex(next);
     AccessibilityInfo.announceForAccessibility(
-      `Période ${next + 1} sur ${report.periods.length}, ${periodStyles[selected.phase].label}, ${selected.range}, ${selected.duration}`,
+      `Période ${next + 1} sur ${report.periods.length}, ${periodLabel(selected)}`,
     );
   }
   const last = report.periods.length - 1;
@@ -403,7 +420,7 @@ function Details({
       <View
         accessible
         accessibilityLiveRegion="polite"
-        accessibilityLabel={`${phase.label}, ${period.range}, ${period.duration}`}
+        accessibilityLabel={periodLabel(period)}
         onLayout={(event) => {
           cardY.current = event.nativeEvent.layout.y;
         }}
@@ -421,7 +438,7 @@ function Details({
           </Text>
         </View>
         <Text selectable style={[styles.bold, { fontSize: 24 }]}>
-          {period.duration}
+          {period.duration.text}
         </Text>
       </View>
       <View style={[styles.row, { marginTop: 13 }]}>
@@ -450,7 +467,7 @@ function Details({
           <Pressable
             key={startMs}
             accessibilityRole="button"
-            accessibilityLabel={`${range}, ${label}, ${duration}`}
+            accessibilityLabel={`${range}, ${label}, ${duration.spoken}`}
             accessibilityState={{ selected }}
             onPress={() => {
               choose(i);
@@ -461,7 +478,9 @@ function Details({
             <Dot color={color} />
             <Text style={styles.muted}>{range}</Text>
             <Text style={[styles.item, selected && { color }]}>{short}</Text>
-            <Text style={[styles.item, { marginLeft: "auto", fontWeight: "600" }]}>{duration}</Text>
+            <Text style={[styles.item, { marginLeft: "auto", fontWeight: "600" }]}>
+              {duration.text}
+            </Text>
           </Pressable>
         );
       })}

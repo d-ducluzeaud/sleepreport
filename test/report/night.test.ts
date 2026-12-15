@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { summarizeNight } from "../../src/features/report/model/night.ts";
 import { presentNight } from "../../src/features/report/ui/night.ts";
 import { cases } from "./night-cases.ts";
-import { tickCases } from "./presentation-cases.ts";
+import { sleepCases, tickCases } from "./presentation-cases.ts";
 
 for (const { name, window, samples, expected } of cases) {
   test(name, () => assert.deepEqual(summarizeNight(window, samples), expected));
@@ -18,11 +18,11 @@ function windowAt(minutes: number, start = startMs) {
 test("complete Paris presentation keeps the timeline, stage totals and sleep bounds distinct", () => {
   const window = windowAt(472);
   const stages = [
-    ["awake", 0, 1, "23:12 – 23:13", "1 min"],
-    ["core", 1, 248, "23:13 – 03:20", "4 h 07"],
-    ["deep", 248, 354, "03:20 – 05:06", "1 h 46"],
-    ["rem", 354, 449, "05:06 – 06:41", "1 h 35"],
-    ["awake", 449, 472, "06:41 – 07:04", "23 min"],
+    ["awake", 0, 1, "23:12 – 23:13", { text: "1 min", spoken: "1 minute" }],
+    ["core", 1, 248, "23:13 – 03:20", { text: "4 h 07", spoken: "4 heures 7 minutes" }],
+    ["deep", 248, 354, "03:20 – 05:06", { text: "1 h 46", spoken: "1 heure 46 minutes" }],
+    ["rem", 354, 449, "05:06 – 06:41", { text: "1 h 35", spoken: "1 heure 35 minutes" }],
+    ["awake", 449, 472, "06:41 – 07:04", { text: "23 min", spoken: "23 minutes" }],
   ] as const;
   const samples = stages.map(([stage, start, end]) => ({
     stage,
@@ -42,9 +42,14 @@ test("complete Paris presentation keeps the timeline, stage totals and sleep bou
         spoken: "7 heures 28 minutes de sommeil enregistré",
         parts: { hours: "7", minutes: "28" },
       },
-      observed: "7 h 52",
+      observed: { text: "7 h 52", spoken: "7 heures 52 minutes" },
       sleep: { onset: "23:13", wake: "06:41" },
-      phases: { light: "4 h 07", deep: "1 h 46", rem: "1 h 35", awake: "24 min" },
+      phases: {
+        light: { text: "4 h 07", spoken: "4 heures 7 minutes" },
+        deep: { text: "1 h 46", spoken: "1 heure 46 minutes" },
+        rem: { text: "1 h 35", spoken: "1 heure 35 minutes" },
+        awake: { text: "24 min", spoken: "24 minutes" },
+      },
       ticks: [
         { label: "02:00", position: 168 / 472 },
         { label: "05:00", position: 348 / 472 },
@@ -74,9 +79,14 @@ test("incomplete reports never turn missing or unknown durations into wakefulnes
       date: "12 décembre 2026 · Paris",
       start: "23:12",
       end: "23:42",
-      unknown: "10 min",
-      missing: "10 min",
-      phases: { light: null, deep: null, rem: null, awake: "10 min" },
+      unknown: { text: "10 min", spoken: "10 minutes" },
+      missing: { text: "10 min", spoken: "10 minutes" },
+      phases: {
+        light: null,
+        deep: null,
+        rem: null,
+        awake: { text: "10 min", spoken: "10 minutes" },
+      },
       ticks: [],
       periods: [
         {
@@ -84,21 +94,21 @@ test("incomplete reports never turn missing or unknown durations into wakefulnes
           phase: "awake",
           weight: 10 * minute,
           range: "23:12 – 23:22",
-          duration: "10 min",
+          duration: { text: "10 min", spoken: "10 minutes" },
         },
         {
           startMs: startMs + 10 * minute,
           phase: "missing",
           weight: 10 * minute,
           range: "23:22 – 23:32",
-          duration: "10 min",
+          duration: { text: "10 min", spoken: "10 minutes" },
         },
         {
           startMs: startMs + 20 * minute,
           phase: "unknown",
           weight: 10 * minute,
           range: "23:32 – 23:42",
-          duration: "10 min",
+          duration: { text: "10 min", spoken: "10 minutes" },
         },
       ],
     },
@@ -133,8 +143,8 @@ for (const [start, minutes, title, date] of [
     assert.equal(state.report.title, title);
     assert.equal(state.report.date, date);
     assert.equal(state.report.sleep, null);
-    assert.equal(state.report.phases.light, "0 min");
-    assert.equal(state.report.phases.awake, `${minutes / 60} h 00`);
+    assert.deepEqual(state.report.phases.light, { text: "0 min", spoken: "0 minute" });
+    assert.equal(state.report.phases.awake.text, `${minutes / 60} h 00`);
     if (minutes === 180) assert.deepEqual(state.report.ticks, [{ label: "02:00", position: 0.5 }]);
   });
 }
@@ -155,19 +165,14 @@ test("a one-millisecond gap still has an explicit non-zero label", () => {
   const state = presentNight(window, summary);
   assert.equal(state.status, "ready");
   assert.equal(state.report.status, "incomplete");
-  assert.equal(state.report.missing, "< 1 min");
+  assert.deepEqual(state.report.missing, { text: "< 1 min", spoken: "moins d’une minute" });
   assert.equal(state.report.unknown, null);
   assert.throws(() => presentNight(window, { ...summary, periods: [] }), /Missing observation/);
 });
 
-for (const [asleepMs, text, spoken] of [
-  [0, "0 h 00", "0 heures 00 minutes"],
-  [1, "< 1 min", "Moins d’une minute"],
-  [59_999, "< 1 min", "Moins d’une minute"],
-  [60_000, "0 h 01", "0 heures 01 minutes"],
-] as const) {
+for (const [asleepMs, text, spoken] of sleepCases) {
   test(`formats ${asleepMs} ms of sleep in a complete night`, () => {
-    const window = windowAt(2);
+    const window = windowAt(123);
     const endMs = startMs + asleepMs;
     const samples = [{ startMs: endMs, endMs: window.endMs, stage: "awake" }];
     if (asleepMs) samples.unshift({ startMs, endMs, stage: "deep" });

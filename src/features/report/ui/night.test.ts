@@ -1,11 +1,22 @@
 import { expect, test } from "@jest/globals";
-import { tickCases } from "../../../../test/report/presentation-cases";
+import { sleepCases, tickCases } from "../../../../test/report/presentation-cases";
 import { summarizeNight } from "../model/night";
 import { presentNight } from "./night";
 
 const startMs = Date.parse("2026-12-13T00:00:00Z");
 const minute = 60_000;
 const window = { startMs, endMs: startMs + minute, timeZone: "Europe/Paris" } as const;
+
+test.each(sleepCases)("formats %i ms of recorded sleep", (asleepMs, text, spoken) => {
+  const endMs = startMs + asleepMs;
+  const span = { ...window, endMs: endMs + minute };
+  const observations = [{ startMs: endMs, endMs: span.endMs, stage: "awake" }];
+  if (asleepMs) observations.unshift({ startMs, endMs, stage: "deep" });
+  expect(presentNight(span, summarizeNight(span, observations))).toMatchObject({
+    status: "ready",
+    report: { status: "complete", total: { text, spoken: `${spoken} de sommeil enregistré` } },
+  });
+});
 
 test.each(tickCases)("places interior labels for $minutes minutes", ({ minutes, expected }) => {
   const span = { ...window, endMs: startMs + minutes * minute };
@@ -19,12 +30,16 @@ test("distinguishes a sub-minute gap from a fully observed unknown phase", () =>
   const summary = summarizeNight(window, [{ ...window, endMs: window.endMs - 1, stage: "deep" }]);
   expect(presentNight(window, summary)).toMatchObject({
     status: "ready",
-    report: { status: "incomplete", missing: "< 1 min", unknown: null },
+    report: {
+      status: "incomplete",
+      missing: { text: "< 1 min", spoken: "moins d’une minute" },
+      unknown: null,
+    },
   });
   const unknown = summarizeNight(window, [{ ...window, stage: "unspecified" }]);
   expect(presentNight(window, unknown)).toMatchObject({
     status: "ready",
-    report: { status: "incomplete", missing: null, unknown: "1 min" },
+    report: { status: "incomplete", missing: null, unknown: { text: "1 min", spoken: "1 minute" } },
   });
 });
 

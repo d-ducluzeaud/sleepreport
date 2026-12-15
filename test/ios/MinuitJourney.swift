@@ -32,25 +32,27 @@ final class MinuitJourney: XCTestCase {
     func testReport() {
         continueAfterFailure = false
         app.launch()
-        expect("Sommeil enregistré")
+        expect("7 heures 28 minutes de sommeil enregistré")
         expect("Données simulées")
         expect("Nuit du 12 au 13 décembre")
-        expect("7 heures 28 minutes de sommeil enregistré")
+        expect("SleepReport")
         expect("Endormissement à 23:12")
         expect("Réveil à 07:04")
-        expect("7 h 52")
-        expect("24 min")
+        expect("Nuit observée, 7 heures 52 minutes")
+        expect("Temps d’éveil, 24 minutes")
         capture("overview")
         let explore = app.buttons["Explorer ma nuit"]
         reveal(explore)
-        for label in ["Sommeil léger, 4 h 07", "Sommeil profond, 1 h 46",
-                      "Sommeil paradoxal, 1 h 35", "Éveil, 24 min"] {
+        for label in ["Sommeil léger, 4 heures 7 minutes", "Sommeil profond, 1 heure 46 minutes",
+                      "Sommeil paradoxal, 1 heure 35 minutes", "Éveil, 24 minutes"] {
             expect(label)
         }
         capture("phases")
         explore.tap()
         expect("Données simulées")
-        expect("Sommeil profond, 23:36 – 00:17, 41 min")
+        expect("7 heures 28 minutes de sommeil enregistré")
+        expect("Temps d’éveil, 24 minutes")
+        expect("Sommeil profond, 23:36 – 00:17, 41 minutes")
         expect("Période 2 sur 23")
         capture("detail")
 
@@ -65,17 +67,17 @@ final class MinuitJourney: XCTestCase {
             expect("Période \(index) sur 23")
         }
         XCTAssertFalse(next.isEnabled)
-        expect("Sommeil léger, 06:44 – 07:04, 20 min")
-        let row = app.buttons["01:01 – 01:06, Éveil, 5 min"]
+        expect("Sommeil léger, 06:44 – 07:04, 20 minutes")
+        let row = app.buttons["01:01 – 01:06, Éveil, 5 minutes"]
         reveal(row)
         row.tap()
-        expect("Éveil, 01:01 – 01:06, 5 min")
+        expect("Éveil, 01:01 – 01:06, 5 minutes")
         expect("Période 5 sur 23")
         capture("selection")
         let back = app.buttons["Retour au résumé"]
         reveal(back, up: false)
         back.tap()
-        expect("Sommeil enregistré")
+        expect("Nuit observée, 7 heures 52 minutes")
         let graph = app.buttons["Explorer la chronologie de 23:12 à 07:04"]
         reveal(graph)
         graph.tap()
@@ -85,14 +87,14 @@ final class MinuitJourney: XCTestCase {
         app.coordinate(withNormalizedOffset: .zero)
             .withOffset(CGVector(dx: app.frame.width * 0.48, dy: chart.maxY + 120)).tap()
         expect("Période 7 sur 23")
-        expect("Sommeil profond, 01:33 – 02:07, 34 min")
+        expect("Sommeil profond, 01:33 – 02:07, 34 minutes")
         back.tap()
-        expect("Sommeil enregistré")
+        expect("Nuit observée, 7 heures 52 minutes")
     }
     func testLargeText() {
         continueAfterFailure = false
         app.launch()
-        expect("Sommeil enregistré")
+        expect("7 heures 28 minutes de sommeil enregistré")
         expect("Données simulées")
         capture("large-summary")
         app.swipeUp()
@@ -112,6 +114,7 @@ final class MinuitJourney: XCTestCase {
         let back = app.buttons["Retour au résumé"]
         reveal(back, up: false)
         back.tap()
-        expect("Sommeil enregistré")
+        expect("SleepReport")
+        expect("7 heures 28 minutes de sommeil enregistré")
     }
 }
