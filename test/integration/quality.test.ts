@@ -150,11 +150,17 @@ test("Oxlint reports unused disable directives as errors", (t) => {
 
   const result = run("oxlint", "--format", "json", ".");
   assert.equal(result.status, 1, result.stdout + result.stderr);
-  const { diagnostics } = JSON.parse(result.stdout);
-  assert.equal(diagnostics.length, 1);
-  assert.equal(diagnostics[0].filename, "src/disable.ts");
-  assert.equal(diagnostics[0].severity, "error");
-  assert.match(diagnostics[0].message, /^Unused oxlint-disable directive/);
+  const report: unknown = JSON.parse(result.stdout);
+  assert.ok(report && typeof report === "object" && "diagnostics" in report);
+  assert.ok(Array.isArray(report.diagnostics));
+  assert.equal(report.diagnostics.length, 1);
+  const diagnostic: unknown = report.diagnostics[0];
+  assert.ok(diagnostic && typeof diagnostic === "object");
+  assert.ok("filename" in diagnostic && "severity" in diagnostic && "message" in diagnostic);
+  assert.equal(diagnostic.filename, "src/disable.ts");
+  assert.equal(diagnostic.severity, "error");
+  assert.ok(typeof diagnostic.message === "string");
+  assert.match(diagnostic.message, /^Unused oxlint-disable directive/);
 });
 
 const appCases = [
@@ -210,7 +216,8 @@ for (const config of ["tsconfig.json", "tsconfig.harness.json"]) {
     if (config === "tsconfig.json") {
       const shown = run("tsc", "--showConfig");
       assert.equal(shown.status, 0, shown.stdout + shown.stderr);
-      assert.equal(JSON.parse(shown.stdout).compilerOptions.isolatedModules, true);
+      const configReport: unknown = JSON.parse(shown.stdout);
+      assert.partialDeepStrictEqual(configReport, { compilerOptions: { isolatedModules: true } });
     }
     for (const [name, code] of cases) {
       assert.match(
