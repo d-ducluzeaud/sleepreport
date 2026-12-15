@@ -2,29 +2,28 @@ import assert from "node:assert/strict";
 import { spawnSync, type SpawnSyncReturns } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { parse } from "yaml";
-
-type Step = { run?: string; uses?: string };
-type PilotWorkflow = {
-  jobs: Record<string, { steps: Step[] }>;
-};
+import { parseDocument, type Document } from "yaml";
 
 const workflowSource = readFileSync(
   new URL("../../.github/workflows/ios-simulator-pilot.yml", import.meta.url),
   "utf8",
 );
-const workflow: PilotWorkflow = parse(workflowSource);
+const workflow = parseDocument(workflowSource);
 
-function assertPilotWorkflow(workflow: PilotWorkflow): void {
-  const job = workflow.jobs.smoke;
-  assert.ok(job);
-  const [guard, checkout, setupNode] = job.steps;
-  assert.ok(guard?.run && checkout && setupNode);
-  assert.match(checkout.uses ?? "", /^actions\/checkout@[0-9a-f]{40}$/u);
-  assert.match(setupNode.uses ?? "", /^actions\/setup-node@[0-9a-f]{40}$/u);
+function assertPilotWorkflow(workflow: Document): string {
+  assert.deepEqual(workflow.errors, []);
+  const steps = ["jobs", "smoke", "steps"];
+  const guard = workflow.getIn([...steps, 0, "run"]);
+  const checkout = workflow.getIn([...steps, 1, "uses"]);
+  const setupNode = workflow.getIn([...steps, 2, "uses"]);
+  assert.ok(typeof guard === "string" && guard.length > 0);
+  assert.ok(typeof checkout === "string" && typeof setupNode === "string");
+  assert.match(checkout, /^actions\/checkout@[0-9a-f]{40}$/u);
+  assert.match(setupNode, /^actions\/setup-node@[0-9a-f]{40}$/u);
 
   // The whole configuration constrains inherited shell settings and step failure handling.
-  assert.deepEqual(workflow, {
+  const config: unknown = workflow.toJS();
+  assert.deepEqual(config, {
     name: "iOS Simulator Pilot",
     on: "workflow_dispatch",
     permissions: {},
@@ -36,10 +35,10 @@ function assertPilotWorkflow(workflow: PilotWorkflow): void {
         "timeout-minutes": 30,
         permissions: { contents: "read" },
         steps: [
-          { name: "Require exact protected main", shell: "bash", run: guard.run },
-          { uses: checkout.uses, with: { ref: "${{ github.sha }}", "persist-credentials": false } },
+          { name: "Require exact protected main", shell: "bash", run: guard },
+          { uses: checkout, with: { ref: "${{ github.sha }}", "persist-credentials": false } },
           {
-            uses: setupNode.uses,
+            uses: setupNode,
             with: { "node-version-file": ".node-version", "package-manager-cache": false },
           },
           {
@@ -52,6 +51,7 @@ function assertPilotWorkflow(workflow: PilotWorkflow): void {
       },
     },
   });
+  return guard;
 }
 
 test("runs the mandatory guard before the sole checkout of the manual protected-main workflow", () => {
@@ -59,7 +59,7 @@ test("runs the mandatory guard before the sole checkout of the manual protected-
 });
 
 test("rejects an additional checkout with an override even when its YAML keys are quoted", () => {
-  const changed: PilotWorkflow = parse(
+  const changed = parseDocument(
     workflowSource +
       `\n      - "uses": "actions/checkout@${"a".repeat(40)}"\n        "if": always()\n`,
   );
@@ -67,8 +67,8 @@ test("rejects an additional checkout with an override even when its YAML keys ar
 });
 
 test("rejects shell startup overrides inherited by the guard", () => {
-  const workflowEnv: PilotWorkflow = parse("env:\n  BASH_ENV: ./startup.sh\n" + workflowSource);
-  const jobEnv: PilotWorkflow = parse(
+  const workflowEnv = parseDocument("env:\n  BASH_ENV: ./startup.sh\n" + workflowSource);
+  const jobEnv = parseDocument(
     workflowSource.replace("  smoke:\n", "  smoke:\n    env:\n      BASH_ENV: ./startup.sh\n"),
   );
   assert.throws(() => assertPilotWorkflow(workflowEnv), assert.AssertionError);
@@ -76,8 +76,7 @@ test("rejects shell startup overrides inherited by the guard", () => {
 });
 
 test("rejects a foreign repository, a different or unprotected ref, and a mismatched workflow SHA before checkout", () => {
-  const guardScript = workflow.jobs.smoke?.steps[0]?.run;
-  assert.ok(guardScript);
+  const guardScript = assertPilotWorkflow(workflow);
   const sha = "a".repeat(64);
   const baseline = {
     GITHUB_REPOSITORY: "d-ducluzeaud/sleepreport",
