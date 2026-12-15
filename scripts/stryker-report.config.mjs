@@ -1,0 +1,14 @@
+import common from "../stryker.config.json" with { type: "json" };
+
+export default {
+  ...common,
+  commandRunner: { command: "node test/report/night.test.ts" },
+  mutate: ["src/features/report/model/night.ts"],
+  ignorePatterns: [
+    "**",
+    "!src/features/report/model/night.ts",
+    "!test/report/*.ts",
+    "!package.json",
+  ],
+  jsonReporter: { fileName: "coverage/mutation/report.json" },
+};
