@@ -181,9 +181,9 @@ The weekly npm Dependabot job monitors both lockfiles. Review compiler and platf
 
 Each Stryker suite must pass its baseline tests and score at least 85%. Check `mutation.json`, `report.json` and `review-input.json` under `coverage/mutation/` for surviving mutants. Expand the configured scope and runner as new critical decisions are introduced. A surviving mutation that changes a security or medical validation decision needs a regression test before merge.
 
-CI runs the two **Mutation tests** groups in parallel alongside **Verification**, which runs `npm run verify:code`, `npm run verify:expo`, the Expo skills check and actionlint. Each group has ten minutes. If one group fails, the other continues. Compare each group's duration with the previous combined job and check the elapsed time until **Quality** completes. Both groups install dependencies, so total runner time can increase even if the wait is shorter.
+CI runs **Mutation tests (harness)** and **Mutation tests (report-review-input)** as independent jobs in parallel with **Verification**. Verification runs `npm run verify:code`, `npm run verify:expo`, the Expo skills check and actionlint. Each group has ten minutes. If one group fails, the other continues. Compare each group's duration with the previous combined job and check the elapsed time until **Quality** completes. Both groups install dependencies, so total runner time can increase even if the wait is shorter.
 
-The required **Quality** check passes only when **Verification** and both mutation groups succeed. Inspect the individual jobs for failures, timeouts, skips or cancellations. **Dependency audit** and **Secret scan** run independently and require separate evidence during the [manual rollout](github-settings.md).
+The required **Quality** check reads each of the three job results separately. All three must report `success`. A missing result, failure, timeout, skip or cancellation blocks the check. Inspect the individual jobs to find the cause. **Dependency audit** and **Secret scan** run independently and require separate evidence during the [manual rollout](github-settings.md).
 
 ## Start from a GitHub issue
 

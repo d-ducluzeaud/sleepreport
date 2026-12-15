@@ -42,14 +42,10 @@ jobs:
           tar -xzf "$scanner/actionlint.tar.gz" -C "$scanner" actionlint
           "$scanner/actionlint"
 
-  mutation:
-    name: Mutation tests (${{ matrix.group }})
+  mutation-harness:
+    name: Mutation tests (harness)
     runs-on: ubuntu-24.04
     timeout-minutes: 10
-    strategy:
-      fail-fast: false
-      matrix:
-        group: [harness, report-review-input]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -59,11 +55,26 @@ jobs:
           node-version-file: .node-version
           package-manager-cache: false
       - run: npm ci --ignore-scripts --no-audit
-      - run: npm run test:mutation:${{ matrix.group }}
+      - run: npm run test:mutation:harness
+
+  mutation-report-review-input:
+    name: Mutation tests (report-review-input)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+      - run: npm ci --ignore-scripts --no-audit
+      - run: npm run test:mutation:report-review-input
 
   quality:
     name: Quality
-    needs: [verification, mutation]
+    needs: [verification, mutation-harness, mutation-report-review-input]
     if: ${{ always() }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -72,10 +83,14 @@ jobs:
       - name: Require verification and all mutation groups to pass
         env:
           VERIFICATION_RESULT: ${{ needs.verification.result }}
-          MUTATION_RESULT: ${{ needs.mutation.result }}
+          HARNESS_RESULT: ${{ needs.mutation-harness.result }}
+          REPORT_REVIEW_INPUT_RESULT: ${{ needs.mutation-report-review-input.result }}
         run: |
-          printf 'Verification=%s Mutation=%s\n' "$VERIFICATION_RESULT" "$MUTATION_RESULT"
-          [[ "$VERIFICATION_RESULT" == success && "$MUTATION_RESULT" == success ]]
+          printf 'Verification=%s Harness=%s ReportReviewInput=%s\n' \
+            "$VERIFICATION_RESULT" "$HARNESS_RESULT" "$REPORT_REVIEW_INPUT_RESULT"
+          [[ "$VERIFICATION_RESULT" == success &&
+             "$HARNESS_RESULT" == success &&
+             "$REPORT_REVIEW_INPUT_RESULT" == success ]]
 
   dependency:
     name: Dependency audit

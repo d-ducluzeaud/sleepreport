@@ -34,29 +34,30 @@ test("CI runs both mandatory mutation groups independently with ten minutes each
   assert.ok(typeof checkout === "string" && typeof setup === "string");
   assert.match(checkout, /^actions\/checkout@[0-9a-f]{40}$/u);
   assert.match(setup, /^actions\/setup-node@[0-9a-f]{40}$/u);
-  assert.deepEqual(job("mutation"), {
-    name: "Mutation tests (${{ matrix.group }})",
-    "runs-on": "ubuntu-24.04",
-    "timeout-minutes": 10,
-    strategy: { "fail-fast": false, matrix: { group: groups } },
-    steps: [
-      { uses: checkout, with: { "persist-credentials": false } },
-      {
-        uses: setup,
-        with: { "node-version-file": ".node-version", "package-manager-cache": false },
-      },
-      { run: "npm ci --ignore-scripts --no-audit" },
-      { run: "npm run test:mutation:${{ matrix.group }}" },
-    ],
-  });
+  for (const group of groups) {
+    assert.deepEqual(job(`mutation-${group}`), {
+      name: `Mutation tests (${group})`,
+      "runs-on": "ubuntu-24.04",
+      "timeout-minutes": 10,
+      steps: [
+        { uses: checkout, with: { "persist-credentials": false } },
+        {
+          uses: setup,
+          with: { "node-version-file": ".node-version", "package-manager-cache": false },
+        },
+        { run: "npm ci --ignore-scripts --no-audit" },
+        { run: `npm run test:mutation:${group}` },
+      ],
+    });
+  }
 });
 
-test("Quality requires success from verification and the whole mutation matrix", () => {
+test("Quality checks verification and both mutation jobs separately", () => {
   const run = workflow.getIn(["jobs", "quality", "steps", 0, "run"]);
   assert.ok(typeof run === "string");
   assert.deepEqual(job("quality"), {
     name: "Quality",
-    needs: ["verification", "mutation"],
+    needs: ["verification", "mutation-harness", "mutation-report-review-input"],
     if: "${{ always() }}",
     "runs-on": "ubuntu-24.04",
     "timeout-minutes": 5,
@@ -66,23 +67,35 @@ test("Quality requires success from verification and the whole mutation matrix",
         name: "Require verification and all mutation groups to pass",
         env: {
           VERIFICATION_RESULT: "${{ needs.verification.result }}",
-          MUTATION_RESULT: "${{ needs.mutation.result }}",
+          HARNESS_RESULT: "${{ needs.mutation-harness.result }}",
+          REPORT_REVIEW_INPUT_RESULT: "${{ needs.mutation-report-review-input.result }}",
         },
         run,
       },
     ],
   });
+});
 
+test("Quality passes only when all three results are successful", () => {
+  const run = workflow.getIn(["jobs", "quality", "steps", 0, "run"]);
+  assert.ok(typeof run === "string");
   const results = ["success", "failure", "cancelled", "skipped", "", undefined];
   for (const verification of results) {
-    for (const mutation of results) {
-      const result: SpawnSyncReturns<Buffer> = spawnSync("bash", ["-e", "-c", run], {
-        env: { VERIFICATION_RESULT: verification, MUTATION_RESULT: mutation },
-        timeout: 5000,
-      });
-      if (result.error) throw result.error;
-      const expected = verification === "success" && mutation === "success" ? 0 : 1;
-      assert.equal(result.status, expected, `verification=${verification} mutation=${mutation}`);
+    for (const harness of results) {
+      for (const reportReviewInput of results) {
+        const result: SpawnSyncReturns<Buffer> = spawnSync("bash", ["-e", "-c", run], {
+          env: {
+            VERIFICATION_RESULT: verification,
+            HARNESS_RESULT: harness,
+            REPORT_REVIEW_INPUT_RESULT: reportReviewInput,
+          },
+          timeout: 5000,
+        });
+        if (result.error) throw result.error;
+        const inputs = [verification, harness, reportReviewInput];
+        const expected = inputs.every((value) => value === "success") ? 0 : 1;
+        assert.equal(result.status, expected, JSON.stringify(inputs));
+      }
     }
   }
 });
