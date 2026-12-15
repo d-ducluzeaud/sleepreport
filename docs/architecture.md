@@ -22,7 +22,11 @@ Use extensionless imports for platform modules with a portable default and `.ios
 
 `npm run typecheck` applies strict TypeScript, checked index access and exact optional properties to both the app and the harness. It checks for missing returns, switch fallthrough, missing `override` modifiers, unused locals and parameters, unreachable code and unused labels.
 
+App modules must compile independently and use erasable TypeScript syntax. Prefer `as const` objects to enums. Access keys known only through an index signature with brackets, such as `items["key"]`. With `verbatimModuleSyntax`, use `import type` for type-only dependencies so the import disappears at runtime.
+
 `npm run lint` rejects direct `console` calls under `src/`, including colocated tests. Harness scripts may print diagnostics. Never log health data. Oxlint also checks app and harness code for `eval`, the `Function` constructor, string timers, React raw HTML, `javascript:` URLs and TypeScript suppression directives. The timer and window globals in the lint configuration let Oxlint recognize string timers.
+
+Both codebases require strict equality, `const` for bindings that never change and `let` for reassignment. Consolidate duplicate imports. Throw and reject with `Error` objects. Avoid `__proto__`, dynamic `delete`, the broad `Function` and `{}` types, redundant generic constraints and ambiguous non-null assertions. Oxlint also checks type-only imports and rejects unused disable directives.
 
 These checks catch common patterns. Review aliases, computed URLs and data passed to other logging APIs separately. The integration suite runs the pinned tools on isolated synthetic files without executing the examples.
 
