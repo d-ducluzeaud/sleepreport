@@ -121,6 +121,20 @@ Check for a manual `iOS Simulator Pilot` run on `main`. Match its full head SHA,
 
 Use GitHub's conclusion for the outcome. Log lines and the step summary are diagnostics from the same runner, never independent review or merge evidence. For an initial dispatch, measure the wait from run creation to job start and total time from dispatch to completion, including cleanup. For a rerun, use the selected attempt's start time instead of the original creation time. The driver's elapsed time excludes runner wait and workflow setup.
 
+## TypeScript 7 advisory check
+
+TypeScript 6 remains the root compiler for **Quality** and dependency-cruiser. In a trial with TypeScript 7.0.2 installed at the root, dependency-cruiser 18.9.1 exited successfully after scanning zero modules on all three platforms. The integration suite checks that a directory scan discovers a known TypeScript module and that forbidden imports still fail.
+
+The separate [TypeScript 7 workflow](../.github/workflows/typescript7.yml) checks the harness and app on Linux for PRs targeting `main` and pushes to `main`. Keep it out of required checks. To reproduce it after the root install above, run these commands from the repository root.
+
+```sh
+npm ci --prefix .github/typescript7 --ignore-scripts --no-audit
+./.github/typescript7/node_modules/.bin/tsc --noEmit -p tsconfig.harness.json
+./.github/typescript7/node_modules/.bin/tsc --noEmit -p tsconfig.json
+```
+
+The weekly npm Dependabot job monitors both lockfiles. Review compiler and platform package pins together. Before upgrading the root compiler, verify that dependency-cruiser supports it, inspects TypeScript modules on iOS, Android and web, and rejects the invalid imports in `test/integration/architecture.test.ts`. Require both projects to typecheck and rerun `npm run verify` and `npm run verify:expo` with the proposed root toolchain. Obtain owner review for the upgrade.
+
 ## Test coverage and mutation
 
 `npm run test:coverage` checks the app with Jest and the critical Node modules with Node's test runner. The app gate requires 90% for each of lines, statements, branches and functions. The Node gate requires 98% of lines, 95% of branches and 100% of functions across the fixture validator, review policy, and Fixer patch staging. The reports describe these scopes; operating the full review controller and exercising native device behavior require separate validation.
