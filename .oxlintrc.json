@@ -18,7 +18,21 @@
         "ts-nocheck": true,
         "ts-expect-error": true
       }
-    ]
+    ],
+    "eqeqeq": "error",
+    "no-duplicate-imports": "error",
+    "no-var": "error",
+    "prefer-const": "error",
+    "no-proto": "error",
+    "no-throw-literal": "error",
+    "prefer-promise-reject-errors": "error",
+    "typescript/no-unsafe-function-type": "error",
+    "typescript/no-import-type-side-effects": "error",
+    "typescript/no-empty-object-type": "error",
+    "typescript/no-dynamic-delete": "error",
+    "typescript/consistent-type-imports": "error",
+    "typescript/no-unnecessary-type-constraint": "error",
+    "typescript/no-confusing-non-null-assertion": "error"
   },
   "ignorePatterns": [
     ".agents/skills/expo-*/**",
@@ -41,5 +55,8 @@
         "no-console": "error"
       }
     }
-  ]
+  ],
+  "options": {
+    "reportUnusedDisableDirectives": "error"
+  }
 }
