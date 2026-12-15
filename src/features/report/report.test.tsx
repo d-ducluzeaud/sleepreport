@@ -28,7 +28,9 @@ test("clears the previous detail immediately and retries a failed read without d
     .mockReturnValueOnce(second.promise);
   const { rerender } = await render(<Report source={ready} />, { wrapper });
   await fireEvent.press(screen.getByRole("button", { name: "Explorer ma nuit" }));
-  expect(screen.getByLabelText("Sommeil léger, 01:30 – 03:30, 1 heure")).toBeVisible();
+  expect(
+    screen.getByLabelText("Période 1 sur 1, Sommeil léger, 01:30 – 03:30, 1 heure"),
+  ).toBeVisible();
   await rerender(<Report source={{ window, read }} />);
   expect(read).toHaveBeenCalledWith(window);
   expect(screen.getByText("Chargement de la nuit…")).toBeVisible();

@@ -52,27 +52,31 @@ final class MinuitJourney: XCTestCase {
         expect("Données simulées")
         expect("7 heures 28 minutes de sommeil enregistré")
         expect("Temps d’éveil, 24 minutes")
-        expect("Sommeil profond, 23:36 – 00:17, 41 minutes")
-        expect("Période 2 sur 23")
+        expect("Période 2 sur 23, Sommeil profond, 23:36 – 00:17, 41 minutes")
+        XCTAssertFalse(find("Période 2 sur 23").exists)
         capture("detail")
 
         let previous = app.buttons["Période précédente"]
         let next = app.buttons["Période suivante"]
         reveal(previous)
         previous.tap()
-        expect("Période 1 sur 23")
+        expect("Période 1 sur 23, Sommeil léger, 23:12 – 23:36, 24 minutes")
         XCTAssertFalse(previous.isEnabled)
         for index in 2...23 {
             next.tap()
-            expect("Période \(index) sur 23")
+            // The card starts with the phase after the position. Buttons start with a time.
+            let pattern = "Période \(index) sur 23, (Sommeil léger|Sommeil profond|Sommeil paradoxal|Éveil), .+"
+            let card = app.descendants(matching: .any)
+                .matching(NSPredicate(format: "label MATCHES %@", pattern)).firstMatch
+            XCTAssertTrue(card.exists || card.waitForExistence(timeout: 5), pattern)
         }
         XCTAssertFalse(next.isEnabled)
-        expect("Sommeil léger, 06:44 – 07:04, 20 minutes")
-        let row = app.buttons["01:01 – 01:06, Éveil, 5 minutes"]
+        expect("Période 23 sur 23, Sommeil léger, 06:44 – 07:04, 20 minutes")
+        let row = app.buttons["Période 5 sur 23, 01:01 – 01:06, Éveil, 5 minutes"]
         reveal(row)
         row.tap()
-        expect("Éveil, 01:01 – 01:06, 5 minutes")
-        expect("Période 5 sur 23")
+        expect("Période 5 sur 23, Éveil, 01:01 – 01:06, 5 minutes")
+        XCTAssertTrue(row.isSelected)
         capture("selection")
         let back = app.buttons["Retour au résumé"]
         reveal(back, up: false)
@@ -81,13 +85,12 @@ final class MinuitJourney: XCTestCase {
         let graph = app.buttons["Explorer la chronologie de 23:12 à 07:04"]
         reveal(graph)
         graph.tap()
-        expect("Période 2 sur 23")
+        expect("Période 2 sur 23, Sommeil profond, 23:36 – 00:17, 41 minutes")
         // On the default-size portrait iPhones, tap the middle of the seventh period.
         let chart = find("Chronologie").frame
         app.coordinate(withNormalizedOffset: .zero)
             .withOffset(CGVector(dx: app.frame.width * 0.48, dy: chart.maxY + 120)).tap()
-        expect("Période 7 sur 23")
-        expect("Sommeil profond, 01:33 – 02:07, 34 minutes")
+        expect("Période 7 sur 23, Sommeil profond, 01:33 – 02:07, 34 minutes")
         back.tap()
         expect("Nuit observée, 7 heures 52 minutes")
     }
@@ -109,7 +112,7 @@ final class MinuitJourney: XCTestCase {
         let next = app.buttons["Période suivante"]
         reveal(next)
         next.tap()
-        expect("Période 3 sur 23")
+        expect("Période 3 sur 23, Sommeil léger, 00:17 – 00:50, 33 minutes")
         capture("large-detail")
         let back = app.buttons["Retour au résumé"]
         reveal(back, up: false)

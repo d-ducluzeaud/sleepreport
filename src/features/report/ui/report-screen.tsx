@@ -385,8 +385,12 @@ function Dot({ color }: { color: string }) {
   return <View style={{ width: 10, height: 10, borderRadius: 4, backgroundColor: color }} />;
 }
 
-function periodLabel(period: Night["periods"][number]) {
-  return `${periodStyles[period.phase].label}, ${period.range}, ${period.duration.spoken}`;
+function periodPosition(index: number, count: number) {
+  return `Période ${index + 1} sur ${count}`;
+}
+
+function periodLabel(period: Night["periods"][number], index: number, count: number) {
+  return `${periodPosition(index, count)}, ${periodStyles[period.phase].label}, ${period.range}, ${period.duration.spoken}`;
 }
 
 function Details({
@@ -401,15 +405,13 @@ function Details({
   const [index, setIndex] = useState(report.periods.length > 1 ? 1 : 0);
   const period = report.periods[index] ?? report.periods[0];
   const phase = periodStyles[period.phase];
+  const count = report.periods.length;
   function choose(next: number) {
     const selected = report.periods[next];
     if (!selected) return;
     setIndex(next);
-    AccessibilityInfo.announceForAccessibility(
-      `Période ${next + 1} sur ${report.periods.length}, ${periodLabel(selected)}`,
-    );
+    AccessibilityInfo.announceForAccessibility(periodLabel(selected, next, count));
   }
-  const last = report.periods.length - 1;
   const cardY = useRef(0);
   return (
     <>
@@ -420,7 +422,7 @@ function Details({
       <View
         accessible
         accessibilityLiveRegion="polite"
-        accessibilityLabel={periodLabel(period)}
+        accessibilityLabel={periodLabel(period, index, count)}
         onLayout={(event) => {
           cardY.current = event.nativeEvent.layout.y;
         }}
@@ -447,13 +449,17 @@ function Details({
           disabled={index === 0}
           onPress={() => choose(index - 1)}
         />
-        <Text style={styles.muted}>
-          Période {index + 1} sur {last + 1}
-        </Text>
+        <View
+          collapsable={false}
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+        >
+          <Text style={styles.muted}>{periodPosition(index, count)}</Text>
+        </View>
         <Arrow
           label="Période suivante"
           next
-          disabled={index === last}
+          disabled={index === count - 1}
           onPress={() => choose(index + 1)}
         />
       </View>
@@ -467,7 +473,7 @@ function Details({
           <Pressable
             key={startMs}
             accessibilityRole="button"
-            accessibilityLabel={`${range}, ${label}, ${duration.spoken}`}
+            accessibilityLabel={`${periodPosition(i, count)}, ${range}, ${label}, ${duration.spoken}`}
             accessibilityState={{ selected }}
             onPress={() => {
               choose(i);
