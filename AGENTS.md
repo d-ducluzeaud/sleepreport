@@ -36,6 +36,10 @@ For runtime guards, schemas and parsers at app and Node input boundaries, read [
 - Keep the coverage and mutation gates passing in `npm run verify`. Add new critical decision modules to the mutation scope with tests that kill the relevant mutants. Review surviving mutants before merging changes to critical logic.
 - Treat changes that lower thresholds, exclude files or suppress mutants as changes to a quality gate. Record a specific rationale and obtain independent review and maintainer authorization.
 
+## Pull Request Descriptions
+
+Use the [PR template](.github/pull_request_template.md) to write a short note for the reviewer. Explain why the change matters and what changes in one or two sentences. Point to one behavior or decision to check and what could go wrong. Keep verification links, material limits and required decisions visible. Refresh the description as the PR changes. The description itself never satisfies a merge check or grants approval.
+
 ## Code Review Rules
 
 - Flag HealthKit permission expansion, health-data logging, or changes to storage, transmission and export boundaries that need human approval or stronger privacy controls.
