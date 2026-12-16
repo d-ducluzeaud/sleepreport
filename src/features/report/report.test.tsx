@@ -92,3 +92,95 @@ test("conflicting samples cannot show a total or an exploration action", async (
   expect(screen.queryByText("Sommeil enregistré")).toBeNull();
   expect(screen.queryByRole("button")).toBeNull();
 });
+
+function expectIncompleteSummary() {
+  expect(screen.getByText("Nuit incomplète")).toBeVisible();
+  expect(screen.queryByText("Sommeil enregistré")).toBeNull();
+  expect(screen.queryByLabelText(/de sommeil enregistré/)).toBeNull();
+  expect(screen.queryByText("Nuit observée")).toBeNull();
+  expect(screen.queryByLabelText(/Endormissement à|Réveil à/)).toBeNull();
+}
+
+test.each([
+  {
+    date: "2026-03-29",
+    night: window,
+    completeLight: "1 heure",
+    remainingLight: "40 minutes",
+    gapRange: "01:55 – 03:05",
+  },
+  {
+    date: "2026-10-25",
+    night: {
+      startMs: Date.parse("2026-10-24T23:30:00Z"),
+      endMs: Date.parse("2026-10-25T02:30:00Z"),
+      timeZone: "Europe/Paris",
+    },
+    completeLight: "3 heures",
+    remainingLight: "2 heures 40 minutes",
+    gapRange: "02:55 – 02:05",
+  },
+] as const)(
+  "reports elapsed sleep and a ten-minute gap across the Paris clock change on $date",
+  async ({ date, night, completeLight, remainingLight, gapRange }) => {
+    const complete: NightSource = {
+      window: night,
+      read: async () => [{ ...night, stage: "core" }],
+    };
+    const { rerender } = await render(<Report source={complete} />, { wrapper });
+    expect(screen.getByLabelText(`Sommeil léger, ${completeLight}`)).toBeVisible();
+    expect(screen.getByLabelText(`${completeLight} de sommeil enregistré`)).toBeVisible();
+    expect(screen.getByLabelText("Endormissement à 01:30")).toBeVisible();
+    expect(screen.getByLabelText("Réveil à 03:30")).toBeVisible();
+
+    const awakeStart = Date.parse(`${date}T00:45:00Z`);
+    const gapStart = Date.parse(`${date}T00:55:00Z`);
+    const gapEnd = Date.parse(`${date}T01:05:00Z`);
+    const incomplete: NightSource = {
+      window: night,
+      read: async ({ startMs, endMs }) => [
+        { startMs, endMs: awakeStart, stage: "core" },
+        { startMs: awakeStart, endMs: gapStart, stage: "awake" },
+        { startMs: gapEnd, endMs, stage: "core" },
+      ],
+    };
+    await rerender(<Report source={incomplete} />);
+    expectIncompleteSummary();
+    expect(screen.getByLabelText(`Sommeil léger, ${remainingLight}`)).toBeVisible();
+    expect(screen.getByLabelText("Éveil, 10 minutes")).toBeVisible();
+    expect(screen.getByLabelText("Durée sans données, 10 minutes")).toBeVisible();
+    expect(screen.queryByLabelText(/Phase inconnue/)).toBeNull();
+
+    await fireEvent.press(screen.getByRole("button", { name: "Explorer ma nuit" }));
+    const gap = screen.getByRole("button", {
+      name: `Période 3 sur 4, ${gapRange}, Sans données, 10 minutes`,
+    });
+    expect(gap).not.toBeSelected();
+    await fireEvent.press(gap);
+    expect(gap).toBeSelected();
+    expect(
+      screen.getByLabelText(`Période 3 sur 4, Sans données, ${gapRange}, 10 minutes`),
+    ).toBeVisible();
+  },
+);
+
+test("a fully unclassified night remains explorable until an empty read replaces it", async () => {
+  const unknown: NightSource = {
+    window,
+    read: async () => [{ ...window, stage: "unclassified" }],
+  };
+  const { rerender } = await render(<Report source={unknown} />, { wrapper });
+  expectIncompleteSummary();
+  expect(screen.getByLabelText("Phase inconnue, 1 heure")).toBeVisible();
+  expect(screen.queryByLabelText(/Durée sans données|Éveil,|Sommeil léger,/)).toBeNull();
+  await fireEvent.press(screen.getByRole("button", { name: "Explorer ma nuit" }));
+  expect(
+    screen.getByLabelText("Période 1 sur 1, Phase inconnue, 01:30 – 03:30, 1 heure"),
+  ).toBeVisible();
+
+  await rerender(<Report source={{ window, read: async () => [] }} />);
+  expect(screen.getByText("Aucune donnée pour cette nuit")).toBeVisible();
+  expect(screen.queryByText("Nuit incomplète")).toBeNull();
+  expect(screen.queryByLabelText(/Phase inconnue/)).toBeNull();
+  expect(screen.queryByRole("button")).toBeNull();
+});
