@@ -1,24 +1,11 @@
-## Issue and acceptance criteria
+<!-- In 1–2 sentences, explain the problem and what changes. Link the issue, acceptance criteria and any applicable ADR. -->
 
-- Issue and ADR, if applicable
-- Change and acceptance criteria
+**Review focus** <!-- Name one behavior or decision to check, the expected result and the risk if wrong. -->
 
-## Verification
+**Approval** <!-- Give the classification and why. Flag affected data, permissions, native dependencies, workflows or calculations. State any required human decision, escalation or open finding. -->
 
-- Exact PR head and CI run links
-- Commands run and results, including unit, integration and smoke tests when relevant
-- Formatting, lint, strict typecheck, import boundaries, Knip and coverage or mutation checks when relevant
-- Checks not run and why
-- Fixture validation and scanner results
-- Independent review link for the current PR head
+**Verification** <!-- Link the exact head commit, CI runs and independent review for this revision. Mark pending results and call out material limits here. Refresh on updates. -->
 
-## Visual evidence
+<!-- Summarize commands and outcomes, including relevant tests, fixture checks and scans. Explain skipped or blocked checks. Use <details> for longer evidence. Omit empty sections and raw logs. -->
 
-- When the change affects the UI or a capture helps verify the result, attach screenshots of the relevant states and identify the platform or simulator.
-- Use synthetic data and exclude private information. If relevant evidence is unavailable, state why.
-
-## Security and approval
-
-- Affected data, permissions, native dependencies, workflows or calculations
-- Human authorization required and why
-- Remaining risks, open findings or escalation
+<!-- For visible changes or when helpful, attach synthetic screenshots with the state and platform or simulator. Exclude private information. Explain missing captures when relevant. -->
