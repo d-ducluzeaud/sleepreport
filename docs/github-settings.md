@@ -12,11 +12,22 @@ A repository administrator applies these settings after the initial harness setu
 
 ## Dependency updates and code scanning
 
+### Expo Doctor
+
+The [Expo Doctor workflow](../.github/workflows/expo-doctor.yml) runs online daily at 06:17 UTC on protected `main`. Once it reaches the default branch, run `gh workflow run expo-doctor.yml --ref main` to establish a baseline. Confirm the commit and result in Actions. Keep this workflow outside required checks. A failure stays visible independently of [offline verification](development.md#expo-checks) and **Quality**.
+
+On failure, inspect the failing step and reproduce on the same SHA with `npm ci --ignore-scripts` and `npm run expo:doctor`. Retry after a service outage. For persistent compatibility warnings, compare installed versions with the supported SDK, check pending Dependabot patches and open an issue for any missing coordinated update. Verify recovery on `main` after the reviewed fix lands.
+
 ### Dependabot
 
 With owner authorization, check **Settings → Advanced Security**. Confirm the dependency graph is active, enable **Dependabot alerts** for notifications and separately enable **Dependabot security updates** for fix PRs. Keep **Grouped security updates** disabled. Check the effective settings and [security update configuration](https://docs.github.com/en/code-security/how-tos/secure-your-supply-chain/secure-your-dependencies/configure-security-updates) even if weekly PRs are arriving.
 
-Once [dependabot.yml](../.github/dependabot.yml) reaches `main`, check the Dependabot update logs for both weekly jobs. Allow up to three open npm version PRs and two for Actions. Only patch releases of the listed development tools share a PR. Review major upgrades to TypeScript, Node and React types, and React testing tools separately. Minor and patch releases remain eligible for individual PRs. Upgrade the Expo, React and React Native runtime packages together against the supported SDK. These [SemVer filters](https://docs.github.com/en/code-security/how-tos/secure-your-supply-chain/manage-your-dependency-security/controlling-dependencies-updated) and PR limits apply to version updates. Triage vulnerable packages promptly even if a fix requires a coordinated upgrade or Dependabot cannot open a PR.
+Once [dependabot.yml](../.github/dependabot.yml) reaches `main`, check the Dependabot update logs for both weekly jobs. Allow up to three open npm version PRs and two for Actions. The two npm patch groups serve different purposes.
+
+- `expo-sdk` groups eligible patches for `expo`, `expo-*`, `@expo/*` and `jest-expo` across runtime and development dependencies. Review `expo-doctor` separately as tooling. Coordinate Expo minor and major releases and all React, React DOM and React Native updates manually against the supported SDK.
+- `development-tools` groups patches for dependency-cruiser, Knip, Oxfmt and Oxlint. Review major upgrades to TypeScript, Node and React types, and React testing tools separately. Their minor and patch releases remain eligible for individual PRs.
+
+These [SemVer filters](https://docs.github.com/en/code-security/how-tos/secure-your-supply-chain/manage-your-dependency-security/controlling-dependencies-updated) and PR limits apply to version updates. Triage vulnerable packages promptly even if a fix requires a coordinated upgrade or Dependabot cannot open a PR.
 
 Review exact npm versions, lockfile changes and full action SHAs against upstream releases. Preserve CODEOWNERS review for manifests, lockfiles and `.github/`. The [controller](development.md) accepts only same-repository `codex/*` drafts against `main`. For `dependabot/*`, reproduce the vetted update on a fresh `codex/*` draft with its requirements, then run the normal trusted checks, independent review and owner authorization on that draft. Close the superseded bot PR. Grant no bot merge rights.
 
