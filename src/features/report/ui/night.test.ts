@@ -54,3 +54,22 @@ test.each([
     report: { title, start: "23:30", end: "00:30" },
   });
 });
+
+test.each([
+  ["2026-12-12T22:12:00Z", "2026-12-13T06:04:00Z", 48 / 472],
+  ["2026-03-28T22:00:00Z", "2026-03-29T05:00:00Z", 1 / 7],
+  ["2026-10-24T21:00:00Z", "2026-10-25T06:00:00Z", 1 / 9],
+  ["2026-12-12T22:59:59.999Z", "2026-12-12T23:00:00.001Z", 0.5],
+  ["2026-12-12T22:00:00Z", "2026-12-12T23:00:00Z", null],
+  ["2026-12-12T23:00:00Z", "2026-12-13T03:00:00Z", null],
+  ["2026-12-13T00:00:00Z", "2026-12-13T04:00:00Z", null],
+] as const)(
+  "positions only an interior Paris midnight from %s to %s",
+  (start, end, midnightPosition) => {
+    const span = { ...window, startMs: Date.parse(start), endMs: Date.parse(end) };
+    expect(presentNight(span, summarizeNight(span, [{ ...span, stage: "deep" }]))).toMatchObject({
+      status: "ready",
+      report: { midnightPosition },
+    });
+  },
+);
