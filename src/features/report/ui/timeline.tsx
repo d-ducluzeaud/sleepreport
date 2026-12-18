@@ -1,4 +1,5 @@
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { useState } from "react";
+import { Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import type { Night } from "./night";
 import { phases } from "./phases";
 
@@ -15,7 +16,18 @@ export function Timeline({
 }) {
   const detailed = selection !== undefined;
   const labels = detailed && !compact;
-  const ticks = compact ? [] : report.ticks;
+  const midnight = report.midnightPosition ?? null;
+  const [axisWidth, setAxisWidth] = useState(0);
+  const { fontScale } = useWindowDimensions();
+  // Reserve one and a half time labels at the ends and one between tick centres.
+  const labelWidth = 40 * fontScale;
+  const ticks = compact
+    ? []
+    : report.ticks.filter(
+        ({ position }, index, marks) =>
+          Math.min(position, 1 - position) * axisWidth >= 1.5 * labelWidth &&
+          (position - (marks[index - 1]?.position ?? 0)) * axisWidth >= labelWidth,
+      );
   const pitch = detailed ? 34 : 19;
   const height = detailed ? 17 : 12;
   const top = (phase: keyof typeof phases) => (detailed ? 21 : 2) + phases[phase].lane * pitch;
@@ -27,6 +39,25 @@ export function Timeline({
       importantForAccessibility="no-hide-descendants"
       style={{ paddingLeft: labels ? 80 : 0, paddingRight: labels ? 16 : 0 }}
     >
+      {midnight !== null && (
+        <Text
+          style={[
+            styles.tick,
+            {
+              // Anchor the same fraction of the label and the plot. Even next to
+              // an endpoint the full label stays inside its own row.
+              alignSelf: "flex-start",
+              left: `${midnight * 100}%`,
+              transform: [{ translateX: `${-midnight * 100}%` }],
+              marginBottom: 6,
+              color: "#f7f8ff",
+              fontWeight: "600",
+            },
+          ]}
+        >
+          Minuit
+        </Text>
+      )}
       <View
         style={{
           height: detailed ? 151 : 71,
@@ -118,8 +149,30 @@ export function Timeline({
             </Pressable>
           );
         })}
+        {midnight !== null && (
+          <View
+            testID="midnight-marker"
+            pointerEvents="none"
+            style={{
+              position: "absolute",
+              left: `${midnight * 100}%`,
+              top: 0,
+              bottom: 0,
+              width: 1,
+              marginLeft: -0.5,
+              alignItems: "center",
+              backgroundColor: "#f7f8ff",
+            }}
+          >
+            <View
+              style={{ top: -3, width: 6, height: 6, borderRadius: 3, backgroundColor: "#f7f8ff" }}
+            />
+          </View>
+        )}
       </View>
       <View
+        testID="timeline-axis"
+        onLayout={({ nativeEvent }) => setAxisWidth(nativeEvent.layout.width)}
         style={{
           flexDirection: "row",
           justifyContent: "space-between",
@@ -138,7 +191,7 @@ export function Timeline({
               width: 0,
             }}
           >
-            <Text style={[styles.tick, { width: 52, textAlign: "center" }]}>{label}</Text>
+            <Text style={[styles.tick, { width: labelWidth, textAlign: "center" }]}>{label}</Text>
           </View>
         ))}
         <Text style={styles.tick}>{report.end}</Text>
