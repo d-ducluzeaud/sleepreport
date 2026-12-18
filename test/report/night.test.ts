@@ -38,6 +38,7 @@ test("complete Paris presentation keeps the timeline, stage totals and sleep bou
       date: "12 – 13 décembre 2026 · Paris",
       start: "23:12",
       end: "07:04",
+      midnightPosition: 48 / 472,
       total: {
         text: "7 h 28",
         spoken: "7 heures 28 minutes de sommeil enregistré",
@@ -80,6 +81,7 @@ test("incomplete reports never turn missing or unknown durations into wakefulnes
       date: "12 décembre 2026 · Paris",
       start: "23:12",
       end: "23:42",
+      midnightPosition: null,
       unknown: { text: "10 min", spoken: "10 minutes" },
       missing: { text: "10 min", spoken: "10 minutes" },
       phases: {
@@ -183,5 +185,35 @@ for (const [asleepMs, text, spoken] of sleepCases) {
     assert.equal(state.report.total.text, text);
     assert.equal(state.report.total.spoken, `${spoken} de sommeil enregistré`);
     assert.equal(state.report.total.parts === null, text === "< 1 min");
+  });
+}
+
+for (const [start, minutes, expected] of [
+  ["2026-03-28T22:00:00Z", 420, 1 / 7],
+  ["2026-10-24T21:00:00Z", 540, 1 / 9],
+  ["2026-12-12T22:00:00Z", 60, null],
+  ["2026-12-12T23:00:00Z", 480, null],
+  ["2026-12-12T22:59:59.999Z", 1, 1 / minute],
+  ["2026-12-12T22:59:00.001Z", 1, 59999 / minute],
+] as const) {
+  test(`marks the Paris date change inside a window starting at ${start}`, () => {
+    const window = windowAt(minutes, Date.parse(start));
+    const state = presentNight(window, summarizeNight(window, [{ ...window, stage: "deep" }]));
+    assert.equal(state.status, "ready");
+    assert.equal(state.report.midnightPosition, expected);
+  });
+}
+
+for (const [start, ticks] of [
+  ["2026-12-12T22:00:00Z", [{ label: "01:00", position: 2 / 3 }]],
+  ["2026-10-24T23:00:00Z", [{ label: "02:00", position: 1 / 3 }]],
+  ["2026-10-24T22:00:00Z", [{ label: "01:00", position: 1 / 3 }]],
+  ["2026-10-25T00:00:00Z", [{ label: "03:00", position: 2 / 3 }]],
+] as const) {
+  test(`avoids duplicate hour labels from ${start}`, () => {
+    const window = windowAt(180, Date.parse(start));
+    const state = presentNight(window, summarizeNight(window, [{ ...window, stage: "core" }]));
+    assert.equal(state.status, "ready");
+    assert.deepEqual(state.report.ticks, ticks);
   });
 }

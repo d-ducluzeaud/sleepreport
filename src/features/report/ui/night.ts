@@ -19,6 +19,7 @@ export type Night = {
   date: string;
   start: string;
   end: string;
+  midnightPosition?: number | null;
   ticks: readonly { label: string; position: number }[];
   periods: readonly [Period, ...Period[]];
 } & (
@@ -78,6 +79,21 @@ function duration(ms: number): Duration {
   };
 }
 
+// Find the first change of calendar date on the elapsed axis. A local day can
+// have 23 or 25 hours, and an endpoint at midnight needs no extra marker.
+function midnightPosition({ startMs, endMs }: Interval, date: Intl.DateTimeFormat) {
+  const firstDay = date.format(startMs);
+  let before = startMs;
+  let after = endMs - 1;
+  if (date.format(after) === firstDay) return null;
+  while (after - before > 1) {
+    const middle = before + Math.floor((after - before) / 2);
+    if (date.format(middle) === firstDay) before = middle;
+    else after = middle;
+  }
+  return (after - startMs) / (endMs - startMs);
+}
+
 function dates({ startMs, endMs, timeZone }: NightWindow) {
   const format = (options: Intl.DateTimeFormatOptions) =>
     new Intl.DateTimeFormat("fr-FR", { ...options, timeZone });
@@ -95,6 +111,7 @@ function dates({ startMs, endMs, timeZone }: NightWindow) {
       : short.format(startMs);
   const last = sameYear ? short.format(endMs) : full.format(endMs);
   return {
+    midnightPosition: midnightPosition({ startMs, endMs }, full),
     title: sameDay ? `Nuit du ${last}` : `Nuit du ${first} au ${last}`,
     date: `${sameDay ? "" : first + " – "}${full.format(endMs)} · Paris`,
   };
@@ -115,11 +132,22 @@ function prepare(window: NightWindow, night: Recorded): Night {
   const [first, ...rest] = periods;
   if (!first) throw new Error("Missing observation");
   const span = endMs - startMs;
+  const calendar = dates(window);
+  const start = clock.format(startMs);
+  const end = clock.format(endMs);
   // Two whole-hour marks near the thirds. Reserve space for both end labels.
   const ticks = [1, 2]
     .map((n) => Math.ceil((startMs + (n * span) / 3) / hour) * hour)
     .map((instant) => ({ label: clock.format(instant), position: (instant - startMs) / span }))
-    .filter(({ position }) => position <= 0.8 && span >= 3 * hour);
+    .filter(
+      ({ label, position }, index, marks) =>
+        position <= 0.8 &&
+        span >= 3 * hour &&
+        position !== calendar.midnightPosition &&
+        label !== start &&
+        label !== end &&
+        label !== marks[index - 1]?.label,
+    );
 
   const phaseTotals = <T>(format: (ms: number) => T) => ({
     light: format(core),
@@ -128,9 +156,9 @@ function prepare(window: NightWindow, night: Recorded): Night {
     awake: format(awake),
   });
   const common = {
-    ...dates(window),
-    start: clock.format(startMs),
-    end: clock.format(endMs),
+    ...calendar,
+    start,
+    end,
     periods: [first, ...rest] as const,
     ticks,
   };
