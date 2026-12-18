@@ -389,8 +389,22 @@ function periodPosition(index: number, count: number) {
   return `Période ${index + 1} sur ${count}`;
 }
 
-function periodLabel(period: Night["periods"][number], index: number, count: number) {
-  return `${periodPosition(index, count)}, ${periodStyles[period.phase].label}, ${period.range}, ${period.duration.spoken}`;
+function periodDetail(report: Night, period: Night["periods"][number], index: number) {
+  const { phase, range, duration } = period;
+  const label = `${periodPosition(index, report.periods.length)}, ${periodStyles[phase].label}, ${range}, ${duration.spoken}`;
+  if (
+    report.status !== "complete" ||
+    phase === "missing" ||
+    phase === "unknown" ||
+    !report.periods.some((other) => other.phase === phase && other.startMs !== period.startMs)
+  ) {
+    return { label, comparison: null };
+  }
+  const total = report.phases[phase];
+  return {
+    label: `${label} sur ${total.spoken} cette nuit`,
+    comparison: `sur ${total.text} cette nuit`,
+  };
 }
 
 function Details({
@@ -405,12 +419,13 @@ function Details({
   const [index, setIndex] = useState(report.periods.length > 1 ? 1 : 0);
   const period = report.periods[index] ?? report.periods[0];
   const phase = periodStyles[period.phase];
+  const detail = periodDetail(report, period, index);
   const count = report.periods.length;
   function choose(next: number) {
     const selected = report.periods[next];
     if (!selected) return;
     setIndex(next);
-    AccessibilityInfo.announceForAccessibility(periodLabel(selected, next, count));
+    AccessibilityInfo.announceForAccessibility(periodDetail(report, selected, next).label);
   }
   const cardY = useRef(0);
   return (
@@ -422,14 +437,19 @@ function Details({
       <View
         accessible
         accessibilityLiveRegion="polite"
-        accessibilityLabel={periodLabel(period, index, count)}
+        accessibilityLabel={detail.label}
         onLayout={(event) => {
           cardY.current = event.nativeEvent.layout.y;
         }}
-        style={[styles.row, styles.card, { padding: 16, marginTop: 8 }]}
+        style={[
+          styles.row,
+          styles.card,
+          { paddingVertical: 16, paddingHorizontal: 12, marginTop: 8 },
+          compact && { flexDirection: "column", alignItems: "flex-start" },
+        ]}
       >
-        <View style={{ gap: 6 }}>
-          <View style={styles.inline}>
+        <View style={[{ gap: 6 }, !compact && { flex: 1 }]}>
+          <View style={[styles.inline, { flexWrap: "nowrap" }]}>
             <Dot color={phase.color} />
             <Text selectable style={styles.bold}>
               {phase.label}
@@ -439,9 +459,16 @@ function Details({
             {period.range}
           </Text>
         </View>
-        <Text selectable style={[styles.bold, { fontSize: 24 }]}>
-          {period.duration.text}
-        </Text>
+        <View style={{ alignItems: compact ? "flex-start" : "flex-end", gap: 2, maxWidth: "100%" }}>
+          <Text selectable style={[styles.bold, { fontSize: 24 }]}>
+            {period.duration.text}
+          </Text>
+          {detail.comparison && (
+            <Text selectable style={styles.caption}>
+              {detail.comparison}
+            </Text>
+          )}
+        </View>
       </View>
       <View style={[styles.row, { marginTop: 13 }]}>
         <Arrow
