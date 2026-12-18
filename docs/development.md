@@ -187,9 +187,16 @@ The weekly npm Dependabot job monitors both lockfiles. Review compiler and platf
 
 Each Stryker suite must pass its baseline tests and score at least 85%. Check `mutation.json`, `report.json` and `review-input.json` under `coverage/mutation/` for surviving mutants. Expand the configured scope and runner as new critical decisions are introduced. A surviving mutation that changes a security or medical validation decision needs a regression test before merge.
 
-CI runs **Mutation tests (harness)** and **Mutation tests (report-review-input)** as independent jobs in parallel with **Verification**. Verification runs `npm run verify:code`, `npm run verify:expo`, the Expo skills check and actionlint. Each group has ten minutes. If one group fails, the other continues. Compare each group's duration with the previous combined job and check the elapsed time until **Quality** completes. Both groups install dependencies, so total runner time can increase even if the wait is shorter.
+CI runs seven jobs in parallel, each with a ten-minute timeout.
 
-The required **Quality** check reads each of the three job results separately. All three must report `success`. A missing result, failure, timeout, skip or cancellation blocks the check. Inspect the individual jobs to find the cause. **Dependency audit** and **Secret scan** run independently and require separate evidence during the [manual rollout](github-settings.md).
+- **Verification** runs `npm run verify:code`, `npm run verify:expo`, the Expo skills check and actionlint.
+- **Dependency audit** runs npm audit at the high threshold. **Secret scan** checks the working tree and commits with Gitleaks.
+- **Mutation tests (harness-fixer-patch)**, **Mutation tests (harness-review-policy)** and **Mutation tests (harness-validate-fixtures)** each mutate one file and run the full harness baseline. Each file must score at least 85%. To reproduce a job, run `npm run test:mutation:harness -- --mutate scripts/fixer-patch.ts` with the corresponding filename. Save `mutation.json` before running the next job in the same checkout.
+- **Mutation tests (report-review-input)** runs the same two suites as the local command.
+
+The required **Quality** check reads all seven results separately. Only seven explicit `success` results pass. A missing or invalid result, failure, timeout, skip or cancellation blocks the check. Inspect the individual jobs and retain separate evidence for the audit and scan during the [manual rollout](github-settings.md).
+
+When adding a harness file, update the local Stryker scope, CI jobs, Quality dependencies and [workflow tests](../test/integration/ci-workflow.test.ts) together. Compare elapsed time through Quality and total runner minutes with `main`. Separate installs and repeated baselines can increase runner time even when parallel jobs shorten the wait.
 
 ## Start from a GitHub issue
 
