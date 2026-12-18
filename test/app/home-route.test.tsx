@@ -20,24 +20,36 @@ test("the home route presents Minuit and keeps the selected period out of the UR
   await press("Explorer ma nuit");
   expect(screen.getByText("Période 2 sur 23", { includeHiddenElements: true })).not.toBeNull();
   expect(
-    screen.getByLabelText("Période 2 sur 23, Sommeil profond, 23:36 – 00:17, 41 minutes"),
+    screen.getByLabelText(
+      "Période 2 sur 23, Sommeil profond, 23:36 – 00:17, 41 minutes sur 1 heure 46 minutes cette nuit",
+    ),
   ).toBeVisible();
   await press("Période précédente");
   expect(screen.getByText("Période 1 sur 23", { includeHiddenElements: true })).not.toBeNull();
   expect(
-    screen.getByLabelText("Période 1 sur 23, Sommeil léger, 23:12 – 23:36, 24 minutes"),
+    screen.getByLabelText(
+      "Période 1 sur 23, Sommeil léger, 23:12 – 23:36, 24 minutes sur 4 heures 7 minutes cette nuit",
+    ),
   ).toBeVisible();
   await press("Période suivante");
   expect(
-    screen.getByLabelText("Période 2 sur 23, Sommeil profond, 23:36 – 00:17, 41 minutes"),
+    screen.getByLabelText(
+      "Période 2 sur 23, Sommeil profond, 23:36 – 00:17, 41 minutes sur 1 heure 46 minutes cette nuit",
+    ),
   ).toBeVisible();
   expect(screen.getByText("Période 2 sur 23", { includeHiddenElements: true })).not.toBeNull();
   await fireEvent.press(screen.getByTestId("segment-4", { includeHiddenElements: true }));
-  expect(screen.getByLabelText("Période 5 sur 23, Éveil, 01:01 – 01:06, 5 minutes")).toBeVisible();
+  expect(
+    screen.getByLabelText(
+      "Période 5 sur 23, Éveil, 01:01 – 01:06, 5 minutes sur 24 minutes cette nuit",
+    ),
+  ).toBeVisible();
   await press("Période 23 sur 23, 06:44 – 07:04, Sommeil léger, 20 minutes");
   expect(screen.getByText("Période 23 sur 23", { includeHiddenElements: true })).not.toBeNull();
   expect(
-    screen.getByLabelText("Période 23 sur 23, Sommeil léger, 06:44 – 07:04, 20 minutes"),
+    screen.getByLabelText(
+      "Période 23 sur 23, Sommeil léger, 06:44 – 07:04, 20 minutes sur 4 heures 7 minutes cette nuit",
+    ),
   ).toBeVisible();
   expect(screen).toHavePathnameWithParams("/");
   await press("Retour au résumé");
