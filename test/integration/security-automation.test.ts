@@ -88,16 +88,9 @@ test("CodeQL rejects privileged triggers, token leaks, mutable actions and extra
 
 function assertDependabot(document: Document) {
   const major = ["version-update:semver-major"];
-  const stack = [
-    "expo",
-    "expo-*",
-    "@expo/*",
-    "jest-expo",
-    "react",
-    "react-dom",
-    "react-native*",
-    "@react-native/*",
-  ];
+  const minorAndMajor = [...major, "version-update:semver-minor"];
+  const expo = ["expo", "expo-*", "@expo/*", "jest-expo"];
+  const manual = ["expo-doctor", "react", "react-dom", "react-native*", "@react-native/*"];
   const actual: unknown = document.toJS();
   assert.deepEqual(actual, {
     version: 2,
@@ -109,6 +102,12 @@ function assertDependabot(document: Document) {
         "open-pull-requests-limit": 3,
         "versioning-strategy": "increase",
         groups: {
+          "expo-sdk": {
+            "applies-to": "version-updates",
+            patterns: expo,
+            "exclude-patterns": ["expo-doctor"],
+            "update-types": ["patch"],
+          },
           "development-tools": {
             "applies-to": "version-updates",
             "dependency-type": "development",
@@ -124,13 +123,10 @@ function assertDependabot(document: Document) {
             "@testing-library/react-native",
             "test-renderer",
           ].map((name) => ({ "dependency-name": name, "update-types": major })),
-          ...stack.map((name) => ({
+          ...expo.map((name) => ({ "dependency-name": name, "update-types": minorAndMajor })),
+          ...manual.map((name) => ({
             "dependency-name": name,
-            "update-types": [
-              ...major,
-              "version-update:semver-minor",
-              "version-update:semver-patch",
-            ],
+            "update-types": [...minorAndMajor, "version-update:semver-patch"],
           })),
         ],
       },
@@ -152,6 +148,18 @@ test("Dependabot rejects broader exclusions, grouped security fixes and widened 
   for (const [path, value] of [
     [["ignore", 0], { "dependency-name": "*" }],
     [["groups", "development-tools", "applies-to"], "security-updates"],
+    [["groups", "expo-sdk", "applies-to"], "security-updates"],
+    [["groups", "expo-sdk", "dependency-type"], "production"],
+    [
+      ["groups", "expo-sdk", "update-types"],
+      ["minor", "patch"],
+    ],
+    [["groups", "expo-sdk", "exclude-patterns"], []],
+    [["ignore", 5, "update-types"], ["version-update:semver-major"]],
+    [
+      ["ignore", 9, "update-types"],
+      ["version-update:semver-major", "version-update:semver-minor"],
+    ],
     [["versioning-strategy"], "widen"],
     [["directories"], ["/"]],
   ] as const) {
