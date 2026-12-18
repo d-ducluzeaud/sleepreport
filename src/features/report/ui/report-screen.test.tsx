@@ -113,13 +113,12 @@ test("explores every period, stops at both ends and returns to the summary", asy
   expect(within(total).getByText("7 h 28")).toBeVisible();
   const awake = screen.getByLabelText("Temps d’éveil, 24 minutes");
   expect(within(awake).getByText("24 min")).toBeVisible();
-  await fireEvent(
-    screen.getByLabelText("Période 2 sur 23, Sommeil profond, 23:36 – 00:17, 41 minutes"),
-    "layout",
-    {
-      nativeEvent: { layout: { y: 500 } },
-    },
+  const selected = screen.getByLabelText(
+    "Période 2 sur 23, Sommeil profond, 23:36 – 00:17, 41 minutes sur 1 heure 46 minutes cette nuit",
   );
+  expect(within(selected).getByText("41 min")).toBeVisible();
+  expect(within(selected).getByText("sur 1 h 46 cette nuit")).toBeVisible();
+  await fireEvent(selected, "layout", { nativeEvent: { layout: { y: 500 } } });
   for (const [index, period] of report.periods.entries()) {
     expect(
       screen.getByRole("button", {
@@ -128,11 +127,17 @@ test("explores every period, stops at both ends and returns to the summary", asy
     ).toBeVisible();
   }
   await fireEvent.press(screen.getByTestId("segment-4", { includeHiddenElements: true }));
-  expect(screen.getByLabelText("Période 5 sur 23, Éveil, 01:01 – 01:06, 5 minutes")).toBeVisible();
+  const wake = screen.getByLabelText(
+    "Période 5 sur 23, Éveil, 01:01 – 01:06, 5 minutes sur 24 minutes cette nuit",
+  );
+  expect(within(wake).getByText("5 min")).toBeVisible();
+  expect(within(wake).getByText("sur 24 min cette nuit")).toBeVisible();
   await fireEvent.press(button("Période 2 sur 23, 23:36 – 00:17, Sommeil profond, 41 minutes"));
   const deep = button("Période 2 sur 23, 23:36 – 00:17, Sommeil profond, 41 minutes");
   expect(deep).toBeSelected();
+  expect(screen.getByText("sur 1 h 46 cette nuit")).toBeVisible();
   await fireEvent.press(button("Période précédente"));
+  expect(screen.getByText("sur 4 h 07 cette nuit")).toBeVisible();
   expect(button("Période précédente")).toBeDisabled();
   expect(deep).not.toBeSelected();
   await fireEvent.press(button("Période suivante"));
@@ -206,6 +211,7 @@ test("resets a stale selection when the same night shrinks to one period on a na
   await rerender(<ReportScreen state={{ status: "ready", report: single }} />);
   expect(screen.getByText("Période 1 sur 1", { includeHiddenElements: true })).not.toBeNull();
   expect(screen.queryByText("20 min")).toBeNull();
+  expect(screen.queryByText(/cette nuit/)).toBeNull();
   expect(button("Période précédente")).toBeDisabled();
   expect(button("Période suivante")).toBeDisabled();
   expect(
@@ -241,6 +247,8 @@ test("separates missing and unclassified time from observed wakefulness", async 
   ).toBeVisible();
   for (const index of [1, 0, 1, 2, 3, 2, 1]) {
     await fireEvent.press(segment(index));
+    expect(screen.queryByText(/cette nuit/)).toBeNull();
+    expect(screen.queryByLabelText(/cette nuit/)).toBeNull();
     expect(
       screen.getByText(`Période ${index + 1} sur 4`, { includeHiddenElements: true }),
     ).not.toBeNull();
@@ -310,6 +318,29 @@ test("shows and announces less than a minute of sleep on the summary and detail"
   }
 });
 
+test("relates a sub-minute period to its phase total without rounding each period first", async () => {
+  const { startMs } = window;
+  const endMs = startMs + 90_000;
+  const night = prepare(
+    [
+      { startMs, endMs: startMs + 30_000, stage: "deep" },
+      { startMs: startMs + 30_000, endMs: startMs + 60_000, stage: "awake" },
+      { startMs: startMs + 60_000, endMs, stage: "deep" },
+    ],
+    startMs,
+    endMs,
+  );
+  await render(<ReportScreen state={{ status: "ready", report: night }} />, { wrapper });
+  await fireEvent.press(button("Explorer ma nuit"));
+  expect(screen.queryByText(/cette nuit/)).toBeNull();
+  await fireEvent.press(button("Période suivante"));
+  const selected = screen.getByLabelText(
+    "Période 3 sur 3, Sommeil profond, 23:13 – 23:13, moins d’une minute sur 1 minute cette nuit",
+  );
+  expect(within(selected).getByText("< 1 min")).toBeVisible();
+  expect(within(selected).getByText("sur 1 min cette nuit")).toBeVisible();
+});
+
 test("shows zero sleep, the observed night and no sleep endpoints for an all-awake night", async () => {
   const night = prepare([{ ...window, stage: "awake" }]);
   await render(<ReportScreen state={{ status: "ready", report: night }} />, { wrapper });
@@ -345,7 +376,7 @@ test("selects repeated wall-clock intervals independently and announces the posi
   const first = button("Période 1 sur 3, 02:00 – 02:30, Sommeil léger, 30 minutes");
   const middle = button("Période 2 sur 3, 02:30 – 02:00, Éveil, 30 minutes");
   const third = button("Période 3 sur 3, 02:00 – 02:30, Sommeil léger, 30 minutes");
-  const light = "Sommeil léger, 02:00 – 02:30, 30 minutes";
+  const light = "Sommeil léger, 02:00 – 02:30, 30 minutes sur 1 heure cette nuit";
   const awake = "Éveil, 02:30 – 02:00, 30 minutes";
   function checkSelection(row: ReturnType<typeof button>, detail: string, choices: number) {
     expect(screen.getByRole("button", { selected: true })).toBe(row);
