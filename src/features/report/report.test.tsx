@@ -107,6 +107,7 @@ test.each([
     night: window,
     completeLight: "1 heure",
     remainingLight: "40 minutes",
+    firstLight: "01:30 – 01:45, 15 minutes",
     gapRange: "01:55 – 03:05",
   },
   {
@@ -118,11 +119,12 @@ test.each([
     },
     completeLight: "3 heures",
     remainingLight: "2 heures 40 minutes",
+    firstLight: "01:30 – 02:45, 1 heure 15 minutes",
     gapRange: "02:55 – 02:05",
   },
 ] as const)(
   "reports elapsed sleep and a ten-minute gap across the Paris clock change on $date",
-  async ({ date, night, completeLight, remainingLight, gapRange }) => {
+  async ({ date, night, completeLight, remainingLight, firstLight, gapRange }) => {
     const complete: NightSource = {
       window: night,
       read: async () => [{ ...night, stage: "core" }],
@@ -152,6 +154,9 @@ test.each([
     expect(screen.queryByLabelText(/Phase inconnue/)).toBeNull();
 
     await fireEvent.press(screen.getByRole("button", { name: "Explorer ma nuit" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Période précédente" }));
+    expect(screen.getByLabelText(`Période 1 sur 4, Sommeil léger, ${firstLight}`)).toBeVisible();
+    expect(screen.queryByText(/cette nuit/)).toBeNull();
     const gap = screen.getByRole("button", {
       name: `Période 3 sur 4, ${gapRange}, Sans données, 10 minutes`,
     });
