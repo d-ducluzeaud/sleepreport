@@ -27,9 +27,8 @@ jobs:
           package-manager-cache: false
       - run: npm ci --ignore-scripts --no-audit
       - run: npm run verify:code
-      - run: npm run verify:expo
-        env:
-          EXPO_NO_TELEMETRY: "1"
+      - name: Check SDK compatibility and export all platforms offline
+        run: npm run verify:expo
       - run: bash scripts/verify-expo-skills.sh
       - name: Lint GitHub Actions workflows
         run: |

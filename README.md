@@ -11,4 +11,6 @@ npm ci --ignore-scripts
 npm start
 ```
 
-Open Expo Go for the compatible SDK on a device, select a configured simulator, or press `w` for the web preview. Run `npm run verify` for the harness and route tests, and `npm run verify:expo` for Expo Doctor and the iOS, Android, and web exports. The bootstrap includes no health permissions or data.
+Open Expo Go for the compatible SDK on a device, select a configured simulator, or press `w` for the web preview. The bootstrap includes no health permissions or data.
+
+Run `npm run verify` for the harness and route tests and `npm run verify:expo` for the offline SDK compatibility check and iOS, Android and web exports. Run `npm run expo:doctor` online to check for upstream changes. [Expo Doctor](docs/github-settings.md#expo-doctor) also runs daily on `main` independently of **Quality**.
