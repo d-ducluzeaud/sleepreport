@@ -1,3 +1,4 @@
+import "./trends.test.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { summarizeNight } from "../../src/features/report/model/night.ts";
