@@ -23,7 +23,7 @@
     "test:app": "jest --ci --runInBand",
     "expo:doctor": "expo-doctor",
     "expo:export": "expo export --platform all",
-    "verify:expo": "npm run expo:doctor && npm run expo:export",
+    "verify:expo": "export CI=1 EXPO_OFFLINE=1 EXPO_NO_TELEMETRY=1 && expo install --check && npm run expo:export",
     "test:coverage": "npm run test:coverage:harness && npm run test:app -- --coverage",
     "test:coverage:harness": "node --test --experimental-test-coverage --test-coverage-include=scripts/fixer-patch.ts --test-coverage-include=scripts/review-input.ts --test-coverage-include=scripts/review-policy.ts --test-coverage-include=scripts/validate-fixtures.ts --test-coverage-lines=98 --test-coverage-branches=95 --test-coverage-functions=100 \"scripts/**/*.test.ts\" \"test/integration/*.test.ts\"",
     "test:mutation": "npm run test:mutation:harness && npm run test:mutation:report-review-input",

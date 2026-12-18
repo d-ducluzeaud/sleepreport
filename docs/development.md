@@ -8,7 +8,13 @@ npm run verify
 npm run verify:expo
 ```
 
-`npm run verify` runs `npm run verify:code` followed by mutation tests. `npm run verify:code` runs Oxfmt, Oxlint, strict TypeScript, architecture checks, Knip, unit and integration tests with coverage, and synthetic medical fixture validation. `npm run verify:expo` runs Expo Doctor and exports the iOS, Android and web bundles. Run `npm run format` to apply formatting. Follow the [mobile architecture](architecture.md) and the [official Expo skills](expo-skills.md) for Expo-specific work.
+`npm run verify` runs `npm run verify:code` followed by mutation tests. `npm run verify:code` runs Oxfmt, Oxlint, strict TypeScript, architecture checks, Knip, unit and integration tests with coverage, and synthetic medical fixture validation. Run `npm run format` to apply formatting. Follow the [mobile architecture](architecture.md) and the [official Expo skills](expo-skills.md) for Expo-specific work.
+
+## Expo checks
+
+After installation, run `npm run verify:expo` in a POSIX environment. It sets `CI=1`, `EXPO_OFFLINE=1` and `EXPO_NO_TELEMETRY=1` only for this check. The installed Expo CLI runs `expo install --check` against the compatibility ranges bundled with the locked SDK. A mismatch stops the command without prompting to change dependencies. On success, `npm run expo:export` exports iOS, Android and web. Either failure blocks **Verification** and therefore **Quality** on PRs into `main` and pushes to `main`.
+
+The bundled ranges cover known packages and can lag upstream recommendations. Offline validation also omits Doctor's project checks and live service queries. Run `npm run expo:doctor` separately with network access and `EXPO_OFFLINE` unset, especially when reviewing grouped Expo patches. Use the lockfile-pinned CLI and Doctor throughout. Follow the [daily workflow and triage instructions](github-settings.md#expo-doctor) for failures.
 
 ## Type-aware linting
 
