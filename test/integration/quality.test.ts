@@ -16,7 +16,9 @@ function fixture(t: TestContext) {
   }
 
   function run(tool: "oxlint" | "tsc", ...args: string[]) {
-    const result = spawnSync(resolve("node_modules/.bin", tool), args, {
+    const command = tool === "tsc" ? process.execPath : resolve("node_modules/.bin/oxlint");
+    const options = tool === "tsc" ? [resolve("node_modules/typescript7/bin/tsc"), ...args] : args;
+    const result = spawnSync(command, options, {
       cwd,
       encoding: "utf8",
       timeout: 60_000,
