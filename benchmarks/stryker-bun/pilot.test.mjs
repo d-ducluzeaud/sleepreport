@@ -97,3 +97,55 @@ test("incomplete, stale, malformed or ambiguous reports stop comparison", () => 
     assert.throws(() => results({ ...mutant, ...patch }));
   }
 });
+
+test("Linux accepts only the PlistBuddy skip and checks grouped Bun headers", () => {
+  const name = "rejects a different bundle identifier before invoking Xcode";
+  const expected = { pass: 2, skip: name };
+  const node = `ok 1 - ${name} # SKIP Requires macOS PlistBuddy
+ok 2 - b
+ok 3 - b
+# tests 3
+# pass 2
+# fail 0
+# cancelled 0
+# skipped 1
+# todo 0
+`;
+  const output = `::group::x.ts:
+(skip) ${name}
+(pass) b
+(pass) b
+::endgroup::
+
+1 tests skipped:
+(skip) ${name}
+
+ 2 pass
+ 1 skip
+ 0 fail
+Ran 3 tests across 1 file. [100ms]
+`;
+  assert.equal(baseline(node, output, ["x.ts"], expected), 3);
+  assert.throws(() => baseline(node, output, ["x.ts"]));
+  assert.throws(() => baseline(node, output, ["x.ts"], { pass: 3 }));
+  assert.throws(() => baseline(node, output, ["x.ts"], { ...expected, pass: 1 }));
+  for (const bad of [
+    output.replace("x.ts", "y.ts"),
+    output.replace(" 2 pass", "1 tests skipped:\n(skip) other\n 2 pass"),
+    output + "Ran 4 tests across 1 file.\n",
+    output.replace(name, "other"),
+    output.replace("1 skip", "2 skip"),
+    output.replace("0 fail", "1 fail"),
+    output.replace("(pass) b", "(pass) a"),
+    output.replace("(pass) b", "(skip) b"),
+    output.replace("1 file", "10 files"),
+  ])
+    assert.throws(() => baseline(node, bad, ["x.ts"], expected));
+  for (const bad of [
+    node.replace(name, "other"),
+    node.replace("PlistBuddy", "other"),
+    node.replace("# skipped 1", "# skipped 2"),
+    node.replace("# fail 0", "# fail 1"),
+  ])
+    assert.throws(() => baseline(bad, output, ["x.ts"], expected));
+});

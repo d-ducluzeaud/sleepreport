@@ -29,29 +29,58 @@ export function job({ name, config, tests }, runtime, dir) {
   };
 }
 
-// The pilot targets flat tests on macOS, where the PlistBuddy test must run.
-export function baseline(tap, bun, files) {
-  const names = [...tap.matchAll(/^ok \d+ - (.+)$/gm)].map((match) => match[1]).sort();
+// Linux alone may skip the PlistBuddy test. Bun repeats skips in its recap.
+export function baseline(tap, bun, files, expected) {
+  const skip = expected?.skip;
+  const skipped = skip ? 1 : 0;
+  const names = [...tap.matchAll(/^ok \d+ - (.+)$/gm)].map((match) => match[1]);
   const passed = [...bun.matchAll(/^\(pass\) (.+?)(?: \[[\d.]+ms\])?$/gm)]
     .map((match) => match[1])
     .sort();
-  const headers = [...bun.matchAll(/^(.+\.ts):$/gm)].map((match) => match[1]).sort();
+  const headers = [...bun.matchAll(/^(?:::group::)?(.+\.ts):$/gm)].map((match) => match[1]).sort();
   const count = names.length;
-  assert(
-    count &&
-      files.length &&
-      tap.includes(`# tests ${count}\n`) &&
-      tap.includes(`# pass ${count}\n`) &&
-      tap.includes("# skipped 0\n"),
+  const pass = expected?.pass ?? count;
+  assert(count && files.length && count === pass + skipped, "Unexpected test count");
+  assert.deepEqual(
+    names.filter((name) => / # (SKIP|TODO)\b/i.test(name)),
+    skip ? [skip + " # SKIP Requires macOS PlistBuddy"] : [],
+    "Unexpected Node skip",
+  );
+  const [detail, recap, duplicate] = bun.split(/^1 tests skipped:\n/m);
+  assert(duplicate === undefined, "Duplicate Bun recap");
+  const skips = (text) => [...text.matchAll(/^\(skip\) (.+)$/gm)].map((match) => match[1]);
+  assert.deepEqual(skips(detail), skip ? [skip] : [], "Unexpected Bun skip");
+  if (recap !== undefined) assert.deepEqual(skips(recap), [skip], "Unexpected Bun recap");
+  assert.deepEqual(
+    tap.match(/^# (?:tests|pass|skipped) .*$/gm),
+    [`# tests ${count}`, `# pass ${pass}`, `# skipped ${skipped}`],
     "Incomplete Node baseline",
   );
-  assert(
-    bun.includes(`Ran ${count} tests across ${files.length} file`) &&
-      bun.includes(` ${count} pass\n`),
+  assert.deepEqual(
+    bun.match(/^ +\d+ (?:pass|skip)$/gm)?.map((line) => line.trim()),
+    skip ? [`${pass} pass`, "1 skip"] : [`${pass} pass`],
     "Incomplete Bun baseline",
   );
+  if (expected) {
+    assert.deepEqual(tap.match(/^# (?:fail|cancelled|todo) .*$/gm), [
+      "# fail 0",
+      "# cancelled 0",
+      "# todo 0",
+    ]);
+    assert.deepEqual(
+      bun.match(/^ +\d+ fail$/gm)?.map((line) => line.trim()),
+      ["0 fail"],
+    );
+  }
+  assert.deepEqual(bun.match(/^Ran \d+ tests across \d+ files?\./gm), [
+    `Ran ${count} tests across ${files.length} file${files.length === 1 ? "" : "s"}.`,
+  ]);
   assert.deepEqual(headers, files.toSorted(), "Bun test files differ");
-  assert.deepEqual(passed, names, "Baseline test names differ");
+  assert.deepEqual(
+    passed,
+    names.filter((name) => !name.includes(" # SKIP ")).sort(),
+    "Baseline test names differ",
+  );
   return count;
 }
 
@@ -64,12 +93,13 @@ function output(command) {
   return result.stdout + result.stderr;
 }
 
-export function preflight(suite) {
+export function preflight(suite, expected) {
   const node = suite.config.commandRunner.command.replace(/^node /, "node --test-reporter=tap ");
   return baseline(
     output(node),
     output(job(suite, "bun", "").commandRunner.command),
     globSync(suite.tests),
+    expected,
   );
 }
 
@@ -143,31 +173,28 @@ export function compare(node, bun) {
   return issues;
 }
 
-function run() {
-  const { values } = parseArgs({ options: { "bun-first": { type: "boolean" } } });
-  assert(
-    process.platform === "darwin" && process.versions.node.startsWith("24."),
-    "Use macOS and Node 24",
-  );
-  const order = values["bun-first"] ? ["bun", "node"] : ["node", "bun"];
-  const versions = {
+export function runtimeVersions() {
+  return {
     node: process.version,
     bun: execFileSync("bun", ["--version"], { encoding: "utf8" }).trim(),
     stryker: JSON.parse(readFileSync("node_modules/@stryker-mutator/core/package.json")).version,
   };
+}
+
+export function pair(selected, order, versions, expectations) {
   const results = {};
   const sources = {};
-  for (const suite of suites) {
-    results[suite.name] = { tests: preflight(suite) };
+  for (const suite of selected) {
+    results[suite.name] = { tests: preflight(suite, expectations?.[suite.name]) };
     sources[suite.name] = Object.fromEntries(
       globSync(suite.config.mutate).map((file) => [file, readFileSync(file, "utf8")]),
     );
   }
   mkdirSync("coverage/stryker-bun", { recursive: true });
   const dir = mkdtempSync("coverage/stryker-bun/run-");
-  console.log(dir, versions, results);
+  if (!expectations) console.log(dir, versions, results);
   for (const runtime of order) {
-    for (const suite of suites) {
+    for (const suite of selected) {
       const config = job(suite, runtime, dir);
       const configPath = `${dir}/${runtime}-${suite.name}.config.json`;
       writeFileSync(configPath, JSON.stringify(config));
@@ -176,14 +203,13 @@ function run() {
       const { status } = spawnSync(
         process.execPath,
         ["node_modules/.bin/stryker", "run", configPath],
-        { stdio: "inherit" },
+        { stdio: expectations ? "ignore" : "inherit" },
       );
       const ms = Math.round(performance.now() - start);
       results[suite.name][runtime] = { ms, status };
-      if (status !== 0) process.exitCode = 1;
     }
   }
-  for (const suite of suites) {
+  for (const suite of selected) {
     const result = results[suite.name];
     const inventories = {};
     for (const runtime of order) {
@@ -198,13 +224,28 @@ function run() {
       result[runtime].counts = inventories[runtime].counts;
     }
     result.issues = compare(inventories.node, inventories.bun);
-    if (result.issues.length) process.exitCode = 1;
   }
   writeFileSync(
     dir + "/summary.json",
     JSON.stringify({ order, versions, results }, null, 2) + "\n",
   );
   console.log(dir + "/summary.json");
+  return results;
+}
+
+function run() {
+  const { values } = parseArgs({ options: { "bun-first": { type: "boolean" } } });
+  assert(
+    process.platform === "darwin" && process.versions.node.startsWith("24."),
+    "Use macOS and Node 24",
+  );
+  const order = values["bun-first"] ? ["bun", "node"] : ["node", "bun"];
+  const results = pair(suites, order, runtimeVersions());
+  for (const result of Object.values(results)) {
+    if (result.node.status !== 0 || result.bun.status !== 0 || result.issues.length) {
+      process.exitCode = 1;
+    }
+  }
 }
 
 if (import.meta.main) run();
