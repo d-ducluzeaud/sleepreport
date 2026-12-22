@@ -29,3 +29,9 @@ Une nuit entièrement observée et passée éveillée compte pour **0 min**. L�
 3. Avec VoiceOver en français, écouter la provenance, la période, le nombre de nuits complètes puis la valeur ou l’état de chaque date. Annoncer la sélection et retrouver le focus au retour. Masquer le paysage et les tracés redondants.
 
 En mode liste, le résumé suit la date sélectionnée. Revenir aux tendances après avoir ouvert une nuit doit ramener à cette sélection. Vérifier aussi les 29 mars et 25 octobre, où le changement d’heure modifie la lecture des horaires. Le parcours utilise uniquement des exemples fictifs en mémoire, hors ligne, sans accès à Santé, stockage, envoi ni export.
+
+## Parcours sur simulateur iOS
+
+Depuis [l’accueil](minuit-ios/trends/overview.png), ouvrir Tendances pour passer du [calendrier](minuit-ios/trends/calendar.png) à la [courbe du mois](minuit-ios/trends/month.png) et au [semestre](minuit-ios/trends/semester.png). Ouvrir la nuit du 12 au 13 décembre, retrouver le [premier éveil](minuit-ios/trends/first-wake.png) puis revenir à la [date sélectionnée](minuit-ios/trends/returned.png). En [grands caractères](minuit-ios/trends/large-returned.png), son résumé apparaît directement dans la liste.
+
+Captures sur iPhone SE simulé avec données fictives, version JavaScript `c1f7c85` dans une application native de test existante. La lecture audio avec VoiceOver reste à vérifier.
