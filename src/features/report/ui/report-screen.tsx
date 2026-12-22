@@ -30,12 +30,13 @@ type State =
   | { status: "loading" | "empty" | "conflict" }
   | { status: "error"; onRetry: () => void };
 
-export function ReportScreen({ state }: { state: State }) {
+type Trends = { open: () => void; back?: boolean };
+export function ReportScreen({ state, trends }: { state: State; trends?: Trends | undefined }) {
   const { top, bottom, left, right } = useSafeAreaInsets();
   const { fontScale } = useWindowDimensions();
   const [pageWidth, setPageWidth] = useState(390);
   const compact = pageWidth / fontScale < 350;
-  const layout = { top, compact, pageWidth };
+  const layout = { top, compact, pageWidth, trends };
   return (
     <View
       testID="report"
@@ -85,7 +86,7 @@ export function ReportScreen({ state }: { state: State }) {
   );
 }
 
-type Layout = { top: number; compact: boolean; pageWidth: number };
+type Layout = { top: number; compact: boolean; pageWidth: number; trends: Trends | undefined };
 
 type DetailOpening = { index: number; revealCard: boolean };
 
@@ -93,6 +94,7 @@ function NightView({ report, layout, bottom }: { report: Night; layout: Layout; 
   const scroll = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const [opened, setOpened] = useState<DetailOpening | null>(null);
   const { compact, top } = layout;
+  const clockChange = report.periods.find((period) => period.clockChange)?.clockChange;
   const explore = () => setOpened({ index: report.periods.length > 1 ? 1 : 0, revealCard: false });
   return (
     <>
@@ -144,6 +146,11 @@ function NightView({ report, layout, bottom }: { report: Night; layout: Layout; 
             <Hero layout={layout} report={report} />
             <View style={styles.inset}>
               <Summary report={report} compact={compact} />
+              {clockChange && (
+                <Text selectable style={[styles.caption, { marginTop: 8, textAlign: "center" }]}>
+                  {clockChange}
+                </Text>
+              )}
               <View style={[styles.row, { marginTop: 9, gap: 4 }]}>
                 <Text
                   accessibilityRole="header"
@@ -200,7 +207,7 @@ function NightView({ report, layout, bottom }: { report: Night; layout: Layout; 
   );
 }
 
-function Badge() {
+export function Badge() {
   return <Text style={styles.badge}>Données simulées</Text>;
 }
 
@@ -261,7 +268,14 @@ function Hero({ layout, report }: { layout: Layout; report?: Night }) {
       )}
       {report && (
         <View style={{ marginTop: compact ? 14 : 25 }}>
-          <Text selectable style={[styles.date, { marginBottom: 0, color: "#eff2ff" }]}>
+          <Text
+            selectable
+            style={[
+              styles.date,
+              { marginBottom: 0, color: "#eff2ff" },
+              !compact && { maxWidth: "65%" },
+            ]}
+          >
             {report.title}
           </Text>
           {report.status === "complete" && (
@@ -292,6 +306,32 @@ function Hero({ layout, report }: { layout: Layout; report?: Night }) {
             </View>
           )}
         </View>
+      )}
+      {layout.trends && (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={layout.trends.back ? "Retour aux tendances" : "Tendances"}
+          onPress={layout.trends.open}
+          style={({ pressed }) => [styles.trends, pressed && { opacity: 0.65 }]}
+        >
+          {layout.trends.back ? (
+            <View style={[styles.exploreChevron, { transform: [{ rotate: "-135deg" }] }]} />
+          ) : (
+            <View
+              accessible={false}
+              style={{ flexDirection: "row", gap: 3, alignItems: "flex-end" }}
+            >
+              {[7, 14, 10, 17].map((height) => (
+                <View
+                  key={height}
+                  style={{ height, width: 3, borderRadius: 2, backgroundColor: exploreColor }}
+                />
+              ))}
+            </View>
+          )}
+          <Text style={{ color: "#eaf0ff", fontSize: 15, fontWeight: "600" }}>Tendances</Text>
+          {!layout.trends.back && <View style={styles.exploreChevron} />}
+        </Pressable>
       )}
     </View>
   );
@@ -458,7 +498,10 @@ function Details({
     const selected = report.periods[next];
     if (!selected) return;
     setIndex(next);
-    AccessibilityInfo.announceForAccessibility(periodDetail(report, selected, next).label);
+    const { label } = periodDetail(report, selected, next);
+    AccessibilityInfo.announceForAccessibility(
+      selected.clockChange ? `${label}. ${selected.clockChange}` : label,
+    );
   }
   const cardY = useRef(0);
   return (
@@ -483,6 +526,7 @@ function Details({
         accessible
         accessibilityLiveRegion="polite"
         accessibilityLabel={detail.label}
+        accessibilityValue={period.clockChange ? { text: period.clockChange } : undefined}
         onLayout={(event) => {
           cardY.current = event.nativeEvent.layout.y;
           if (revealOnLayout.current) {
@@ -518,6 +562,11 @@ function Details({
             </Text>
           )}
         </View>
+        {period.clockChange && (
+          <Text selectable style={[styles.caption, { width: "100%" }]}>
+            {period.clockChange}
+          </Text>
+        )}
       </View>
       <View style={[styles.row, { marginTop: 13 }]}>
         <Arrow
@@ -542,7 +591,7 @@ function Details({
       <Text accessibilityRole="header" style={styles.heading}>
         Toutes les périodes
       </Text>
-      {report.periods.map(({ startMs, phase, range, duration }, i) => {
+      {report.periods.map(({ startMs, phase, range, duration, clockChange }, i) => {
         const { color, label, short } = periodStyles[phase];
         const selected = index === i;
         return (
@@ -551,6 +600,7 @@ function Details({
             accessibilityRole="button"
             accessibilityLabel={`${periodPosition(i, count)}, ${range}, ${label}, ${duration.spoken}`}
             accessibilityState={{ selected }}
+            accessibilityValue={clockChange ? { text: clockChange } : undefined}
             onPress={() => {
               choose(i);
               show(cardY.current);
@@ -563,6 +613,7 @@ function Details({
             <Text style={[styles.item, { marginLeft: "auto", fontWeight: "600" }]}>
               {duration.text}
             </Text>
+            {clockChange && <Text style={[styles.caption, { width: "100%" }]}>{clockChange}</Text>}
           </Pressable>
         );
       })}
@@ -570,7 +621,7 @@ function Details({
   );
 }
 
-function Arrow({
+export function Arrow({
   label,
   onPress,
   text,
@@ -718,6 +769,20 @@ const styles = StyleSheet.create({
     borderColor: "#ffffff15",
   },
   total: { color: "#f7f8ff", fontWeight: "600", fontSize: 13.5, fontVariant: ["tabular-nums"] },
+  trends: {
+    alignSelf: "flex-start",
+    flexDirection: "row",
+    alignItems: "center",
+    minHeight: 44,
+    paddingHorizontal: 15,
+    paddingVertical: 6,
+    gap: 9,
+    backgroundColor: "#172240ed",
+    borderRadius: 24,
+    borderWidth: 1,
+    borderColor: "#e4e6ff30",
+    marginBottom: 8,
+  },
   explore: {
     minHeight: 44,
     minWidth: 44,

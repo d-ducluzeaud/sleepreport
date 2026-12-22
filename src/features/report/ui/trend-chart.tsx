@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { duration as nightDuration } from "./night";
+import { Fragment, useState } from "react";
 import { Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 
 type ChartMode = {
@@ -23,6 +24,7 @@ type Month = {
 type Dates = {
   days: readonly Day[];
   selectedDate: string;
+  selectedContent?: (row?: React.ReactElement) => React.ReactNode;
   onSelectDate: (date: string) => void;
 };
 
@@ -51,16 +53,7 @@ const dayFormat = new Intl.DateTimeFormat("fr-FR", {
 const monthFormat = new Intl.DateTimeFormat("fr-FR", { month: "long", timeZone: "UTC" });
 
 function duration(value: number) {
-  const hours = Math.floor(value / 60);
-  const minutes = value % 60;
-  const h = hours > 1 ? "heures" : "heure";
-  const m = minutes > 1 ? "minutes" : "minute";
-  return {
-    text: hours ? `${hours} h ${String(minutes).padStart(2, "0")}` : `${minutes} min`,
-    spoken: [hours && `${hours} ${h}`, (minutes || !hours) && `${minutes} ${m}`]
-      .filter(Boolean)
-      .join(" "),
-  };
+  return nightDuration(value * 60_000);
 }
 
 // Four equally spaced whole-hour ticks, including the lowest and highest samples.
@@ -112,44 +105,52 @@ const states = {
 };
 
 export function MonthChart(props: Dates & ChartMode) {
-  const { days, selectedDate, onSelectDate, list } = props;
+  const { days, selectedDate, onSelectDate, list, selectedContent } = props;
   const values = days.map(reading).filter((value) => value !== undefined);
   const available = values.length > 0;
   return (
-    <View style={{ gap: 8 }}>
-      <Heading {...props} title="Sommeil par nuit" available={available} />
-      {available && !list ? (
-        <MonthPlot {...props} axis={scale(values)} />
-      ) : (
-        <View>
-          {days.map((day) => {
-            const selected = day.date === selectedDate;
-            const label = dayFormat.format(new Date(day.date)).replace(/^1 /, "1er ");
-            const value = reading(day);
-            const time = value === undefined ? null : duration(value);
-            const state = states[day.status];
-            return (
-              <Pressable
-                key={day.date}
-                accessibilityRole="button"
-                accessibilityState={{ selected }}
-                accessibilityLabel={`${label}, ${time?.spoken ?? state}`}
-                onPress={() => onSelectDate(day.date)}
-                style={({ pressed }) => [
-                  styles.item,
-                  styles.day,
-                  selected && styles.selected,
-                  pressed && styles.pressed,
-                ]}
-              >
-                <Text style={[styles.body, selected && { color: gold }]}>{label}</Text>
-                <Text style={styles.value}>{time?.text ?? state}</Text>
-              </Pressable>
-            );
-          })}
-        </View>
-      )}
-    </View>
+    <>
+      <View style={{ gap: 8 }}>
+        <Heading {...props} title="Sommeil par nuit" available={available} />
+        {available && !list ? (
+          <MonthPlot {...props} axis={scale(values)} />
+        ) : (
+          <View>
+            {days.map((day) => {
+              const selected = day.date === selectedDate;
+              const label = dayFormat.format(new Date(day.date)).replace(/^1 /, "1er ");
+              const value = reading(day);
+              const time = value === undefined ? null : duration(value);
+              const state = states[day.status];
+              const button = (
+                <Pressable
+                  key={day.date}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected }}
+                  accessibilityLabel={`${label}, ${time?.spoken ?? state}`}
+                  onPress={() => onSelectDate(day.date)}
+                  style={({ pressed }) => [
+                    styles.item,
+                    styles.day,
+                    selected && styles.selected,
+                    pressed && styles.pressed,
+                  ]}
+                >
+                  <Text style={[styles.body, selected && { color: gold }]}>{label}</Text>
+                  <Text style={styles.value}>{time?.text ?? state}</Text>
+                </Pressable>
+              );
+              return selected && selectedContent ? (
+                <Fragment key={day.date}>{selectedContent(button)}</Fragment>
+              ) : (
+                button
+              );
+            })}
+          </View>
+        )}
+      </View>
+      {available && !list && selectedContent?.()}
+    </>
   );
 }
 

@@ -1,0 +1,35 @@
+import { historyPeriod } from "./model/history";
+import { summarizeNight, type Observation } from "./model/night";
+import { summarizeTrends } from "./model/trends";
+import type { NightWindow } from "./ui/night";
+
+export type NightSource = {
+  readonly window: NightWindow;
+  readonly read: (window: NightWindow) => Promise<readonly Observation[]>;
+};
+
+export type Year = () => ReadonlyMap<string, NightSource>;
+
+export async function readHistory(year: Year) {
+  const entries = await Promise.all(
+    Array.from(year(), async ([date, source]) => {
+      const { window } = source;
+      const night = summarizeNight(window, await source.read(window));
+      return { date, window, night };
+    }),
+  );
+  function period(anchor: string, months: 1 | 6) {
+    return historyPeriod(summarizeTrends({ kind: "months", anchor, months }, entries));
+  }
+  const months = Array.from({ length: 12 }, (_, index) => {
+    const month = "2026-" + String(index + 1).padStart(2, "0");
+    return { month, ...period(month + "-01", 1) };
+  });
+  return {
+    entries: new Map(entries.map((entry) => [entry.date, entry])),
+    months,
+    semesters: [period("2026-06-30", 6), period("2026-12-31", 6)] as const,
+  };
+}
+
+export type HistoryData = Awaited<ReturnType<typeof readHistory>>;

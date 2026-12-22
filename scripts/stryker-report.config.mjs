@@ -6,12 +6,14 @@ export default {
   mutate: [
     "src/features/report/model/night.ts",
     "src/features/report/model/trends.ts",
+    "src/features/report/model/history.ts",
     "src/features/report/ui/night.ts",
   ],
   ignorePatterns: [
     "**",
     "!src/features/report/model/night.ts",
     "!src/features/report/model/trends.ts",
+    "!src/features/report/model/history.ts",
     "!src/features/report/ui/night.ts",
     "!test/report/*.ts",
     "!package.json",

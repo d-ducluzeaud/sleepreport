@@ -1,0 +1,103 @@
+import { expect, jest, test } from "@jest/globals";
+import { act, fireEvent, render, screen } from "@testing-library/react-native";
+import { SafeAreaInsetsContext } from "react-native-safe-area-context";
+import { History } from "./history";
+import type { NightSource } from "./history-data";
+
+function wrapper({ children }: { children: React.ReactNode }) {
+  return (
+    <SafeAreaInsetsContext.Provider value={{ top: 44, bottom: 34, left: 0, right: 0 }}>
+      {children}
+    </SafeAreaInsetsContext.Provider>
+  );
+}
+
+const window = {
+  startMs: Date.parse("2026-12-12T22:00Z"),
+  endMs: Date.parse("2026-12-13T06:00Z"),
+  timeZone: "Europe/Paris",
+} as const;
+
+const pending = () => Promise.withResolvers<Awaited<ReturnType<NightSource["read"]>>>();
+function year(read: NightSource["read"]) {
+  return () => new Map([["2026-12-13", { window, read }]]);
+}
+const close = jest.fn<() => void>();
+const press = (name: string) => fireEvent.press(screen.getByRole("button", { name }));
+
+test("an entirely awake night counts and an incomplete year discloses no invented values", async () => {
+  const ready = year(async () => [{ ...window, stage: "awake" }]);
+  const { rerender } = await render(<History year={ready} onClose={close} />, { wrapper });
+  expect(screen.getByText("1 nuit complète sur 31")).toBeVisible();
+  await press("1 mois");
+  expect(screen.getByLabelText("0 h 00 de sommeil moyen par nuit")).toBeVisible();
+  const unknown = year(async () => [{ ...window, stage: "other" }]);
+  await rerender(<History year={unknown} onClose={close} />);
+  expect(screen.getByText("Aucune nuit complète")).toBeVisible();
+  expect(screen.getByText("8 h 00 de phase inconnue")).toBeVisible();
+  expect(screen.queryByText("Sommeil moyen par nuit")).toBeNull();
+  const conflict = year(async () => [
+    { ...window, stage: "core" },
+    { ...window, stage: "deep" },
+  ]);
+  await rerender(<History year={conflict} onClose={close} />);
+  expect(
+    screen.getByRole("button", { name: /13 décembre 2026, Données incohérentes/ }),
+  ).toBeVisible();
+  expect(screen.queryByRole("button", { name: "Explorer ma nuit" })).toBeNull();
+});
+
+test("clears old readings on every request, ignores a late failure and retries privately", async () => {
+  const old = pending();
+  const next = pending();
+  const retry = pending();
+  const read = jest
+    .fn<NightSource["read"]>()
+    .mockResolvedValueOnce([{ ...window, stage: "core" }])
+    .mockReturnValueOnce(next.promise)
+    .mockReturnValueOnce(retry.promise);
+  const ready = year(read);
+  const { rerender } = await render(<History year={ready} onClose={close} />, { wrapper });
+  expect(screen.getByText("1 nuit complète sur 31")).toBeVisible();
+  await rerender(<History year={year(() => old.promise)} onClose={close} />);
+  expect(screen.getByText("Chargement des tendances…")).toBeVisible();
+  await rerender(<History year={ready} onClose={close} />);
+  expect(screen.queryByText("1 nuit complète sur 31")).toBeNull();
+  await act(() => old.reject(new Error("synthetic")));
+  expect(screen.getByText("Chargement des tendances…")).toBeVisible();
+  await act(() => next.reject(new Error("synthetic")));
+  expect(screen.getByText("Impossible de charger les tendances")).toBeVisible();
+  expect(screen.queryByText(/synthetic/)).toBeNull();
+  await press("Réessayer");
+  expect(screen.getByText("Chargement des tendances…")).toBeVisible();
+  await act(() => retry.resolve([]));
+  expect(screen.getByText("Aucune donnée pour cette nuit")).toBeVisible();
+});
+
+test.each([
+  [29, "moins d’une minute", "< 1 min"],
+  [90, "1 minute", "1 min"],
+] as const)(
+  "the calendar, chart and report agree for %i seconds",
+  async (seconds, speech, text) => {
+    const change = window.startMs + seconds * 1000;
+    const source = year(async () => [
+      { ...window, endMs: change, stage: "core" },
+      { ...window, startMs: change, stage: "awake" },
+    ]);
+    await render(<History year={source} onClose={close} />, { wrapper });
+    expect(
+      screen.getByRole("button", {
+        name: "dimanche 13 décembre 2026, " + speech + " de sommeil enregistré",
+      }),
+    ).toBeVisible();
+    expect(screen.getAllByText(text).length).toBeGreaterThan(0);
+    await press("1 mois");
+    await press("Liste");
+    expect(screen.getByRole("button", { name: "13 décembre 2026, " + speech })).toBeVisible();
+    await press("Explorer ma nuit");
+    expect(
+      screen.getByLabelText(new RegExp("^" + speech + " de sommeil enregistré$", "i")),
+    ).toBeVisible();
+  },
+);

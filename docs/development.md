@@ -67,9 +67,11 @@ cp test/ios/MinuitJourney.swift test/ios/project.rb "$JOURNEY/"
     xcrun xcresulttool export attachments --path "$1.xcresult" --output-path "$1"
   }
   run_journey testReport
+  run_journey testTrends
   trap 'xcrun simctl ui "$IOS_SIMULATOR_UUID" content_size large' EXIT
   xcrun simctl ui "$IOS_SIMULATOR_UUID" content_size accessibility-large
   run_journey testLargeText
+  run_journey testLargeTrends
 )
 ```
 

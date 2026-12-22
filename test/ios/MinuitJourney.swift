@@ -134,6 +134,69 @@ final class MinuitJourney: XCTestCase {
         capture("phases")
     }
 
+    func testTrends() {
+        continueAfterFailure = false
+        app.launch()
+        expect("7 heures 28 minutes de sommeil enregistré")
+        let trends = app.buttons["Tendances"]
+        XCTAssertTrue(trends.isHittable)
+        trends.tap()
+        expect("29 nuits complètes sur 31")
+        capture("calendar")
+
+        app.buttons["1 mois"].tap()
+        expect("7 h 30 de sommeil moyen par nuit")
+        capture("month")
+        app.buttons["6 mois"].tap()
+        expect("7 h 29 de sommeil moyen par nuit")
+        expect("172 nuits complètes sur 184")
+        capture("semester")
+        app.buttons["Calendrier"].tap()
+
+        let day = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "dimanche 13 décembre 2026,")).firstMatch
+        reveal(day)
+        day.tap()
+        capture("selected")
+        let open = app.buttons["Explorer ma nuit"]
+        reveal(open)
+        open.tap()
+        expect("Nuit du 12 au 13 décembre")
+        expect(observation)
+        tapPeriod(midpoint: 111.5, lane: 0)
+        expect(firstWake)
+        capture("first-wake")
+        returnToSummary()
+        app.buttons["Retour aux tendances"].tap()
+        expect("Explorer ma nuit")
+        XCTAssertTrue(day.isSelected)
+        XCTAssertTrue(open.isHittable)
+        capture("returned")
+    }
+
+    func testLargeTrends() {
+        continueAfterFailure = false
+        app.launch()
+        let trends = app.buttons["Tendances"]
+        reveal(trends)
+        trends.tap()
+        expect("29 nuits complètes sur 31")
+        capture("large-calendar")
+        let day = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "dimanche 13 décembre 2026,")).firstMatch
+        reveal(day)
+        day.tap()
+        let open = app.buttons["Explorer ma nuit"]
+        reveal(open)
+        capture("large-selected")
+        open.tap()
+        let back = app.buttons["Retour aux tendances"]
+        reveal(back)
+        back.tap()
+        expect("Explorer ma nuit")
+        XCTAssertTrue(day.isSelected)
+        XCTAssertTrue(open.isHittable)
+        capture("large-returned")
+    }
+
     func testLargeText() {
         continueAfterFailure = false
         app.launch()

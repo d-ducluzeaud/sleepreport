@@ -67,6 +67,19 @@ test("keeps the landscape edge to edge when the padded report changes width", as
   }
 });
 
+test("reserves the moon side of the landscape for a cross-year title until it stacks", async () => {
+  const startMs = Date.parse("2025-12-31T22:30:00Z");
+  const endMs = startMs + 3_600_000;
+  const night = prepare([{ startMs, endMs, stage: "deep" }], startMs, endMs);
+  await render(<ReportScreen state={{ status: "ready", report: night }} />, { wrapper });
+  const title = "Nuit du 31 décembre 2025 au 1 janvier 2026";
+  expect(screen.getByText(title)).toHaveStyle({ maxWidth: "65%" });
+  await fireEvent(screen.getByTestId("report"), "layout", {
+    nativeEvent: { layout: { width: 320 } },
+  });
+  expect(screen.getByText(title)).not.toHaveStyle({ maxWidth: "65%" });
+});
+
 test("shows the simulated Minuit night with all four totals and both times", async () => {
   await render(overview, { wrapper });
   expect(screen.getByRole("header", { name: "SleepReport" })).toBeVisible();
@@ -98,6 +111,7 @@ test("shows the simulated Minuit night with all four totals and both times", asy
   ]) {
     expect(screen.getByLabelText(label)).toBeVisible();
   }
+  expect(screen.queryByText(/Passage à l’heure/)).toBeNull();
   expect(screen.getByLabelText("Endormissement à 23:12")).toBeVisible();
   expect(screen.getByLabelText("Réveil à 07:04")).toBeVisible();
 });
@@ -268,6 +282,7 @@ test("uses observation bounds on the chart even when the night begins and ends a
   );
   await render(<ReportScreen state={{ status: "ready", report: bounded }} />, { wrapper });
   await fireEvent.press(button("Explorer la chronologie de 23:10 à 07:07"));
+  expect(screen.queryByText(/Passage à l’heure/)).toBeNull();
   expect(screen.getByLabelText("Endormissement à 23:12")).toBeVisible();
   expect(screen.getByLabelText("Réveil à 07:04")).toBeVisible();
   expect(screen.getByText("23:10", { includeHiddenElements: true })).toBeOnTheScreen();
@@ -439,6 +454,25 @@ test("shows zero sleep, the observed night and no sleep endpoints for an all-awa
   expect(button("Période 1 sur 1, 23:12 – 07:04, Éveil, 7 heures 52 minutes")).toBeSelected();
 });
 
+test.each([
+  ["2026-03-29", "01:57 – 03:19", "Passage à l’heure d’été, de 2 h à 3 h."],
+  ["2026-10-25", "02:57 – 02:19", "Passage à l’heure d’hiver, de 3 h à 2 h."],
+] as const)("explains a 22-minute clock crossing on %s", async (date, range, change) => {
+  const startMs = Date.parse(`${date}T00:57:00Z`);
+  const endMs = startMs + 22 * 60_000;
+  const night = prepare([{ startMs, endMs, stage: "core" }], startMs, endMs);
+  await render(<ReportScreen state={{ status: "ready", report: night }} />, { wrapper });
+  expect(screen.getByText(change)).toBeVisible();
+  await fireEvent.press(button("Explorer ma nuit"));
+  const selected = screen.getByLabelText(`Période 1 sur 1, Sommeil léger, ${range}, 22 minutes`);
+  const row = button(`Période 1 sur 1, ${range}, Sommeil léger, 22 minutes`);
+  for (const element of [selected, row]) {
+    expect(within(element).getByText(range)).toBeVisible();
+    expect(within(element).getByText(change)).toBeVisible();
+    expect(element).toHaveAccessibilityValue({ text: change });
+  }
+});
+
 test("selects repeated wall-clock intervals independently and announces the position on iOS", async () => {
   const start = Date.parse("2026-10-25T00:00:00Z");
   const halfHour = 1800000;
@@ -466,7 +500,12 @@ test("selects repeated wall-clock intervals independently and announces the posi
     expect(screen.getByRole("button", { selected: true })).toBe(row);
     expect(screen.getByLabelText(detail)).toBeVisible();
     expect(announce).toHaveBeenCalledTimes(choices);
-    if (choices) expect(announce).toHaveBeenLastCalledWith(detail);
+    const change = "Passage à l’heure d’hiver, de 3 h à 2 h.";
+    if (choices)
+      expect(announce).toHaveBeenLastCalledWith(row === middle ? `${detail}. ${change}` : detail);
+    const card = within(screen.getByLabelText(detail));
+    if (row === middle) expect(card.getByText(change)).toBeVisible();
+    else expect(card.queryByText(change)).toBeNull();
   }
   checkSelection(middle, `Période 2 sur 3, ${awake}`, 0);
   expect(screen.getByText("Période 2 sur 3", { includeHiddenElements: true })).not.toBeNull();

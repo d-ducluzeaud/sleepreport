@@ -1,3 +1,4 @@
+import "./history.test.ts";
 import "./trends.test.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -215,5 +216,28 @@ for (const [start, ticks] of [
     const state = presentNight(window, summarizeNight(window, [{ ...window, stage: "core" }]));
     assert.equal(state.status, "ready");
     assert.deepEqual(state.report.ticks, ticks);
+  });
+}
+
+for (const [date, change] of [
+  ["2026-03-29", "Passage à l’heure d’été, de 2 h à 3 h."],
+  ["2026-10-25", "Passage à l’heure d’hiver, de 3 h à 2 h."],
+  ["2026-10-26", undefined],
+] as const) {
+  test(`marks only the period ending at the Paris clock change on ${date}`, () => {
+    const boundary = Date.parse(`${date}T01:00:00Z`);
+    // The first period crosses UTC midnight without a change of Paris offset.
+    const window = windowAt(180, boundary - 120 * minute);
+    const samples = [
+      { startMs: window.startMs, endMs: boundary - 1, stage: "core" },
+      { startMs: boundary - 1, endMs: boundary, stage: "awake" },
+      { startMs: boundary, endMs: window.endMs, stage: "deep" },
+    ];
+    const state = presentNight(window, summarizeNight(window, samples));
+    assert.equal(state.status, "ready");
+    assert.deepEqual(
+      state.report.periods.map((period) => period.clockChange),
+      [undefined, change, undefined],
+    );
   });
 }

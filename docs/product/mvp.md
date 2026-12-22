@@ -10,7 +10,7 @@ Combien de temps ai-je dormi et qu’est-ce qui explique l’écart avec la dur�
 2. Comparer le sommeil à la période observée. Sur cette nuit entièrement renseignée, l’éveil explique tout l’écart.
 3. Retrouver la deuxième période en touchant sa barre ou « Explorer ». La situer dans le total de sa phase. Revenir au résumé.
 
-L’application présente une seule nuit fictive, hors ligne et en lecture seule. L’historique, les siestes, les comptes, la synchronisation, le partage et HealthKit restent hors périmètre. Aucun score, diagnostic ou conseil médical.
+Depuis le résumé, « Tendances » ouvre le [calendrier de démonstration](tendances.md). Les nuits de 2026 sont fictives, hors ligne et en lecture seule. Les siestes, les comptes, la synchronisation, le partage et HealthKit restent hors périmètre. Aucun score, diagnostic ou conseil médical.
 
 ## Maquettes historiques
 
