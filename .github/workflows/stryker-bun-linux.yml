@@ -1,0 +1,81 @@
+name: Stryker Linux pilot
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened]
+    paths:
+      - .github/workflows/stryker-bun-linux.yml
+      - benchmarks/stryker-bun/**
+      - test/integration/stryker-bun-linux.test.ts
+
+permissions: {}
+concurrency:
+  group: stryker-linux-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  harness:
+    name: Bun pilot (harness)
+    if: &pilot >-
+      github.repository == 'd-ducluzeaud/sleepreport' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.user.login == github.repository_owner &&
+      github.head_ref == 'codex/stryker-bun-linux'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions: { contents: read }
+    env:
+      PILOT_GROUP: harness
+    outputs: &times
+      node_ms: ${{ steps.measure.outputs.node_ms }}
+      bun_ms: ${{ steps.measure.outputs.bun_ms }}
+      attempt: ${{ github.run_attempt }}
+    steps: &measure
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - run: echo "NODE_START=$(date +%s%3N)" >> "$GITHUB_ENV"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+      - id: measure
+        run: bash benchmarks/stryker-bun/measure-linux.sh
+
+  report:
+    name: Bun pilot (report-review-input)
+    if: *pilot
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions: { contents: read }
+    env:
+      PILOT_GROUP: report-review-input
+    outputs: *times
+    steps: *measure
+
+  summary:
+    name: Bun pilot (parallel time)
+    needs: [harness, report]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    permissions: {}
+    steps:
+      - name: Compare both groups from the same attempt
+        env:
+          HARNESS_ATTEMPT: ${{ needs.harness.outputs.attempt }}
+          REPORT_ATTEMPT: ${{ needs.report.outputs.attempt }}
+          NODE_HARNESS: ${{ needs.harness.outputs.node_ms }}
+          NODE_REPORT: ${{ needs.report.outputs.node_ms }}
+          BUN_HARNESS: ${{ needs.harness.outputs.bun_ms }}
+          BUN_REPORT: ${{ needs.report.outputs.bun_ms }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$HARNESS_ATTEMPT" == "$GITHUB_RUN_ATTEMPT" && "$REPORT_ATTEMPT" == "$GITHUB_RUN_ATTEMPT" ]] || exit 1
+          for ms in "$NODE_HARNESS" "$NODE_REPORT" "$BUN_HARNESS" "$BUN_REPORT"; do
+            [[ "$ms" =~ ^[1-9][0-9]{0,6}$ ]] || exit 1
+          done
+          node_ms=$(( NODE_HARNESS > NODE_REPORT ? NODE_HARNESS : NODE_REPORT ))
+          bun_ms=$(( BUN_HARNESS > BUN_REPORT ? BUN_HARNESS : BUN_REPORT ))
+          echo "Estimated parallel time including setup: Node $node_ms ms, Bun $bun_ms ms" | tee -a "$GITHUB_STEP_SUMMARY"

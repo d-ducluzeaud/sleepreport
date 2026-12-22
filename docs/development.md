@@ -22,7 +22,7 @@ The bundled ranges cover known packages and can lag upstream recommendations. Of
 
 [Oxlint discovers projects by filename](https://oxc.rs/docs/guide/usage/linter/cli#basic-configuration). The root `tsconfig.json` covers Expo source and `test/app`. The `tsconfig.json` files in `scripts` and `test/integration` extend `tsconfig.harness.json` so [typed lint](https://oxc.rs/docs/guide/usage/linter/type-aware) resolves Node types there. Run `node --test test/integration/typed-lint.test.ts` to check diagnostics in all four directories. If you add a directory, check project assignment with `OXC_LOG=debug npm run lint:typed`.
 
-The lockfile pins the development-only `oxlint-tsgolint` backend and its native packages. It uses TypeScript 7 semantics, so `npm run typecheck` still checks both projects with the pinned TypeScript 6 compiler. Root-level `knip.config.ts` remains under syntax lint and strict harness compilation because the nearest project is Expo and excludes it.
+The lockfile pins the development-only `oxlint-tsgolint` backend and its native packages. Typed lint and `npm run typecheck` run separately. The latter uses the pinned TypeScript 7.1 compiler for both projects. Root-level `knip.config.ts` remains under syntax lint and strict harness compilation because the nearest project is Expo and excludes it.
 
 The floating-promise rule recognizes `test` from `node:test` because the runner tracks top-level registrations. The same match can include subtests. Always await or return `t.test(...)` so a parent cannot finish before its children.
 
@@ -162,19 +162,21 @@ Check for a manual `iOS Simulator Pilot` run on `main`. Match its full head SHA,
 
 Use GitHub's conclusion for the outcome. Log lines and the step summary are diagnostics from the same runner, never independent review or merge evidence. For an initial dispatch, measure the wait from run creation to job start and total time from dispatch to completion, including cleanup. For a rerun, use the selected attempt's start time instead of the original creation time. The driver's elapsed time excludes runner wait and workflow setup.
 
-## TypeScript 7 advisory check
+## TypeScript 7.1
 
-TypeScript 6 remains the root compiler for **Quality** and dependency-cruiser. In a trial with TypeScript 7.0.2 installed at the root, dependency-cruiser 18.9.1 exited successfully after scanning zero modules on all three platforms. The integration suite checks that a directory scan discovers a known TypeScript module and that forbidden imports still fail.
+`npm run typecheck` checks the harness and Expo app without emitting files. Both checks run in **Verification** and must pass for **Quality**. The root lockfile pins the compiler and its platform binaries. Install with `npm ci --ignore-scripts` and keep optional dependencies enabled.
 
-The separate [TypeScript 7 workflow](../.github/workflows/typescript7.yml) checks the harness and app on Linux for PRs targeting `main` and pushes to `main`. Keep it out of required checks. To reproduce it after the root install above, run these commands from the repository root.
+Expo SDK 58 expects `typescript ~6.0.3` in its online version check. Keep that package for Expo and tools that import `typescript`, including dependency-cruiser. The `typescript7` npm alias installs TypeScript 7.1.2 alongside it. Use `npm run tsc7 -- --version` to check the required compiler. A bare `tsc` can resolve to TypeScript 6. Remove the alias once Expo accepts 7.1 and both the online check and Expo Doctor pass with a single compiler.
+
+TypeScript 7.0.2 previously allowed dependency-cruiser to report success with zero modules. Version 18.9.1 of dependency-cruiser supports the [TypeScript 7.1 API](https://github.com/sverweij/dependency-cruiser/blob/main/doc/faq.md). Check discovery and forbidden imports together when updating the compiler.
 
 ```sh
-npm ci --prefix .github/typescript7 --ignore-scripts --no-audit
-./.github/typescript7/node_modules/.bin/tsc --noEmit -p tsconfig.harness.json
-./.github/typescript7/node_modules/.bin/tsc --noEmit -p tsconfig.json
+npm run typecheck
+npm run architecture:check
+node --test test/integration/typescript7.test.ts test/integration/architecture.test.ts
 ```
 
-The weekly npm Dependabot job monitors both lockfiles. Review compiler and platform package pins together. Before upgrading the root compiler, verify that dependency-cruiser supports it, inspects TypeScript modules on iOS, Android and web, and rejects the invalid imports in `test/integration/architecture.test.ts`. Require both projects to typecheck and rerun `npm run verify` and `npm run verify:expo` with the proposed root toolchain. Obtain owner review for the upgrade.
+Review Dependabot updates to the compiler and platform packages together. Confirm that iOS, Android and web scans include TypeScript and TSX modules. Run `npm run verify` and `npm run verify:expo` before requesting owner review.
 
 ## Test coverage and mutation
 
