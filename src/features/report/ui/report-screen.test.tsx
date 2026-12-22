@@ -1,7 +1,7 @@
 import { beforeEach, expect, jest, test } from "@jest/globals";
 import { render, screen, fireEvent, within } from "@testing-library/react-native";
 import { SafeAreaInsetsContext } from "react-native-safe-area-context";
-import { AccessibilityInfo, useWindowDimensions } from "react-native";
+import { AccessibilityInfo, ScrollView, useWindowDimensions } from "react-native";
 import minuit from "../../../../fixtures/medical/synthetic-minuit.json";
 import { summarizeNight, type Observation } from "../model/night";
 import { presentNight } from "./night";
@@ -78,7 +78,7 @@ test("shows the simulated Minuit night with all four totals and both times", asy
   expect(within(total).getByText("7 h 28")).toBeVisible();
   for (const text of [
     "Nuit du 12 au 13 décembre",
-    "7 h 52",
+    "7 h 52 d’observation, dont 24 min d’éveil",
     "Sommeil léger",
     "Sommeil profond",
     "Sommeil paradoxal",
@@ -89,10 +89,9 @@ test("shows the simulated Minuit night with all four totals and both times", asy
     expect(screen.getByText(text)).toBeVisible();
   }
   expect(screen.getAllByText("24 min")).toHaveLength(2);
-  expect(screen.getByLabelText("Temps d’éveil, 24 minutes")).toBeVisible();
   expect(screen.getByLabelText("Éveil, 24 minutes")).toBeVisible();
   for (const label of [
-    "Nuit observée, 7 heures 52 minutes",
+    "7 heures 52 minutes d’observation, dont 24 minutes d’éveil",
     "Sommeil léger, 4 heures 7 minutes",
     "Sommeil profond, 1 heure 46 minutes",
     "Sommeil paradoxal, 1 heure 35 minutes",
@@ -101,6 +100,75 @@ test("shows the simulated Minuit night with all four totals and both times", asy
   }
   expect(screen.getByLabelText("Endormissement à 23:12")).toBeVisible();
   expect(screen.getByLabelText("Réveil à 07:04")).toBeVisible();
+});
+
+async function tapPlot(width: number, locationX: number, locationY: number) {
+  const plot = screen.getByTestId("timeline-plot");
+  await fireEvent(plot, "layout", { nativeEvent: { layout: { width } } });
+  await fireEvent.press(plot, { nativeEvent: { locationX, locationY } });
+}
+
+test("opens the short wake from the summary, then lets the user return and start at period two", async () => {
+  await render(overview, { wrapper });
+  await tapPlot(330, (111.5 / 472) * 330 - 4, 8);
+  expect(button("Période 5 sur 23, 01:01 – 01:06, Éveil, 5 minutes")).toBeSelected();
+  expect(screen.getByText("sur 24 min cette nuit")).toBeVisible();
+  expect(within(button("Retour au résumé")).getByText("Résumé")).toBeVisible();
+  expect(
+    within(screen.getByTestId("report-scroll")).queryByRole("button", { name: "Retour au résumé" }),
+  ).toBeNull();
+  await fireEvent.press(button("Retour au résumé"));
+  await fireEvent.press(button("Explorer la chronologie de 23:12 à 07:04"));
+  expect(button("Période 2 sur 23, 23:36 – 00:17, Sommeil profond, 41 minutes")).toBeSelected();
+});
+
+test("opens the first period on touch, but defaults to the second on VoiceOver activation", async () => {
+  await render(overview, { wrapper });
+  await tapPlot(330, 5, 46);
+  expect(button("Période précédente")).toBeDisabled();
+  await fireEvent.press(button("Retour au résumé"));
+  await fireEvent(button("Explorer la chronologie de 23:12 à 07:04"), "accessibilityTap");
+  await fireEvent(button("Afficher la période sélectionnée"), "accessibilityTap");
+  expect(button("Période 2 sur 23, 23:36 – 00:17, Sommeil profond, 41 minutes")).toBeSelected();
+});
+
+// React Native’s Jest preset shares the imperative methods on its mock prototype.
+const scrollMock: { prototype: React.ComponentRef<typeof ScrollView> } = ScrollView;
+
+test("reveals the tapped card once on a compact screen, but keeps generic exploration at the top", async () => {
+  jest
+    .mocked(useWindowDimensions)
+    .mockReturnValue({ width: 375, height: 667, fontScale: 2, scale: 2 });
+  const scrollTo = jest.mocked(scrollMock.prototype.scrollTo).mockClear();
+  await render(overview, { wrapper });
+  await tapPlot(330, 78, 8);
+  const wake = screen.getByLabelText(/^Période 5 sur 23, Éveil,/);
+  expect(scrollTo).not.toHaveBeenCalled();
+  await fireEvent(wake, "layout", { nativeEvent: { layout: { y: 765 } } });
+  expect(scrollTo).toHaveBeenCalledWith({ y: 765, animated: false });
+  await fireEvent(wake, "layout", { nativeEvent: { layout: { y: 847 } } });
+  expect(scrollTo).toHaveBeenCalledTimes(1);
+
+  for (const label of ["Explorer ma nuit", "Explorer la chronologie de 23:12 à 07:04"]) {
+    await fireEvent.press(button("Retour au résumé"));
+    await fireEvent.press(button(label));
+    const deep = screen.getByLabelText(/^Période 2 sur 23, Sommeil profond,/);
+    await fireEvent(deep, "layout", { nativeEvent: { layout: { y: 765 } } });
+    expect(scrollTo).toHaveBeenCalledTimes(1);
+  }
+});
+
+test("keeps the graph visible when opening a period at regular size", async () => {
+  const scrollTo = jest.mocked(scrollMock.prototype.scrollTo).mockClear();
+  await render(overview, { wrapper });
+  await tapPlot(330, 78, 8);
+  const wake = screen.getByLabelText(/^Période 5 sur 23, Éveil,/);
+  await fireEvent(wake, "layout", { nativeEvent: { layout: { y: 440 } } });
+  await fireEvent(screen.getByTestId("report"), "layout", {
+    nativeEvent: { layout: { width: 320 } },
+  });
+  await fireEvent(wake, "layout", { nativeEvent: { layout: { y: 765 } } });
+  expect(scrollTo).not.toHaveBeenCalled();
 });
 
 test("explores every period, stops at both ends and returns to the summary", async () => {
@@ -126,7 +194,7 @@ test("explores every period, stops at both ends and returns to the summary", asy
       }),
     ).toBeVisible();
   }
-  await fireEvent.press(screen.getByTestId("segment-4", { includeHiddenElements: true }));
+  await tapPlot(235, (111.5 / 472) * 235 + 4, 30);
   const wake = screen.getByLabelText(
     "Période 5 sur 23, Éveil, 01:01 – 01:06, 5 minutes sur 24 minutes cette nuit",
   );
@@ -239,14 +307,16 @@ test("separates missing and unclassified time from observed wakefulness", async 
   expect(screen.getByLabelText("Éveil, 10 minutes")).toBeVisible();
   expect(screen.queryByText("Sommeil léger")).toBeNull();
   expect(screen.queryByText("Sommeil enregistré")).toBeNull();
-  expect(screen.queryByText("Nuit observée")).toBeNull();
+  expect(screen.queryByText(/d’observation/)).toBeNull();
+  expect(screen.queryByLabelText(/d’observation/)).toBeNull();
   expect(screen.queryByLabelText(/Endormissement à/)).toBeNull();
   await fireEvent.press(button("Explorer ma nuit"));
   expect(
     screen.getByLabelText("Période 2 sur 4, Sans données, 23:22 – 23:32, 10 minutes"),
   ).toBeVisible();
-  for (const index of [1, 0, 1, 2, 3, 2, 1]) {
-    await fireEvent.press(segment(index));
+  const centers = [2, 7, 13, 105] as const;
+  for (const index of [1, 0, 1, 2, 3, 2, 1] as const) {
+    await tapPlot(236, centers[index], 30);
     expect(screen.queryByText(/cette nuit/)).toBeNull();
     expect(screen.queryByLabelText(/cette nuit/)).toBeNull();
     expect(
@@ -285,10 +355,12 @@ test("fills a 30-second timeline with a single period or proportional periods an
   );
   await render(<ReportScreen state={{ status: "ready", report: full }} />, { wrapper });
   expect(segment(0)).toHaveStyle({ flex: 30_000 });
-  expect(screen.getByLabelText("Nuit observée, moins d’une minute")).toBeVisible();
+  expect(
+    screen.getByLabelText("moins d’une minute d’observation, dont 0 minute d’éveil"),
+  ).toBeVisible();
   expect(screen.getByLabelText("Sommeil profond, moins d’une minute")).toBeVisible();
   expect(screen.getByLabelText("Éveil, 0 minute")).toBeVisible();
-  expect(screen.getByLabelText("Temps d’éveil, 0 minute")).toBeVisible();
+  expect(screen.getByText("< 1 min d’observation, dont 0 min d’éveil")).toBeVisible();
   await screen.rerender(<ReportScreen state={{ status: "ready", report: partial }} />);
   expect(screen.getByLabelText("Durée sans données, moins d’une minute")).toBeVisible();
   expect(segment(0)).toHaveStyle({ flex: 5_000 });
@@ -347,7 +419,9 @@ test("shows zero sleep, the observed night and no sleep endpoints for an all-awa
   expect(screen.getByText("Aucun sommeil enregistré")).toBeVisible();
   expect(screen.getByLabelText("0 minute de sommeil enregistré")).toBeVisible();
   expect(screen.getByLabelText("Éveil, 7 heures 52 minutes")).toBeVisible();
-  expect(screen.getByLabelText("Temps d’éveil, 7 heures 52 minutes")).toBeVisible();
+  expect(
+    screen.getByLabelText("7 heures 52 minutes d’observation, dont 7 heures 52 minutes d’éveil"),
+  ).toBeVisible();
   expect(screen.queryByText(/Endormissement|Réveil/)).toBeNull();
   await fireEvent.press(button("Explorer ma nuit"));
   expect(screen.getByText("Période 1 sur 1", { includeHiddenElements: true })).not.toBeNull();
@@ -393,7 +467,7 @@ test("selects repeated wall-clock intervals independently and announces the posi
   checkSelection(third, `Période 3 sur 3, ${light}`, 2);
   await fireEvent.press(button("Période précédente"));
   checkSelection(middle, `Période 2 sur 3, ${awake}`, 3);
-  await fireEvent.press(segment(2));
+  await tapPlot(300, 250, 96);
   checkSelection(third, `Période 3 sur 3, ${light}`, 4);
   announce.mockRestore();
 });

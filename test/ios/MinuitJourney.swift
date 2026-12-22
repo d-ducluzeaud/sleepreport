@@ -21,12 +21,51 @@ final class MinuitJourney: XCTestCase {
         add(image)
     }
 
-    private func reveal(_ button: XCUIElement, up: Bool = true) {
+    private func reveal(_ button: XCUIElement) {
         for _ in 0..<6 {
             if button.isHittable { return }
-            if up { app.swipeUp() } else { app.swipeDown() }
+            app.swipeUp()
         }
         XCTAssertTrue(button.isHittable)
+    }
+
+    private let observation = "7 heures 52 minutes d’observation, dont 24 minutes d’éveil"
+    private let firstWake = "Période 5 sur 23, Éveil, 01:01 – 01:06, 5 minutes sur 24 minutes cette nuit"
+    private let wakeRow = "Période 5 sur 23, 01:01 – 01:06, Éveil, 5 minutes"
+
+    private func returnToSummary() {
+        let back = app.buttons["Retour au résumé"]
+        XCTAssertTrue(back.isHittable, "Returning must not require scrolling")
+        back.tap()
+        expect("SleepReport")
+        expect(observation)
+    }
+
+    private func selectWakeAndReturn(captureName: String) {
+        let row = app.buttons[wakeRow]
+        reveal(row)
+        row.tap()
+        expect(firstWake)
+        XCTAssertTrue(row.isSelected)
+        expectWakeInViewport()
+        capture(captureName)
+        returnToSummary()
+    }
+
+    private func expectWakeInViewport() {
+        let card = find(firstWake)
+        XCTAssertTrue(app.frame.contains(card.frame), "Wake card outside viewport: \(card.frame)")
+        XCTAssertGreaterThanOrEqual(card.frame.minY, app.buttons["Retour au résumé"].frame.maxY)
+    }
+
+    private func tapPeriod(midpoint: CGFloat, lane: Int, offset: CGFloat = 0) {
+        let plot = app.descendants(matching: .any)["timeline-plot"]
+        reveal(plot)
+        // The synthetic night spans 472 minutes and four phase lanes, starting with wake.
+        let point = plot.coordinate(withNormalizedOffset: CGVector(
+            dx: midpoint / 472, dy: (CGFloat(lane) + 0.5) / 4
+        ))
+        point.withOffset(CGVector(dx: offset, dy: 0)).tap()
     }
 
     func testReport() {
@@ -38,16 +77,15 @@ final class MinuitJourney: XCTestCase {
         expect("SleepReport")
         expect("Endormissement à 23:12")
         expect("Réveil à 07:04")
-        expect("Nuit observée, 7 heures 52 minutes")
-        expect("Temps d’éveil, 24 minutes")
+        expect(observation)
         capture("overview")
         let explore = app.buttons["Explorer ma nuit"]
-        reveal(explore)
+        XCTAssertTrue(explore.isHittable, "Explore must be available without scrolling")
+        XCTAssertTrue(app.frame.contains(explore.frame))
         for label in ["Sommeil léger, 4 heures 7 minutes", "Sommeil profond, 1 heure 46 minutes",
                       "Sommeil paradoxal, 1 heure 35 minutes", "Éveil, 24 minutes"] {
             expect(label)
         }
-        capture("phases")
         explore.tap()
         expect("Données simulées")
         expect("7 heures 28 minutes de sommeil enregistré")
@@ -72,28 +110,25 @@ final class MinuitJourney: XCTestCase {
         }
         XCTAssertFalse(next.isEnabled)
         expect("Période 23 sur 23, Sommeil léger, 06:44 – 07:04, 20 minutes sur 4 heures 7 minutes cette nuit")
-        let row = app.buttons["Période 5 sur 23, 01:01 – 01:06, Éveil, 5 minutes"]
-        reveal(row)
-        row.tap()
-        expect("Période 5 sur 23, Éveil, 01:01 – 01:06, 5 minutes sur 24 minutes cette nuit")
-        XCTAssertTrue(row.isSelected)
-        capture("selection")
-        let back = app.buttons["Retour au résumé"]
-        reveal(back, up: false)
-        back.tap()
-        expect("Nuit observée, 7 heures 52 minutes")
-        let graph = app.buttons["Explorer la chronologie de 23:12 à 07:04"]
-        reveal(graph)
-        graph.tap()
-        expect("Période 2 sur 23, Sommeil profond, 23:36 – 00:17, 41 minutes sur 1 heure 46 minutes cette nuit")
-        // On the default-size portrait iPhones, tap the middle of the seventh period.
-        let chart = find("Chronologie").frame
-        app.coordinate(withNormalizedOffset: .zero)
-            .withOffset(CGVector(dx: app.frame.width * 0.48, dy: chart.maxY + 120)).tap()
-        expect("Période 7 sur 23, Sommeil profond, 01:33 – 02:07, 34 minutes sur 1 heure 46 minutes cette nuit")
-        back.tap()
-        expect("Nuit observée, 7 heures 52 minutes")
+        selectWakeAndReturn(captureName: "selection")
+
+        // 01:01–01:06 is only a few points wide. Start each tap from another selection.
+        tapPeriod(midpoint: 111.5, lane: 0)
+        expect(firstWake)
+        expectWakeInViewport()
+        capture("wake")
+        for offset: CGFloat in [-4, 4] {
+            tapPeriod(midpoint: 158, lane: 3)
+            expect("Période 7 sur 23, Sommeil profond, 01:33 – 02:07, 34 minutes sur 1 heure 46 minutes cette nuit")
+            tapPeriod(midpoint: 111.5, lane: 0, offset: offset)
+            expect(firstWake)
+        }
+        returnToSummary()
+        app.swipeUp()
+        XCTAssertTrue(find("Éveil, 24 minutes").isHittable)
+        capture("phases")
     }
+
     func testLargeText() {
         continueAfterFailure = false
         app.launch()
@@ -114,10 +149,12 @@ final class MinuitJourney: XCTestCase {
         next.tap()
         expect("Période 3 sur 23, Sommeil léger, 00:17 – 00:50, 33 minutes sur 4 heures 7 minutes cette nuit")
         capture("large-detail")
-        let back = app.buttons["Retour au résumé"]
-        reveal(back, up: false)
-        back.tap()
-        expect("SleepReport")
+        selectWakeAndReturn(captureName: "large-wake")
         expect("7 heures 28 minutes de sommeil enregistré")
+        tapPeriod(midpoint: 111.5, lane: 0)
+        expect(firstWake)
+        expectWakeInViewport()
+        capture("large-from-plot")
+        returnToSummary()
     }
 }

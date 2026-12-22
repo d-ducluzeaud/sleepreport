@@ -97,7 +97,7 @@ function expectIncompleteSummary() {
   expect(screen.getByText("Nuit incomplète")).toBeVisible();
   expect(screen.queryByText("Sommeil enregistré")).toBeNull();
   expect(screen.queryByLabelText(/de sommeil enregistré/)).toBeNull();
-  expect(screen.queryByText("Nuit observée")).toBeNull();
+  expect(screen.queryByText(/d’observation/)).toBeNull();
   expect(screen.queryByLabelText(/Endormissement à|Réveil à/)).toBeNull();
 }
 
