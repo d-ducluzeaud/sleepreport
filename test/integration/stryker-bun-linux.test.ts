@@ -125,7 +125,7 @@ test("parallel time uses the slower group and rejects missing or mixed attempts"
   assert.notEqual(run({ BUN_REPORT: "" }).status, 0);
 });
 
-test("a failed installation or invalid Bun checksum stops the pilot before extraction", () => {
+test("the pilot stops at each failed setup step and reads the checksum before extraction", () => {
   const script = readFileSync("benchmarks/stryker-bun/measure-linux.sh", "utf8");
   for (const failed of ["npm", "curl", "sha256sum", "unzip", "bun"]) {
     const stub = `
@@ -134,17 +134,21 @@ uname(){ echo x86_64; }
 mktemp(){ echo /tmp; }
 npm(){ echo npm; }
 curl(){ echo curl; }
-sha256sum(){ echo sha256sum; }
+# Drain the pipe even on rejection so echo cannot fail with SIGPIPE.
+sha256sum(){ cat; }
 unzip(){ echo unzip; }
 bun(){ echo 1.5.0; }
 node(){ echo executed; }
-${failed}(){ echo rejected >&2; return 43; }
+${failed}(){ ${failed === "sha256sum" ? "cat; " : ""}echo rejected >&2; return 43; }
 `;
     const run = spawnSync("bash", ["-c", stub + script], {
       encoding: "utf8",
       env: { NODE_START: "123456700", PILOT_GROUP: "harness", PATH: "/usr/bin:/bin" },
     });
-    assert.notEqual(run.status, 0);
+    assert.equal(run.status, failed === "bun" ? 1 : 43, failed);
+    if (["sha256sum", "unzip", "bun"].includes(failed)) {
+      assert.match(run.stdout, /^[a-f0-9]{64}  \/tmp\/bun\.zip$/mu, failed);
+    }
     assert.match(run.stderr, /rejected/u);
     assert.doesNotMatch(run.stdout, /executed/u);
     if (failed === "sha256sum") assert.doesNotMatch(run.stdout, /unzip/u);
