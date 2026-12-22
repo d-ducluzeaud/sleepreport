@@ -144,10 +144,25 @@ function NightView({ report, layout, bottom }: { report: Night; layout: Layout; 
             <Hero layout={layout} report={report} />
             <View style={styles.inset}>
               <Summary report={report} compact={compact} />
-              <Action label="Explorer ma nuit" onPress={explore} />
-              <Text accessibilityRole="header" style={styles.heading}>
-                Phases de la nuit
-              </Text>
+              <View style={[styles.row, { marginTop: 9, gap: 4 }]}>
+                <Text
+                  accessibilityRole="header"
+                  style={[styles.heading, { marginTop: 0, marginBottom: 0 }]}
+                >
+                  Phases de la nuit
+                </Text>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Explorer ma nuit"
+                  onPress={explore}
+                  style={({ pressed }) => [styles.explore, pressed && { opacity: 0.6 }]}
+                >
+                  <Text style={{ color: exploreColor, fontSize: 15, fontWeight: "600" }}>
+                    Explorer
+                  </Text>
+                  <View accessible={false} style={styles.exploreChevron} />
+                </Pressable>
+              </View>
               <Timeline
                 report={report}
                 compact={compact}
@@ -611,6 +626,8 @@ function Action({ label, onPress }: { label: string; onPress: () => void }) {
   );
 }
 
+const exploreColor = "#b5c5ff";
+
 const styles = StyleSheet.create({
   page: { width: "100%", maxWidth: 520, alignSelf: "center" },
   inset: { paddingHorizontal: "5.65%" },
@@ -701,6 +718,21 @@ const styles = StyleSheet.create({
     borderColor: "#ffffff15",
   },
   total: { color: "#f7f8ff", fontWeight: "600", fontSize: 13.5, fontVariant: ["tabular-nums"] },
+  explore: {
+    minHeight: 44,
+    minWidth: 44,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+  },
+  exploreChevron: {
+    width: 8,
+    height: 8,
+    borderTopWidth: 1.5,
+    borderRightWidth: 1.5,
+    borderColor: exploreColor,
+    transform: [{ rotate: "45deg" }],
+  },
   action: {
     marginTop: 13,
     borderRadius: 28,

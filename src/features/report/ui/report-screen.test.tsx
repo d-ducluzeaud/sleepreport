@@ -102,6 +102,16 @@ test("shows the simulated Minuit night with all four totals and both times", asy
   expect(screen.getByLabelText("Réveil à 07:04")).toBeVisible();
 });
 
+test("places a single short exploration action beside the phases heading with a full touch target", async () => {
+  await render(overview, { wrapper });
+  const explore = button("Explorer ma nuit");
+  expect(within(explore).getByText("Explorer")).toBeVisible();
+  expect(explore).toHaveStyle({ minHeight: 44, minWidth: 44 });
+  const heading = screen.getByRole("header", { name: "Phases de la nuit" });
+  expect(heading.parent).toContainElement(explore);
+  expect(heading.parent).toHaveStyle({ flexDirection: "row", flexWrap: "wrap" });
+});
+
 async function tapPlot(width: number, locationX: number, locationY: number) {
   const plot = screen.getByTestId("timeline-plot");
   await fireEvent(plot, "layout", { nativeEvent: { layout: { width } } });

@@ -22,7 +22,7 @@ En cas de blocage déclaré, proposer une seule relance pour la question en cour
 1. **Provenance et date.** « Données simulées », nuit du 12 au 13 décembre. L’année 2026 apparaît dans le détail. Ne pas l’exiger pour la réponse donnée depuis le résumé.
 2. **Sommeil enregistré.** 7 h 28. Pour vérification, les 4 h 07 de sommeil léger, 1 h 46 de sommeil profond et 1 h 35 de sommeil paradoxal donnent bien 448 minutes.
 3. **Écart.** La période observée dure 7 h 52, de 23 h 12 à 7 h 04 à Paris. Les 24 min d’éveil expliquent la différence entre les 472 minutes observées et les 448 minutes de sommeil.
-4. **Détail et retour.** « Explorer ma nuit » ouvre le détail sur « Période 2 sur 23 ». Cette période de sommeil profond va de 23 h 36 à 0 h 17, soit 41 min à cheval sur minuit. Après « Retour au résumé », les 41 min sont déjà comprises dans les 1 h 46 de sommeil profond de la nuit. Un appui sur le graphique ouvre directement la période touchée.
+4. **Détail et retour.** « Explorer » ouvre le détail sur « Période 2 sur 23 ». Cette période de sommeil profond va de 23 h 36 à 0 h 17, soit 41 min à cheval sur minuit. Après « Retour au résumé », les 41 min sont déjà comprises dans les 1 h 46 de sommeil profond de la nuit. Un appui sur le graphique ouvre directement la période touchée.
 
 ### Grille anonyme à dupliquer pour chaque essai
 
@@ -58,6 +58,6 @@ Pour chaque profil, relancer l’application et reprendre les quatre questions d
 | Léa     | Avancé         | Débutant   | Touche d’abord le graphique du résumé à l’endroit de l’éveil recherché.                       | Vérifie la phase affichée et ajuste la sélection si nécessaire.              | Suppose que le détail correspond au point touché.       |
 | Noor    | Avancé         | Avancé     | Vise le segment du premier éveil dans le détail pour en vérifier les bornes exactes.          | Confirme les deux horaires et la durée de l’épisode court.                   | Sélectionne à plusieurs reprises un segment voisin.     |
 
-**Contrôle de la cinquième tâche.** Le bouton « Explorer ma nuit » présélectionne la période 2. La quatrième question seule ne vérifie donc pas le changement de sélection. Attendre « Période 5 sur 23 », de 1 h 01 à 1 h 06, soit 5 min sur les 24 min d’éveil. Accepter tout chemin qui y mène. Vérifier ensuite que la personne revient au résumé sans changer de période.
+**Contrôle de la cinquième tâche.** Le bouton « Explorer » présélectionne la période 2. La quatrième question seule ne vérifie donc pas le changement de sélection. Attendre « Période 5 sur 23 », de 1 h 01 à 1 h 06, soit 5 min sur les 24 min d’éveil. Accepter tout chemin qui y mène. Vérifier ensuite que la personne revient au résumé sans changer de période.
 
 En complément, refaire cette tâche sur petit écran avec le texte agrandi. Vérifier que les horaires et les unités restent lisibles et que la sélection reste identifiable après défilement.

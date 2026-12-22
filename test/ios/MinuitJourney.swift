@@ -82,6 +82,11 @@ final class MinuitJourney: XCTestCase {
         let explore = app.buttons["Explorer ma nuit"]
         XCTAssertTrue(explore.isHittable, "Explore must be available without scrolling")
         XCTAssertTrue(app.frame.contains(explore.frame))
+        let heading = find("Phases de la nuit").frame
+        XCTAssertGreaterThanOrEqual(explore.frame.minX, heading.maxX)
+        XCTAssertTrue((explore.frame.minY...explore.frame.maxY).contains(heading.midY))
+        XCTAssertGreaterThanOrEqual(explore.frame.width, 44)
+        XCTAssertGreaterThanOrEqual(explore.frame.height, 44)
         for label in ["Sommeil léger, 4 heures 7 minutes", "Sommeil profond, 1 heure 46 minutes",
                       "Sommeil paradoxal, 1 heure 35 minutes", "Éveil, 24 minutes"] {
             expect(label)
