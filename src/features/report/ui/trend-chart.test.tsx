@@ -44,6 +44,30 @@ test("breaks the line at gaps and keeps a fully awake night at zero", async () =
   expect(screen.getByTestId("selected-day", hidden)).toHaveStyle({ left: 150 });
 });
 
+test("selects the nearest day on web clicks and ignores keyboard or invalid presses", async () => {
+  const onSelectDate = jest.fn();
+  await render(
+    <MonthChart
+      days={days}
+      selectedDate="2026-12-03"
+      list={false}
+      onSelectDate={onSelectDate}
+      onListChange={jest.fn()}
+    />,
+  );
+  const plot = screen.getByTestId("month-plot", hidden);
+  await fireEvent(plot, "press", { nativeEvent: { offsetX: 0, detail: 1 } });
+  await fireEvent(plot, "layout", { nativeEvent: { layout: { width: 300 } } });
+  await fireEvent(plot, "press", { nativeEvent: { offsetX: 0, detail: 0 } });
+  await fireEvent(plot, "press", { nativeEvent: { offsetX: NaN, detail: 1 } });
+  await fireEvent(plot, "press", { nativeEvent: { key: "Enter" } });
+  expect(onSelectDate).not.toHaveBeenCalled();
+
+  await fireEvent(plot, "press", { nativeEvent: { offsetX: 198, detail: 1 } });
+  await fireEvent(plot, "press", { nativeEvent: { offsetX: 0, detail: 1 } });
+  expect(onSelectDate.mock.calls).toEqual([["2026-12-05"], ["2026-12-01"]]);
+});
+
 test("offers selected, exact day buttons including gaps without leaking partial totals", async () => {
   const onSelectDate = jest.fn();
   const onListChange = jest.fn();
