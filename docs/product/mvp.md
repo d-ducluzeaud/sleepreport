@@ -8,7 +8,7 @@ Combien de temps ai-je dormi et qu’est-ce qui explique l’écart avec la dur�
 
 1. Dès [l’accueil](../../src/app/index.tsx), repérer la provenance des données, la nuit et la durée de sommeil enregistrée.
 2. Comparer le sommeil à la période observée. Sur cette nuit entièrement renseignée, l’éveil explique tout l’écart.
-3. Toucher le graphique ou « Explorer ma nuit » pour retrouver la deuxième période dans la chronologie et la situer dans le total de sa phase. Revenir au résumé.
+3. Retrouver la deuxième période en touchant sa barre ou « Explorer ma nuit ». La situer dans le total de sa phase. Revenir au résumé.
 
 L’application présente une seule nuit fictive, hors ligne et en lecture seule. L’historique, les siestes, les comptes, la synchronisation, le partage et HealthKit restent hors périmètre. Aucun score, diagnostic ou conseil médical.
 
