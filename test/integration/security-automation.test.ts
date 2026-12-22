@@ -97,9 +97,9 @@ function assertDependabot(document: Document) {
     updates: [
       {
         "package-ecosystem": "npm",
-        directory: "/",
-        schedule: { interval: "weekly" },
-        "open-pull-requests-limit": 3,
+        directories: ["/", "/benchmarks/test-runners"],
+        schedule: { interval: "daily" },
+        "open-pull-requests-limit": 5,
         "versioning-strategy": "increase",
         groups: {
           "expo-sdk": {
@@ -133,15 +133,29 @@ function assertDependabot(document: Document) {
       {
         "package-ecosystem": "github-actions",
         directory: "/",
-        schedule: { interval: "weekly" },
+        schedule: { interval: "daily" },
         "open-pull-requests-limit": 2,
       },
     ],
   });
 }
 
-test("Dependabot bounds weekly version PRs and defers coordinated upgrades", () => {
+test("Dependabot checks both npm manifests and GitHub Actions on weekdays", () => {
   assertDependabot(config("dependabot.yml"));
+});
+
+test("Dependabot rejects missing benchmark coverage, weekly checks and changed PR limits", () => {
+  for (const [path, value] of [
+    [[0, "directories"], ["/"]],
+    [[0, "schedule", "interval"], "weekly"],
+    [[1, "schedule", "interval"], "weekly"],
+    [[0, "open-pull-requests-limit"], 3],
+    [[1, "open-pull-requests-limit"], 3],
+  ] as const) {
+    const changed = config("dependabot.yml");
+    changed.setIn(["updates", ...path], value);
+    assert.throws(() => assertDependabot(changed), assert.AssertionError, path.join("."));
+  }
 });
 
 test("Dependabot rejects broader exclusions, grouped security fixes and widened pins", () => {
