@@ -50,7 +50,7 @@ Vision uses `.accurate` with French and English recognition and language correct
 
 ## Local Minuit journey
 
-Use the installed Release build above on a dedicated iPhone 16 Pro or SE (3rd generation) in portrait at default text size. The standalone [XCTest suite](../test/ios/MinuitJourney.swift) opens the app by bundle ID, checks the synthetic totals, walks all 23 periods and tests list, chart and back navigation. The segment tap targets the seventh period at these screen sizes. Generate the disposable test project with the Ruby environment used by CocoaPods (`xcodeproj` gem).
+Use the installed Release build above on a dedicated iPhone 16 Pro or SE (3rd generation) in portrait at default text size. The standalone [XCTest suite](../test/ios/MinuitJourney.swift) opens the app by bundle ID, checks the synthetic totals, walks all 23 periods and tests list, chart and back navigation. The test opens the first wake episode from the summary chart and taps four points either side of its centre in the detail chart. It selects the seventh period between taps to detect missed touches. The main action must fit on the first screen at default text size. Returning from a list selection must require no scrolling at either text size. Generate the disposable test project with the Ruby environment used by CocoaPods (`xcodeproj` gem).
 
 ```sh
 JOURNEY="$(mktemp -d)"
@@ -67,9 +67,12 @@ cp test/ios/MinuitJourney.swift test/ios/project.rb "$JOURNEY/"
     xcrun xcresulttool export attachments --path "$1.xcresult" --output-path "$1"
   }
   run_journey testReport
+  run_journey testTrends
+  run_journey testInsights
   trap 'xcrun simctl ui "$IOS_SIMULATOR_UUID" content_size large' EXIT
   xcrun simctl ui "$IOS_SIMULATOR_UUID" content_size accessibility-large
   run_journey testLargeText
+  run_journey testLargeTrends
 )
 ```
 
