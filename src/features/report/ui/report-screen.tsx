@@ -600,6 +600,7 @@ function Details({
             accessibilityRole="button"
             accessibilityLabel={`${periodPosition(i, count)}, ${range}, ${label}, ${duration.spoken}`}
             accessibilityState={{ selected }}
+            aria-pressed={selected}
             accessibilityValue={clockChange ? { text: clockChange } : undefined}
             onPress={() => {
               choose(i);
