@@ -108,7 +108,12 @@ test("the period chooser stays within 2026, clamps the 31st, and reaches both cl
 
 const viewMock: { prototype: React.ComponentRef<typeof View> } = View;
 
-async function expectSelectionRevealed() {
+async function layoutDetailCard() {
+  // Only the detail card mounts when a different list date is selected.
+  await fireEvent.layout(screen.getByTestId("history-detail"), { y: 60, height: 168 });
+}
+
+async function expectSelectionRevealed(trigger = layoutDetailCard) {
   const scrollMock: { prototype: React.ComponentRef<typeof ScrollView> } = ScrollView;
   const scrollTo = jest.mocked(scrollMock.prototype.scrollTo).mockClear();
   const measure = jest.spyOn(viewMock.prototype, "measureLayout").mockClear();
@@ -116,12 +121,25 @@ async function expectSelectionRevealed() {
     expect(content).toBeTruthy();
     reveal(0, 975, 350, 240);
   });
-  await fireEvent(screen.getByTestId("history-selection"), "layout", {
-    nativeEvent: { layout: { y: 410, height: 240 } },
-  });
-  expect(measure.mock.contexts[0]).toMatchObject({ props: { testID: "history-selection" } });
+  await trigger();
   expect(scrollTo).toHaveBeenCalledWith({ y: 959, animated: false });
+  expect(measure.mock.contexts[0]).toMatchObject({ props: { testID: "history-selection" } });
 }
+
+test.each(["Calendrier", "1 mois"])(
+  "reveals a newly selected night, a repeated selection and a missing night in the %s list",
+  async (mode) => {
+    await openHistory();
+    await press(mode);
+    await press("Liste");
+    await press(/\b8 décembre 2026,/);
+    await expectSelectionRevealed();
+    await expectSelectionRevealed(() => press(/\b8 décembre 2026,/));
+    await press(/\b4 décembre 2026,/);
+    expect(screen.getByText("Aucune donnée pour cette nuit")).toBeVisible();
+    await expectSelectionRevealed();
+  },
+);
 
 test("web restores focus and reveals the chosen night without a layout currentTarget", async () => {
   await openHistory();

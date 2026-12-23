@@ -84,7 +84,8 @@ export function HistoryScreen({ data, onClose, onRetry }: Props) {
     list,
     onListChange: setList,
     renderDay(row?: { date: string; button: React.ReactElement }) {
-      // Keep the focused list button mounted as its detail card appears or disappears.
+      // React Native Web starts observing layout at mount. Listen on the new
+      // detail card while keeping the focused date button mounted.
       const day = row?.date ?? date;
       const active = day === date;
       return (
@@ -93,11 +94,14 @@ export function HistoryScreen({ data, onClose, onRetry }: Props) {
           testID={active ? "history-selection" : undefined}
           ref={active ? selection : null}
           collapsable={false}
-          onLayout={active ? showSelection : undefined}
         >
           {row?.button}
           {active && (
-            <View style={[styles.card, row && { marginTop: 8, marginBottom: 12 }]}>
+            <View
+              testID="history-detail"
+              onLayout={showSelection}
+              style={[styles.card, row && { marginTop: 8, marginBottom: 12 }]}
+            >
               {selected?.status === "ready" ? (
                 <>
                   <Selection report={selected.report} compact={compact} />
