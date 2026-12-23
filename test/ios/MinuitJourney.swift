@@ -160,6 +160,55 @@ final class MinuitJourney: XCTestCase {
         capture("alternate-returned")
     }
 
+    private func checkInsight(_ label: String, title: String, duration: String, captureName: String) {
+        let shortcut = app.buttons[label]
+        reveal(shortcut)
+        capture(captureName)
+        shortcut.tap()
+        expect(title)
+        let open = app.buttons["Explorer ma nuit"]
+        XCTAssertTrue(open.isHittable, "The selected night must be reachable without scrolling")
+        open.tap()
+        expect(title)
+        expect(duration)
+        let back = app.buttons["Retour aux tendances"]
+        reveal(back)
+        back.tap()
+        expect("Repères du mois")
+        expect(title)
+        XCTAssertTrue(open.isHittable)
+    }
+
+    func testInsights() {
+        continueAfterFailure = false
+        app.launch()
+        expect("SleepReport")
+        let trends = app.buttons["Tendances"]
+        reveal(trends)
+        trends.tap()
+        let month = app.buttons["1 mois"]
+        XCTAssertTrue(month.waitForExistence(timeout: 8))
+        reveal(month)
+        month.tap()
+        expect("Repères du mois")
+        expect("15\u{00a0}min de plus le week-end")
+        expect("8 nuits le week-end et 21 en semaine")
+        reveal(find("Repères du mois"))
+        capture("insights")
+        checkInsight(
+            "Sélectionner la nuit la plus courte, 31 décembre 2026, 6 heures 36 minutes",
+            title: "Nuit du 30 au 31 décembre",
+            duration: "6 heures 36 minutes de sommeil enregistré",
+            captureName: "shortest"
+        )
+        checkInsight(
+            "Sélectionner la nuit la plus longue, 27 décembre 2026, 8 heures 17 minutes",
+            title: "Nuit du 26 au 27 décembre",
+            duration: "8 heures 17 minutes de sommeil enregistré",
+            captureName: "longest"
+        )
+    }
+
     func testTrends() {
         continueAfterFailure = false
         app.launch()
