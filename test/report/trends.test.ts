@@ -239,3 +239,11 @@ test("source windows may start exactly at the lower UTC bound", () => {
     message: "Invalid or overlapping observation window",
   });
 });
+
+test("rejects a one-millisecond overlap between nonadjacent entries across Paris midnight", () => {
+  const entries = Object.freeze([record(end), record(end - day), record(end - 9)]);
+  assert.throws(() => summarizeTrends(week, entries), {
+    name: "RangeError",
+    message: "Invalid or overlapping observation window",
+  });
+});

@@ -82,16 +82,25 @@ export function observationDate(entry: Pick<Entry, "date" | "window">) {
   return date;
 }
 
-function indexNights(entries: readonly Entry[]) {
-  const nights = new Map<string, Night>();
+export function assertDisjointWindows(entries: readonly Pick<Entry, "window">[]) {
   let previousEnd = -Infinity;
-  for (const entry of [...entries].sort((a, b) => a.window.startMs - b.window.startMs)) {
+  const sorted = [...entries].sort((a, b) => a.window.startMs - b.window.startMs);
+  for (const { window } of sorted) {
+    if (window.startMs < previousEnd)
+      throw new RangeError("Invalid or overlapping observation window");
+    previousEnd = window.endMs;
+  }
+}
+
+function indexNights(entries: readonly Entry[]) {
+  assertDisjointWindows(entries);
+  const nights = new Map<string, Night>();
+  for (const entry of entries) {
     const {
       window: { startMs, endMs },
       night,
     } = entry;
     const date = observationDate(entry);
-    if (startMs < previousEnd) throw new RangeError("Invalid or overlapping observation window");
     if (
       (night.status === "complete" || night.status === "incomplete") &&
       (night.periods[0]?.startMs !== startMs || night.periods.at(-1)?.endMs !== endMs)
@@ -100,7 +109,6 @@ function indexNights(entries: readonly Entry[]) {
 
     if (nights.has(date)) throw new RangeError("Invalid or duplicate observation day");
     nights.set(date, night);
-    previousEnd = endMs;
   }
   return nights;
 }

@@ -111,3 +111,14 @@ test.each([
     "Observation key does not match the Paris date",
   );
 });
+
+test("unordered windows on different Paris dates can touch but cannot share a millisecond", () => {
+  const period = { kind: "week", anchor: "2026-04-04" } as const;
+  const first = recorded("2026-04-01T20:00Z", "2026-04-01T21:00Z", "core");
+  const touching = recorded("2026-04-01T21:00Z", "2026-04-01T22:00Z", "rem");
+  const overlap = recorded("2026-04-01T20:59:59.999Z", "2026-04-01T22:00Z", "rem");
+  expect(summarizeTrends(period, Object.freeze([touching, first])).completeNights).toBe(2);
+  expect(() => summarizeTrends(period, [overlap, first])).toThrow(
+    "Invalid or overlapping observation window",
+  );
+});
