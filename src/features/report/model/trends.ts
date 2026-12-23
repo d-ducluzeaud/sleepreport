@@ -6,6 +6,7 @@ type Period =
   | { kind: "custom"; start: string; end: string };
 
 type Entry = {
+  readonly date?: string;
   readonly window: Interval & { readonly timeZone: "Europe/Paris" };
   readonly night: Night;
 };
@@ -60,33 +61,44 @@ const paris = new Intl.DateTimeFormat("en", {
   day: "2-digit",
 });
 
+export function observationDate(entry: Pick<Entry, "date" | "window">) {
+  const { startMs, endMs, timeZone } = entry.window;
+  if (
+    timeZone !== "Europe/Paris" ||
+    !Number.isInteger(startMs) ||
+    !Number.isInteger(endMs) ||
+    startMs < firstDay ||
+    startMs >= endMs ||
+    endMs >= lastDay + dayMs
+  )
+    throw new RangeError("Invalid or overlapping observation window");
+
+  const parts = paris.formatToParts(endMs);
+  const part = (name: string) => parts.find(({ type }) => type === name)?.value;
+  const date = `${part("year")}-${part("month")}-${part("day")}`;
+  if ("date" in entry && entry.date !== date)
+    throw new RangeError("Observation key does not match the Paris date");
+  if (date.length !== 10) throw new RangeError("Invalid or duplicate observation day");
+  return date;
+}
+
 function indexNights(entries: readonly Entry[]) {
   const nights = new Map<string, Night>();
-  let previousEnd = firstDay;
-  for (const { window, night } of [...entries].sort(
-    (a, b) => a.window.startMs - b.window.startMs,
-  )) {
-    const { startMs, endMs, timeZone } = window;
-    if (
-      timeZone !== "Europe/Paris" ||
-      !Number.isInteger(startMs) ||
-      !Number.isInteger(endMs) ||
-      startMs < previousEnd ||
-      startMs >= endMs ||
-      endMs >= lastDay + dayMs
-    )
-      throw new RangeError("Invalid or overlapping observation window");
+  let previousEnd = -Infinity;
+  for (const entry of [...entries].sort((a, b) => a.window.startMs - b.window.startMs)) {
+    const {
+      window: { startMs, endMs },
+      night,
+    } = entry;
+    const date = observationDate(entry);
+    if (startMs < previousEnd) throw new RangeError("Invalid or overlapping observation window");
     if (
       (night.status === "complete" || night.status === "incomplete") &&
       (night.periods[0]?.startMs !== startMs || night.periods.at(-1)?.endMs !== endMs)
     )
       throw new RangeError("Observation window does not match the night");
 
-    const parts = paris.formatToParts(endMs);
-    const part = (name: string) => parts.find(({ type }) => type === name)?.value;
-    const date = `${part("year")}-${part("month")}-${part("day")}`;
-    if (date.length !== 10 || nights.has(date))
-      throw new RangeError("Invalid or duplicate observation day");
+    if (nights.has(date)) throw new RangeError("Invalid or duplicate observation day");
     nights.set(date, night);
     previousEnd = endMs;
   }

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { summarizeNight } from "../../src/features/report/model/night.ts";
-import { summarizeTrends } from "../../src/features/report/model/trends.ts";
+import { observationDate, summarizeTrends } from "../../src/features/report/model/trends.ts";
 
 const week = { kind: "week", anchor: "2027-01-03" } as const;
 function record(endMs: number, ...stages: string[]) {
@@ -205,4 +205,37 @@ test("rejects unsupported runtime variants without echoing their values", () => 
   const entry = record(end);
   Reflect.set(entry.window, "timeZone", "UTC");
   assert.throws(() => summarizeTrends(week, [entry]), /Invalid or overlapping observation window/);
+});
+
+test("links to a night must use the Paris date of its end, even across a year boundary", () => {
+  const night = record(end, "core");
+  const valid = { ...night, date: "2027-01-01" };
+  assert.deepEqual(summarizeTrends(week, [valid]), summarizeTrends(week, [night]));
+  for (const date of ["2026-12-31", ""]) {
+    assert.throws(() => summarizeTrends(week, [{ ...night, date }]), {
+      name: "RangeError",
+      message: /Paris date/,
+    });
+  }
+});
+
+test("an invalid key outside the selection is rejected without disclosing it", () => {
+  const entry = record(end - 8 * day, "rem");
+  for (const date of ["synthetic-marker", undefined]) {
+    Reflect.set(entry, "date", date);
+    assert.throws(() => summarizeTrends(week, [entry]), {
+      name: "RangeError",
+      message: "Observation key does not match the Paris date",
+    });
+  }
+});
+
+test("source windows may start exactly at the lower UTC bound", () => {
+  const startMs = Date.parse("1000-01-01T00:00Z");
+  const window = { startMs, endMs: startMs + 10, timeZone: "Europe/Paris" } as const;
+  assert.equal(observationDate({ window }), "1000-01-01");
+  assert.throws(() => observationDate({ window: { ...window, startMs: startMs - 1 } }), {
+    name: "RangeError",
+    message: "Invalid or overlapping observation window",
+  });
 });
