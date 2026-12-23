@@ -26,7 +26,7 @@ test("the calendar preserves unavailable dates without inventing a range", () =>
   });
 });
 
-test("zero counts and the average rounds only after summing exact observations", () => {
+test("zero counts and the average keeps the precision of the original observations", () => {
   const trend = summarizeTrends(period, [
     entry("2026-12-01", "core", 89),
     entry("2026-12-02", "awake", 120),
@@ -42,7 +42,13 @@ test("zero counts and the average rounds only after summing exact observations",
     ],
     count: 3,
     min: 0,
-    mean: 2,
+    mean: 1.5,
     max: 181 / 60,
   });
+});
+
+test("one 90-second reading puts the mean on both limits", () => {
+  const trend = summarizeTrends(period, [entry("2026-12-03", "core", 90)]);
+  const { min, mean, max } = historyPeriod(trend);
+  assert.deepEqual([min, mean, max], [1.5, 1.5, 1.5]);
 });

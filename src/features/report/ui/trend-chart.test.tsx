@@ -168,6 +168,38 @@ test("lists the exact minimum, mean and maximum with one action per month", asyn
   expect(onListChange).toHaveBeenCalledWith(false);
 });
 
+test.each([
+  { seconds: 0, text: "0 min", spoken: "0 minute" },
+  { seconds: 59, text: "< 1 min", spoken: "moins d’une minute" },
+  { seconds: 89, text: "1 min", spoken: "1 minute" },
+  { seconds: 90, text: "2 min", spoken: "2 minutes" },
+])(
+  "aligns a single $seconds-second reading with both limits in the semester",
+  async ({ seconds, text, spoken }) => {
+    const minutes = seconds / 60;
+    const props = {
+      months: [{ month: "2026-12", count: 1, min: minutes, mean: minutes, max: minutes }],
+      onListChange: jest.fn(),
+      onSelectMonth: jest.fn(),
+    };
+    await render(<SemesterChart {...props} list={false} />);
+    const position = minutes / 180;
+    expect(screen.getByTestId("mean-2026-12", hidden)).toHaveStyle({ left: `${position * 100}%` });
+    expect(screen.getByTestId("range-2026-12", hidden)).toHaveStyle({
+      left: `${position * 100}%`,
+      right: `${(1 - position) * 100}%`,
+    });
+    expect(screen.getByText(text)).toBeOnTheScreen();
+    const label = `Décembre 2026, 1 nuit complète sur 31, minimum ${spoken}, moyenne ${spoken}, maximum ${spoken}`;
+    expect(select(label)).toBeOnTheScreen();
+    await screen.rerender(<SemesterChart {...props} list />);
+    expect(select(label)).toBeOnTheScreen();
+    for (const title of ["Minimum", "Moyenne", "Maximum"]) {
+      expect(screen.getByText(`${title} ${text}`)).toBeOnTheScreen();
+    }
+  },
+);
+
 test("removes all stale extremes on a semester without complete nights", async () => {
   const props = { list: false, onSelectMonth: jest.fn(), onListChange: jest.fn() };
   await render(<SemesterChart {...props} months={months} />);

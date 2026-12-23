@@ -9,11 +9,7 @@ type HistoryPeriod = {
   max?: number;
 };
 
-const minutes = (ms: number) => Math.round(ms / 60_000);
-
-// Only the mean is rounded. Keep individual durations and extrema precise
-// for the same display rules as the night report. Use the original elapsed
-// durations, including a complete night with zero minutes of sleep.
+// Keep all positions on the same elapsed-time scale, including zero sleep.
 export function historyPeriod(trend: Trend): HistoryPeriod {
   const values: number[] = [];
   const days = trend.days.map((day) => {
@@ -27,7 +23,7 @@ export function historyPeriod(trend: Trend): HistoryPeriod {
   if (!trend.mean) return period;
   return {
     ...period,
-    mean: minutes(trend.mean.asleepMs),
+    mean: trend.mean.asleepMs / 60_000,
     min: Math.min(...values),
     max: Math.max(...values),
   };

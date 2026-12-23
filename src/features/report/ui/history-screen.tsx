@@ -12,10 +12,10 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { HistoryData } from "../history-data";
 import { NightCalendar } from "./calendar";
-import { presentNight, type Night } from "./night";
+import { duration, presentNight, type Night } from "./night";
 import { Arrow, Badge, ReportScreen } from "./report-screen";
 import sky from "./sky.jpg";
-import { MonthChart, SemesterChart } from "./trend-chart";
+import { MonthChart, roundedTrendMinutes, SemesterChart } from "./trend-chart";
 
 const labels = ["1 mois", "6 mois", "Calendrier"] as const;
 type Mode = (typeof labels)[number];
@@ -356,14 +356,23 @@ export function HistoryScreen({ data, onClose, onRetry }: Props) {
 }
 
 function Average({ minutes, compact }: { minutes: number; compact: boolean }) {
-  const hours = Math.floor(minutes / 60);
-  const rest = String(minutes % 60).padStart(2, "0");
+  const rounded = roundedTrendMinutes(minutes);
+  const short = rounded > 0 && rounded < 1 ? duration(rounded * 60_000) : null;
+  const hours = Math.floor(rounded / 60);
+  const rest = String(rounded % 60).padStart(2, "0");
+  const label = short?.spoken ?? `${hours} h ${rest}`;
   return (
-    <View accessible accessibilityLabel={`${hours} h ${rest} de sommeil moyen par nuit`}>
+    <View accessible accessibilityLabel={`${label} de sommeil moyen par nuit`}>
       <Text style={[styles.average, compact && { fontSize: 38, letterSpacing: -1 }]}>
-        {hours}
-        <Text style={{ fontSize: compact ? 22 : 30, letterSpacing: 0 }}> h </Text>
-        {rest}
+        {short ? (
+          short.text
+        ) : (
+          <>
+            {hours}
+            <Text style={{ fontSize: compact ? 22 : 30, letterSpacing: 0 }}> h </Text>
+            {rest}
+          </>
+        )}
       </Text>
       <Text style={styles.subheading}>Sommeil moyen par nuit</Text>
     </View>

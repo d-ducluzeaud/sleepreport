@@ -52,8 +52,13 @@ const dayFormat = new Intl.DateTimeFormat("fr-FR", {
 });
 const monthFormat = new Intl.DateTimeFormat("fr-FR", { month: "long", timeZone: "UTC" });
 
-function duration(value: number) {
-  return nightDuration(value * 60_000);
+// Keep positive durations below one minute distinct from zero sleep.
+export function roundedTrendMinutes(minutes: number) {
+  return minutes < 1 ? minutes : Math.round(minutes);
+}
+
+function rangeValue(minutes: number) {
+  return { minutes, ...nightDuration(roundedTrendMinutes(minutes) * 60_000) };
 }
 
 // Four equally spaced whole-hour ticks, including the lowest and highest samples.
@@ -120,7 +125,7 @@ export function MonthChart(props: Dates & ChartMode) {
               const selected = day.date === selectedDate;
               const label = dayFormat.format(new Date(day.date)).replace(/^1 /, "1er ");
               const value = reading(day);
-              const time = value === undefined ? null : duration(value);
+              const time = value === undefined ? null : nightDuration(value * 60_000);
               const state = states[day.status];
               const button = (
                 <Pressable
@@ -348,12 +353,12 @@ function describeMonth({ month, count, min, mean, max }: Month) {
   const total = new Date(Date.UTC(year, date.getUTCMonth() + 1, 0)).getUTCDate();
   const range =
     count > 0 && min !== undefined && mean !== undefined && max !== undefined
-      ? { min, mean, max }
+      ? { min: rangeValue(min), mean: rangeValue(mean), max: rangeValue(max) }
       : null;
   const empty = count > 0 ? "Durées indisponibles" : "Aucune nuit complète";
   const nights = count <= 1 ? "nuit complète" : "nuits complètes";
   const description = range
-    ? `minimum ${duration(range.min).spoken}, moyenne ${duration(range.mean).spoken}, maximum ${duration(range.max).spoken}`
+    ? `minimum ${range.min.spoken}, moyenne ${range.mean.spoken}, maximum ${range.max.spoken}`
     : empty;
   return {
     month,
@@ -374,7 +379,7 @@ export function SemesterChart(props: Months & ChartMode) {
   const [width, setWidth] = useState(350);
   const compact = width / fontScale < 330;
   const rows = months.map(describeMonth);
-  const limits = rows.flatMap(({ range }) => (range ? [range.min, range.max] : []));
+  const limits = rows.flatMap(({ range }) => (range ? [range.min.minutes, range.max.minutes] : []));
   const axis = !list && limits.length ? scale(limits) : null;
   const titleWidth = 94 * fontScale;
   const meanWidth = 76 * fontScale;
@@ -467,8 +472,8 @@ export function SemesterChart(props: Months & ChartMode) {
                     styles.range,
                     {
                       position: "absolute",
-                      left: `${axis.fraction(range.min) * 100}%`,
-                      right: `${(1 - axis.fraction(range.max)) * 100}%`,
+                      left: `${axis.fraction(range.min.minutes) * 100}%`,
+                      right: `${(1 - axis.fraction(range.max.minutes)) * 100}%`,
                     },
                   ]}
                 />
@@ -478,7 +483,7 @@ export function SemesterChart(props: Months & ChartMode) {
                     styles.mean,
                     {
                       position: "absolute",
-                      left: `${axis.fraction(range.mean) * 100}%`,
+                      left: `${axis.fraction(range.mean.minutes) * 100}%`,
                       marginLeft: -7,
                     },
                   ]}
@@ -487,17 +492,15 @@ export function SemesterChart(props: Months & ChartMode) {
               <View
                 style={[styles.row, !compact && { width: meanWidth, justifyContent: "flex-end" }]}
               >
-                <Text style={styles.value}>{duration(range.mean).text}</Text>
+                <Text style={styles.value}>{range.mean.text}</Text>
                 <Text style={styles.body}>›</Text>
               </View>
             </>
           ) : (
             <View style={[styles.row, { flexWrap: "wrap", columnGap: 16 }]}>
-              <Text style={styles.body}>Minimum {duration(range.min).text}</Text>
-              <Text style={[styles.body, { color: gold }]}>
-                Moyenne {duration(range.mean).text}
-              </Text>
-              <Text style={styles.body}>Maximum {duration(range.max).text}</Text>
+              <Text style={styles.body}>Minimum {range.min.text}</Text>
+              <Text style={[styles.body, { color: gold }]}>Moyenne {range.mean.text}</Text>
+              <Text style={styles.body}>Maximum {range.max.text}</Text>
             </View>
           )}
         </Pressable>

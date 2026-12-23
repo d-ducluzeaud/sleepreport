@@ -15,7 +15,7 @@ function recorded(date: string, seconds: number, ...stages: string[]) {
   };
 }
 
-test("rounds the actual mean once and includes zero in complete-night limits", () => {
+test("preserves the unrounded mean and includes zero in complete-night limits", () => {
   const trend = summarizeTrends({ kind: "week", anchor: "2026-03-31" }, [
     recorded("2026-03-25", 120, "awake"),
     recorded("2026-03-26", 90, "core"),
@@ -27,7 +27,7 @@ test("rounds the actual mean once and includes zero in complete-night limits", (
   expect(historyPeriod(trend)).toStrictEqual({
     count: 3,
     min: 0,
-    mean: 1,
+    mean: 259 / 180,
     max: 169 / 60,
     days: [
       { date: "2026-03-25", status: "complete", minutes: 0 },

@@ -101,3 +101,28 @@ test.each([
     ).toBeVisible();
   },
 );
+
+test.each([
+  [29, "moins d’une minute", "moins d’une minute"],
+  [90, "0 h 02", "2 minutes"],
+  [3599, "1 h 00", "1 heure"],
+] as const)(
+  "the same %i-second average is shown at both scales within its range",
+  async (seconds, average, label) => {
+    const change = window.startMs + seconds * 1000;
+    const source = year(async () => [
+      { ...window, endMs: change, stage: "core" },
+      { ...window, startMs: change, stage: "awake" },
+    ]);
+    await render(<History year={source} onClose={close} />, { wrapper });
+    for (const mode of ["1 mois", "6 mois"]) {
+      await press(mode);
+      expect(screen.getByLabelText(average + " de sommeil moyen par nuit")).toBeVisible();
+    }
+    expect(
+      screen.getByRole("button", {
+        name: `Décembre 2026, 1 nuit complète sur 31, minimum ${label}, moyenne ${label}, maximum ${label}`,
+      }),
+    ).toBeVisible();
+  },
+);
