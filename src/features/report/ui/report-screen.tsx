@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import {
   AccessibilityInfo,
   Image,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -477,6 +478,14 @@ function periodDetail(report: Night, period: Night["periods"][number], index: nu
   };
 }
 
+function periodAccessibility(label: string, clockChange?: string) {
+  if (!clockChange) return { accessibilityLabel: label };
+  // React Native Web drops accessibilityValue from the rendered element.
+  return Platform.OS === "web"
+    ? { accessibilityLabel: `${label}. ${clockChange}` }
+    : { accessibilityLabel: label, accessibilityValue: { text: clockChange } };
+}
+
 function Details({
   report,
   opening,
@@ -525,8 +534,7 @@ function Details({
       <View
         accessible
         accessibilityLiveRegion="polite"
-        accessibilityLabel={detail.label}
-        accessibilityValue={period.clockChange ? { text: period.clockChange } : undefined}
+        {...periodAccessibility(detail.label, period.clockChange)}
         onLayout={(event) => {
           cardY.current = event.nativeEvent.layout.y;
           if (revealOnLayout.current) {
@@ -598,10 +606,12 @@ function Details({
           <Pressable
             key={startMs}
             accessibilityRole="button"
-            accessibilityLabel={`${periodPosition(i, count)}, ${range}, ${label}, ${duration.spoken}`}
+            {...periodAccessibility(
+              `${periodPosition(i, count)}, ${range}, ${label}, ${duration.spoken}`,
+              clockChange,
+            )}
             accessibilityState={{ selected }}
             aria-pressed={selected}
-            accessibilityValue={clockChange ? { text: clockChange } : undefined}
             onPress={() => {
               choose(i);
               show(cardY.current);
