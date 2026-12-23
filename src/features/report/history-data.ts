@@ -1,6 +1,6 @@
 import { historyPeriod } from "./model/history";
 import { summarizeNight, type Observation } from "./model/night";
-import { assertDisjointWindows, observationDate, summarizeTrends } from "./model/trends";
+import { assertDisjointWindows, createTrendSummarizer, observationDate } from "./model/trends";
 import type { NightWindow } from "./ui/night";
 
 export type NightSource = {
@@ -23,8 +23,9 @@ export async function readHistory(year: Year) {
       return { date, window, night };
     }),
   );
+  const summarize = createTrendSummarizer(entries);
   function period(anchor: string, months: 1 | 6) {
-    return historyPeriod(summarizeTrends({ kind: "months", anchor, months }, entries));
+    return historyPeriod(summarize({ kind: "months", anchor, months }));
   }
   const months = Array.from({ length: 12 }, (_, index) => {
     const month = "2026-" + String(index + 1).padStart(2, "0");

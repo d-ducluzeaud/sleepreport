@@ -127,6 +127,47 @@ test.each([
   },
 );
 
+test("all 14 periods share one Paris date check per night after the pre-read check", async () => {
+  const dates = jest.spyOn(Intl.DateTimeFormat.prototype, "formatToParts");
+  try {
+    const source = year(async () => {
+      expect(dates).toHaveBeenCalledTimes(1);
+      dates.mockClear();
+      return [{ ...window, stage: "core" }];
+    });
+    const history = await readHistory(source);
+    expect(history.months).toHaveLength(12);
+    expect(history.semesters).toHaveLength(2);
+    expect(dates).toHaveBeenCalledTimes(1);
+  } finally {
+    dates.mockRestore();
+  }
+});
+
+test("overlapping and subsequent loads keep different readings for the same date", async () => {
+  const late = pending();
+  const read = jest
+    .fn<NightSource["read"]>()
+    .mockReturnValueOnce(late.promise)
+    .mockResolvedValueOnce([{ ...window, stage: "awake" }])
+    .mockResolvedValueOnce([]);
+  const source = year(read);
+  const first = readHistory(source);
+  const awake = await readHistory(source);
+  late.resolve([{ ...window, stage: "core" }]);
+  const asleep = await first;
+  const empty = await readHistory(source);
+
+  for (const [history, expected] of [
+    [asleep, { count: 1, mean: 480 }],
+    [awake, { count: 1, mean: 0 }],
+    [empty, { count: 0 }],
+  ] as const) {
+    expect(history.months[11]).toMatchObject(expected);
+    expect(history.semesters[1]).toMatchObject(expected);
+  }
+});
+
 test("a link with the wrong wake date cannot open an unrelated night", async () => {
   const read: NightSource["read"] = async () => [{ ...window, stage: "core" }];
   const mismatched = () => new Map([["2026-12-14", { window, read }]]);

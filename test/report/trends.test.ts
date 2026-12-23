@@ -1,7 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { summarizeNight } from "../../src/features/report/model/night.ts";
-import { observationDate, summarizeTrends } from "../../src/features/report/model/trends.ts";
+import {
+  createTrendSummarizer,
+  observationDate,
+  summarizeTrends,
+} from "../../src/features/report/model/trends.ts";
 
 const week = { kind: "week", anchor: "2027-01-03" } as const;
 function record(endMs: number, ...stages: string[]) {
@@ -16,6 +20,18 @@ function record(endMs: number, ...stages: string[]) {
 }
 const end = Date.parse("2026-12-31T23:00Z");
 const day = 86_400_000;
+
+test("each load indexes its own nights once and validates every requested period", () => {
+  const entries = [record(end, "core")];
+  const asleep = createTrendSummarizer(entries);
+  assert.equal(asleep(week).mean?.asleepMs, 10);
+  entries[0] = record(end, "awake");
+  const awake = createTrendSummarizer(entries);
+  assert.equal(awake(week).mean?.asleepMs, 0);
+  assert.throws(() => asleep({ ...week, anchor: "2027-02-29" }), /Invalid calendar day/);
+  assert.equal(asleep({ kind: "months", months: 1, anchor: week.anchor }).mean?.asleepMs, 10);
+  assert.equal(asleep({ kind: "months", months: 1, anchor: "2026-12-31" }).mean, null);
+});
 
 test("the Paris date of the end instant determines inclusion, status and the denominator", () => {
   const first = record(end - 4 * day, "core", "rem", "awake", "deep");
