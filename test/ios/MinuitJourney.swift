@@ -168,6 +168,7 @@ final class MinuitJourney: XCTestCase {
         expect(title)
         let open = app.buttons["Explorer ma nuit"]
         XCTAssertTrue(open.isHittable, "The selected night must be reachable without scrolling")
+        capture("\(captureName)-selected")
         open.tap()
         expect(title)
         expect(duration)
