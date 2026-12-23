@@ -182,7 +182,11 @@ function MonthPlot({ days, selectedDate, onSelectDate, axis }: Dates & { axis: A
         focusable={false}
         onLayout={({ nativeEvent }) => setWidth(nativeEvent.layout.width)}
         onPress={({ nativeEvent }) => {
-          const day = days[Math.round(nativeEvent.locationX / step)];
+          // React Native Web forwards DOM clicks, including non-pointer activations.
+          if ("detail" in nativeEvent && nativeEvent.detail === 0) return;
+          const x = "offsetX" in nativeEvent ? nativeEvent.offsetX : nativeEvent.locationX;
+          if (step <= 0 || typeof x !== "number" || !Number.isFinite(x)) return;
+          const day = days[Math.round(x / step)];
           if (day) onSelectDate(day.date);
         }}
         style={{

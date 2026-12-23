@@ -2,7 +2,6 @@ import { useMemo, useRef, useState } from "react";
 import {
   AccessibilityInfo,
   Image,
-  type LayoutChangeEvent,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -63,27 +62,23 @@ export function HistoryScreen({ data, onClose, onRetry }: Props) {
   const period = semester ? year?.semesters[half] : month;
   // Measure the whole selected group against the scroll content. A list can
   // start below a variable-height header and its rows wrap with Dynamic Type.
-  function showSelection(target: React.ComponentRef<typeof View> | null) {
-    if (!reveal.current || !content.current || !target) return;
-    reveal.current = false;
+  function showSelection() {
     const current = selection.current;
-    target.measureLayout(content.current, (_x, y, _width, groupHeight) => {
+    if (!reveal.current || !content.current || !current) return;
+    reveal.current = false;
+    current.measureLayout(content.current, (_x, y, _width, groupHeight) => {
       if (current !== selection.current) return;
       const start = y - top - 16;
       const end = y + groupHeight - height + bottom + 20;
       scroll.current?.scrollTo({ y: Math.max(0, start, end), animated: false });
     });
   }
-  function positionSelection(event: LayoutChangeEvent) {
-    const target = event.currentTarget;
-    showSelection(typeof target === "number" ? selection.current : target);
-  }
   const dates = {
     days: month?.days ?? [],
     selectedDate: date,
     onSelectDate(next: string) {
       reveal.current = true;
-      if (next === date) showSelection(selection.current);
+      if (next === date) showSelection();
       else setDate(next);
     },
     list,
@@ -95,7 +90,7 @@ export function HistoryScreen({ data, onClose, onRetry }: Props) {
           testID="history-selection"
           ref={selection}
           collapsable={false}
-          onLayout={positionSelection}
+          onLayout={showSelection}
         >
           {row}
           <View style={[styles.card, row && { marginTop: 8, marginBottom: 12 }]}>
@@ -148,7 +143,11 @@ export function HistoryScreen({ data, onClose, onRetry }: Props) {
   function focusSelection() {
     if (!restore.current || !action.current) return;
     restore.current = false;
-    AccessibilityInfo.sendAccessibilityEvent(action.current, "focus");
+    if (typeof AccessibilityInfo.sendAccessibilityEvent === "function") {
+      AccessibilityInfo.sendAccessibilityEvent(action.current, "focus");
+    } else {
+      action.current.focus();
+    }
   }
   if (opened && selected?.status === "ready") {
     return <ReportScreen state={selected} trends={{ open: returnToSelection, back: true }} />;

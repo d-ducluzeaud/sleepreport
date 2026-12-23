@@ -1,7 +1,7 @@
 import { expect, jest, test } from "@jest/globals";
 import { fireEvent, within } from "@testing-library/react-native";
 import { renderRouter, screen } from "expo-router/testing-library";
-import { AccessibilityInfo, ScrollView, useWindowDimensions } from "react-native";
+import { AccessibilityInfo, ScrollView, useWindowDimensions, View } from "react-native";
 import RootLayout from "@/app/_layout";
 import HomeRoute from "@/app/index";
 
@@ -104,6 +104,50 @@ test("the period chooser stays within 2026, clamps the 31st, and reaches both cl
   expect(screen.getByText("23:53 – 07:47")).toBeVisible();
 });
 
+const viewMock: { prototype: React.ComponentRef<typeof View> } = View;
+
+async function expectSelectionRevealed() {
+  const scrollMock: { prototype: React.ComponentRef<typeof ScrollView> } = ScrollView;
+  const scrollTo = jest.mocked(scrollMock.prototype.scrollTo).mockClear();
+  const measure = jest.spyOn(viewMock.prototype, "measureLayout").mockClear();
+  measure.mockImplementationOnce((content, reveal) => {
+    expect(content).toBeTruthy();
+    reveal(0, 975, 350, 240);
+  });
+  await fireEvent(screen.getByTestId("history-selection"), "layout", {
+    nativeEvent: { layout: { y: 410, height: 240 } },
+  });
+  expect(measure.mock.contexts[0]).toMatchObject({ props: { testID: "history-selection" } });
+  expect(scrollTo).toHaveBeenCalledWith({ y: 959, animated: false });
+}
+
+test("web restores focus and reveals the chosen night without a layout currentTarget", async () => {
+  await openHistory();
+  await press("Liste");
+  await press(/jeudi 31 décembre 2026/);
+  await press("Explorer ma nuit");
+  await press("Retour aux tendances");
+  expect(
+    screen.getByRole("button", { name: /jeudi 31 décembre 2026/, selected: true }),
+  ).toBeVisible();
+
+  const original = Object.getOwnPropertyDescriptor(AccessibilityInfo, "sendAccessibilityEvent");
+  if (!original) throw new Error("Missing native focus API in test setup");
+  const focus = jest.spyOn(viewMock.prototype, "focus").mockClear();
+  Object.assign(AccessibilityInfo, { sendAccessibilityEvent: undefined });
+  try {
+    await fireEvent(button("Explorer ma nuit"), "layout", {
+      nativeEvent: { layout: { width: 320 } },
+    });
+    expect(focus.mock.contexts[0]).toMatchObject({
+      props: { accessibilityLabel: "Explorer ma nuit" },
+    });
+    await expectSelectionRevealed();
+  } finally {
+    Object.defineProperty(AccessibilityInfo, "sendAccessibilityEvent", original);
+  }
+});
+
 test.each(["Calendrier", "1 mois", "Grand texte"])(
   "returns to the selected row and its summary in %s",
   async (mode) => {
@@ -119,19 +163,6 @@ test.each(["Calendrier", "1 mois", "Grand texte"])(
     expect(within(target()).queryByRole("button", { name: /14 décembre 2026,/ })).toBeNull();
     await press("Explorer ma nuit");
     await press("Retour aux tendances");
-    const scrollMock: { prototype: React.ComponentRef<typeof ScrollView> } = ScrollView;
-    const scrollTo = jest.mocked(scrollMock.prototype.scrollTo).mockClear();
-    const measureLayout = (
-      content: unknown,
-      reveal: (x: number, y: number, width: number, height: number) => void,
-    ) => {
-      expect(content).toBeTruthy();
-      reveal(0, 975, 350, 240);
-    };
-    await fireEvent(target(), "layout", {
-      currentTarget: { measureLayout },
-      nativeEvent: { layout: { y: 410, height: 240 } },
-    });
-    expect(scrollTo).toHaveBeenCalledWith({ y: 959, animated: false });
+    await expectSelectionRevealed();
   },
 );
