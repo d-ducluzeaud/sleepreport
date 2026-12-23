@@ -14,6 +14,9 @@ test("the home route presents Minuit and keeps the selected period out of the UR
   expect(screen.getByLabelText("Endormissement à 23:12")).toBeVisible();
   expect(screen.getByLabelText("Réveil à 07:04")).toBeVisible();
   expect(screen.getAllByText("24 min")).toHaveLength(2);
+  expect(
+    screen.getByLabelText("7 heures 52 minutes d’observation, dont 24 minutes d’éveil"),
+  ).toBeVisible();
   for (const text of ["7 h 52", "4 h 07", "1 h 46", "1 h 35"])
     expect(screen.getByText(text)).toBeVisible();
   const press = (name: string) => fireEvent.press(screen.getByRole("button", { name }));
@@ -38,7 +41,9 @@ test("the home route presents Minuit and keeps the selected period out of the UR
     ),
   ).toBeVisible();
   expect(screen.getByText("Période 2 sur 23", { includeHiddenElements: true })).not.toBeNull();
-  await fireEvent.press(screen.getByTestId("segment-4", { includeHiddenElements: true }));
+  const plot = screen.getByRole("button", { name: "Afficher la période sélectionnée" });
+  await fireEvent(plot, "layout", { nativeEvent: { layout: { width: 236 } } });
+  await fireEvent.press(plot, { nativeEvent: { locationX: 55.75, locationY: 30 } });
   expect(
     screen.getByLabelText(
       "Période 5 sur 23, Éveil, 01:01 – 01:06, 5 minutes sur 24 minutes cette nuit",

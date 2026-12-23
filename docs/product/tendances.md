@@ -2,7 +2,7 @@
 
 Pour un premier essai, privilégier **le calendrier**. Il permet de retrouver la nuit du 12 au 13 décembre et de repérer les deux nuits qui manquent à la moyenne du mois. La courbe répond mieux à la question « Est-ce que mes nuits se ressemblent ? ». La vue sur six mois permet de comparer des périodes plus longues.
 
-Ces trois maquettes statiques au format iPhone prolongent [Minuit V2](minuit.md). Les commandes illustrent un parcours possible. Le [rapport actuel](mvp.md) présente toujours une seule nuit.
+Ouvrir « Tendances » depuis le [rapport Minuit](mvp.md). Le calendrier affiche décembre 2026. Toucher le mois pour changer de période, « 1 mois » pour la courbe ou « 6 mois » pour le semestre civil. Les trois maquettes initiales ci-dessous servent de référence visuelle.
 
 | A · Un mois                                                                                                                                 | B · Calendrier                                                                                                                                           | C · Six mois                                                                                                                                                                            |
 | ------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -28,4 +28,10 @@ Une nuit entièrement observée et passée éveillée compte pour **0 min**. L�
 2. Prévoir des cibles de 44 × 44 pt au minimum. Si les sept colonnes ne tiennent plus, passer à une liste de dates. Sur petit écran et avec Dynamic Type agrandi, empiler les valeurs et permettre le défilement sans tronquer les unités. Mesurer le contraste sur le ciel le plus clair.
 3. Avec VoiceOver en français, écouter la provenance, la période, le nombre de nuits complètes puis la valeur ou l’état de chaque date. Annoncer la sélection et retrouver le focus au retour. Masquer le paysage et les tracés redondants.
 
-Les images sont des rendus de conception. Les interactions, l’écoute VoiceOver et les réglages d’accessibilité restent à tester sur une version native. Le parcours proposé utilise uniquement des exemples fictifs en mémoire, hors ligne, sans accès à Santé, stockage, envoi ni export.
+En mode liste, le résumé suit la date sélectionnée. Revenir aux tendances après avoir ouvert une nuit doit ramener à cette sélection. Vérifier aussi les 29 mars et 25 octobre, où le changement d’heure modifie la lecture des horaires. Le parcours utilise uniquement des exemples fictifs en mémoire, hors ligne, sans accès à Santé, stockage, envoi ni export.
+
+## Parcours sur simulateur iOS
+
+Depuis [l’accueil](minuit-ios/trends/overview.png), ouvrir Tendances pour passer du [calendrier](minuit-ios/trends/calendar.png) à la [courbe du mois](minuit-ios/trends/month.png) et au [semestre](minuit-ios/trends/semester.png). Ouvrir la nuit du 12 au 13 décembre, retrouver le [premier éveil](minuit-ios/trends/first-wake.png) puis revenir à la [date sélectionnée](minuit-ios/trends/returned.png). En [grands caractères](minuit-ios/trends/large-returned.png), son résumé apparaît directement dans la liste.
+
+Captures sur iPhone SE simulé avec données fictives, version JavaScript `c1f7c85` dans une application native de test existante. La lecture audio avec VoiceOver reste à vérifier.
