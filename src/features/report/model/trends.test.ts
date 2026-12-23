@@ -99,3 +99,15 @@ test("a gap excludes the night, and a summary cannot be reassigned to another wi
     summarizeTrends(period, [{ window: { ...window, endMs: window.endMs + 1 }, night }]),
   ).toThrow(/does not match/);
 });
+
+test.each([
+  ["2026-03-29T22:00Z", "2026-03-30"],
+  ["2026-10-25T23:00Z", "2026-10-26"],
+] as const)("checks the key at Paris midnight after the clock change at %s", (end, date) => {
+  const night = recorded(end.slice(0, 10) + "T21:00Z", end, "core");
+  const period = { kind: "week", anchor: date } as const;
+  expect(summarizeTrends(period, [{ ...night, date }])).toEqual(summarizeTrends(period, [night]));
+  expect(() => summarizeTrends(period, [{ ...night, date: end.slice(0, 10) }])).toThrow(
+    "Observation key does not match the Paris date",
+  );
+});

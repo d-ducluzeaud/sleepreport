@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { summarizeNight } from "../../src/features/report/model/night.ts";
-import { summarizeTrends } from "../../src/features/report/model/trends.ts";
+import { observationDate, summarizeTrends } from "../../src/features/report/model/trends.ts";
 
 const week = { kind: "week", anchor: "2027-01-03" } as const;
 function record(endMs: number, ...stages: string[]) {
@@ -217,4 +217,25 @@ test("links to a night must use the Paris date of its end, even across a year bo
       message: /Paris date/,
     });
   }
+});
+
+test("an invalid key outside the selection is rejected without disclosing it", () => {
+  const entry = record(end - 8 * day, "rem");
+  for (const date of ["synthetic-marker", undefined]) {
+    Reflect.set(entry, "date", date);
+    assert.throws(() => summarizeTrends(week, [entry]), {
+      name: "RangeError",
+      message: "Observation key does not match the Paris date",
+    });
+  }
+});
+
+test("source windows may start exactly at the lower UTC bound", () => {
+  const startMs = Date.parse("1000-01-01T00:00Z");
+  const window = { startMs, endMs: startMs + 10, timeZone: "Europe/Paris" } as const;
+  assert.equal(observationDate({ window }), "1000-01-01");
+  assert.throws(() => observationDate({ window: { ...window, startMs: startMs - 1 } }), {
+    name: "RangeError",
+    message: "Invalid or overlapping observation window",
+  });
 });

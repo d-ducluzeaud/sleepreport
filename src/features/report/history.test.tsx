@@ -2,7 +2,7 @@ import { expect, jest, test } from "@jest/globals";
 import { act, fireEvent, render, screen } from "@testing-library/react-native";
 import { SafeAreaInsetsContext } from "react-native-safe-area-context";
 import { History } from "./history";
-import type { NightSource } from "./history-data";
+import { readHistory, type NightSource } from "./history-data";
 
 function wrapper({ children }: { children: React.ReactNode }) {
   return (
@@ -134,3 +134,24 @@ test("a link with the wrong wake date cannot open an unrelated night", async () 
   expect(screen.getByText("Impossible de charger les tendances")).toBeVisible();
   expect(screen.queryByRole("button", { name: "Explorer ma nuit" })).toBeNull();
 });
+
+test.each(["2026-03-29", "synthetic-marker", undefined])(
+  "a later invalid key (%s) rejects the whole history before any source is read",
+  async (date) => {
+    const read = jest.fn<NightSource["read"]>().mockResolvedValue([]);
+    const sources = year(read)();
+    const spring = {
+      ...window,
+      startMs: Date.parse("2026-03-29T21:00Z"),
+      endMs: Date.parse("2026-03-29T22:00Z"),
+    };
+    const key = { date: "" };
+    Reflect.set(key, "date", date);
+    sources.set(key.date, { window: spring, read });
+    await expect(readHistory(() => sources)).rejects.toMatchObject({
+      name: "RangeError",
+      message: "Observation key does not match the Paris date",
+    });
+    expect(read).not.toHaveBeenCalled();
+  },
+);
