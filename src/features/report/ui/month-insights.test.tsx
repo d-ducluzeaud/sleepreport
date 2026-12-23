@@ -71,6 +71,15 @@ test("compares the prior calendar month and each half-year, counting zero sleep"
   expect(screen.queryByText("Repères du mois")).toBeNull();
 });
 
+test("explains rounding when only the shortest and longest nights can be compared", async () => {
+  const year = await history({ "2026-07-01": 0, "2026-07-02": 90 });
+  await render(<MonthInsights year={year} monthIndex={6} onSelectDate={jest.fn()} />);
+  expect(screen.getByText(/1er juillet 2026 · 0 min/)).toBeVisible();
+  expect(screen.getByText(/2 juillet 2026 · 1 min/)).toBeVisible();
+  expect(screen.getByText("2 min d’écart")).toBeVisible();
+  expect(screen.getByText("Sommeil moyen par nuit · Écarts calculés avant arrondi")).toBeVisible();
+});
+
 test("keeps sub-minute, equal and missing averages distinct and rounds the raw difference", async () => {
   const year = await history({
     "2026-02-01": 61,
@@ -96,6 +105,7 @@ test("keeps sub-minute, equal and missing averages distinct and rounds the raw d
   await screen.rerender(<MonthInsights {...props} monthIndex={5} />);
   expect(screen.queryByText("Repères du mois")).toBeNull();
   await screen.rerender(<MonthInsights {...props} monthIndex={6} />);
+  expect(screen.getByText("Sommeil moyen par nuit")).toBeVisible();
   expect(screen.queryByText(/juin/)).toBeNull();
   expect(screen.queryByRole("button")).toBeNull();
 });

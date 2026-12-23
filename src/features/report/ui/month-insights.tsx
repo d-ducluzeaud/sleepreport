@@ -59,7 +59,7 @@ export function MonthInsights({ year, monthIndex, onSelectDate }: Props) {
           Repères du mois
         </Text>
         <Text style={styles.caption}>
-          {previous || weekend
+          {previous || weekend || extremes
             ? "Sommeil moyen par nuit · Écarts calculés avant arrondi"
             : "Sommeil moyen par nuit"}
         </Text>
