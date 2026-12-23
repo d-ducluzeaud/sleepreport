@@ -1,5 +1,5 @@
 import { duration as nightDuration } from "./night";
-import { Fragment, useState } from "react";
+import { useState } from "react";
 import { Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 
 type ChartMode = {
@@ -24,7 +24,7 @@ type Month = {
 type Dates = {
   days: readonly Day[];
   selectedDate: string;
-  selectedContent?: (row?: React.ReactElement) => React.ReactNode;
+  renderDay?: (row?: { date: string; button: React.ReactElement }) => React.ReactElement;
   onSelectDate: (date: string) => void;
 };
 
@@ -106,7 +106,7 @@ const states = {
 };
 
 export function MonthChart(props: Dates & ChartMode) {
-  const { days, selectedDate, onSelectDate, list, selectedContent } = props;
+  const { days, selectedDate, onSelectDate, list, renderDay } = props;
   const values = days.map(reading).filter((value) => value !== undefined);
   const available = values.length > 0;
   return (
@@ -142,16 +142,12 @@ export function MonthChart(props: Dates & ChartMode) {
                   <Text style={styles.value}>{time?.text ?? state}</Text>
                 </Pressable>
               );
-              return selected && selectedContent ? (
-                <Fragment key={day.date}>{selectedContent(button)}</Fragment>
-              ) : (
-                button
-              );
+              return renderDay ? renderDay({ date: day.date, button }) : button;
             })}
           </View>
         )}
       </View>
-      {available && !list && selectedContent?.()}
+      {available && !list && renderDay?.()}
     </>
   );
 }

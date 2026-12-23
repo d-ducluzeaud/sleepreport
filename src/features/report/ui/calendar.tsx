@@ -1,5 +1,5 @@
 import { duration } from "./night";
-import { Fragment, useState } from "react";
+import { useState } from "react";
 import { Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 
 type Day = {
@@ -11,7 +11,7 @@ type Day = {
 type Props = {
   days: readonly Day[];
   selectedDate: string;
-  selectedContent?: (row?: React.ReactElement) => React.ReactNode;
+  renderDay?: (row?: { date: string; button: React.ReactElement }) => React.ReactElement;
   onSelectDate: (date: string) => void;
   list: boolean;
   onListChange: (list: boolean) => void;
@@ -138,7 +138,7 @@ export function NightCalendar({
   onSelectDate,
   list,
   onListChange,
-  selectedContent,
+  renderDay,
 }: Props) {
   const { width, fontScale } = useWindowDimensions();
   const [available, setAvailable] = useState(width - 40);
@@ -177,11 +177,7 @@ export function NightCalendar({
         )}
       </Pressable>
     );
-    return selected && showList && selectedContent ? (
-      <Fragment key={day.date}>{selectedContent(button)}</Fragment>
-    ) : (
-      button
-    );
+    return showList && renderDay ? renderDay({ date: day.date, button }) : button;
   });
 
   return (
@@ -194,7 +190,7 @@ export function NightCalendar({
         {canShowGrid && <Mode list={list} onListChange={onListChange} />}
         {showList ? <View>{buttons}</View> : <Grid days={days} buttons={buttons} />}
       </View>
-      {!showList && selectedContent?.()}
+      {!showList && renderDay?.()}
     </>
   );
 }

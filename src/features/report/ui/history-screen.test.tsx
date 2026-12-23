@@ -42,7 +42,7 @@ type ButtonProps = React.AriaAttributes & {
   onClick?: (event: Pick<MouseEvent, "altKey" | "stopPropagation">) => void;
 };
 
-function button(name: string): ButtonProps {
+function hostButton(name: string) {
   const [found] = root.container.queryAll((node) => {
     if (node.type !== "button") return false;
     const label: unknown = node.props["aria-label"];
@@ -51,8 +51,9 @@ function button(name: string): ButtonProps {
       : node.queryAll((child) => child.children.includes(name)).length > 0;
   });
   if (!found) throw new Error("Missing button: " + name);
-  return found.props;
+  return found;
 }
+const button = (name: string): ButtonProps => hostButton(name).props;
 const press = (name: string) =>
   act(async () => {
     const click = button(name).onClick;
@@ -97,4 +98,24 @@ test("web skips the redundant plot and exposes the exact date list", async () =>
   await press("14 décembre");
   expect(pressed("13 décembre")).toBe(false);
   expect(pressed("14 décembre")).toBe(true);
+});
+
+test.each([
+  ["Calendrier", "dimanche 13 décembre", "lundi 14 décembre"],
+  ["1 mois", "13 décembre", "14 décembre"],
+])("web keeps date buttons mounted when selecting from the %s list", async (mode, night, gap) => {
+  await press(mode);
+  await press("Liste");
+  const missing = hostButton(gap).refValue;
+  await press(gap);
+  expect(hostButton(gap).refValue === missing).toBe(true);
+  expect(pressed(gap)).toBe(true);
+
+  const complete = hostButton(night).refValue;
+  await press(night);
+  expect(hostButton(night).refValue === complete).toBe(true);
+  expect(pressed(night)).toBe(true);
+  const buttons = root.container.queryAll((node) => node.type === "button");
+  const next = buttons[buttons.indexOf(hostButton(night)) + 1];
+  expect(next?.props["aria-label"]).toBe("Explorer ma nuit");
 });
