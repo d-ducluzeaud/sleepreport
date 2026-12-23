@@ -134,6 +134,32 @@ final class MinuitJourney: XCTestCase {
         capture("phases")
     }
 
+    // December 13 is the initial selection. Returning to it would hide a reset.
+    private func checkAlternateNight() {
+        let day = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "mardi 8 décembre 2026,")).firstMatch
+        if !day.isHittable { app.swipeDown() }
+        reveal(day)
+        XCTAssertFalse(day.isSelected)
+        day.tap()
+        let title = "Nuit du 7 au 8 décembre"
+        expect(title)
+        let open = app.buttons["Explorer ma nuit"]
+        XCTAssertTrue(day.isSelected)
+        XCTAssertTrue(open.isHittable, "Opening the selected night must not require scrolling")
+        XCTAssertTrue(app.frame.contains(open.frame))
+        open.tap()
+        let back = app.buttons["Retour aux tendances"]
+        reveal(back)
+        expect(title)
+        back.tap()
+        expect("Explorer ma nuit")
+        XCTAssertTrue(day.isSelected, "The selected night must survive the round trip")
+        expect(title)
+        XCTAssertTrue(open.isHittable, "Returning must not require scrolling")
+        XCTAssertTrue(app.frame.contains(open.frame))
+        capture("alternate-returned")
+    }
+
     func testTrends() {
         continueAfterFailure = false
         app.launch()
@@ -171,6 +197,7 @@ final class MinuitJourney: XCTestCase {
         XCTAssertTrue(day.isSelected)
         XCTAssertTrue(open.isHittable)
         capture("returned")
+        checkAlternateNight()
     }
 
     func testLargeTrends() {
@@ -195,6 +222,7 @@ final class MinuitJourney: XCTestCase {
         XCTAssertTrue(day.isSelected)
         XCTAssertTrue(open.isHittable)
         capture("large-returned")
+        checkAlternateNight()
     }
 
     func testLargeText() {
