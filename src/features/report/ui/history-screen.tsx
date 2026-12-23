@@ -83,45 +83,50 @@ export function HistoryScreen({ data, onClose, onRetry }: Props) {
     },
     list,
     onListChange: setList,
-    selectedContent(row?: React.ReactElement) {
+    renderDay(row?: { date: string; button: React.ReactElement }) {
+      // Keep the focused list button mounted as its detail card appears or disappears.
+      const day = row?.date ?? date;
+      const active = day === date;
       return (
         <View
-          key={date}
-          testID="history-selection"
-          ref={selection}
+          key={day}
+          testID={active ? "history-selection" : undefined}
+          ref={active ? selection : null}
           collapsable={false}
-          onLayout={showSelection}
+          onLayout={active ? showSelection : undefined}
         >
-          {row}
-          <View style={[styles.card, row && { marginTop: 8, marginBottom: 12 }]}>
-            {selected?.status === "ready" ? (
-              <>
-                <Selection report={selected.report} compact={compact} />
-                <Pressable
-                  ref={action}
-                  onLayout={focusSelection}
-                  accessibilityRole="button"
-                  accessibilityLabel="Explorer ma nuit"
-                  onPress={() => setOpened(true)}
-                  style={({ pressed }) => [styles.row, styles.open, pressed && styles.dim]}
-                >
-                  <Text style={styles.link}>Explorer ma nuit</Text>
-                  <Text style={styles.link}>→</Text>
-                </Pressable>
-              </>
-            ) : (
-              <>
-                <Text accessibilityRole="header" style={styles.subheading}>
-                  {dayFormat.format(Date.parse(date))}
-                </Text>
-                <Text accessibilityLiveRegion="polite" style={styles.caption}>
-                  {selected?.status === "conflict"
-                    ? "Données incohérentes"
-                    : "Aucune donnée pour cette nuit"}
-                </Text>
-              </>
-            )}
-          </View>
+          {row?.button}
+          {active && (
+            <View style={[styles.card, row && { marginTop: 8, marginBottom: 12 }]}>
+              {selected?.status === "ready" ? (
+                <>
+                  <Selection report={selected.report} compact={compact} />
+                  <Pressable
+                    ref={action}
+                    onLayout={focusSelection}
+                    accessibilityRole="button"
+                    accessibilityLabel="Explorer ma nuit"
+                    onPress={() => setOpened(true)}
+                    style={({ pressed }) => [styles.row, styles.open, pressed && styles.dim]}
+                  >
+                    <Text style={styles.link}>Explorer ma nuit</Text>
+                    <Text style={styles.link}>→</Text>
+                  </Pressable>
+                </>
+              ) : (
+                <>
+                  <Text accessibilityRole="header" style={styles.subheading}>
+                    {dayFormat.format(Date.parse(date))}
+                  </Text>
+                  <Text accessibilityLiveRegion="polite" style={styles.caption}>
+                    {selected?.status === "conflict"
+                      ? "Données incohérentes"
+                      : "Aucune donnée pour cette nuit"}
+                  </Text>
+                </>
+              )}
+            </View>
+          )}
         </View>
       );
     },
