@@ -126,3 +126,11 @@ test.each([
     ).toBeVisible();
   },
 );
+
+test("a link with the wrong wake date cannot open an unrelated night", async () => {
+  const read: NightSource["read"] = async () => [{ ...window, stage: "core" }];
+  const mismatched = () => new Map([["2026-12-14", { window, read }]]);
+  await render(<History year={mismatched} onClose={close} />, { wrapper });
+  expect(screen.getByText("Impossible de charger les tendances")).toBeVisible();
+  expect(screen.queryByRole("button", { name: "Explorer ma nuit" })).toBeNull();
+});

@@ -6,6 +6,7 @@ type Period =
   | { kind: "custom"; start: string; end: string };
 
 type Entry = {
+  readonly date?: string;
   readonly window: Interval & { readonly timeZone: "Europe/Paris" };
   readonly night: Night;
 };
@@ -63,7 +64,7 @@ const paris = new Intl.DateTimeFormat("en", {
 function indexNights(entries: readonly Entry[]) {
   const nights = new Map<string, Night>();
   let previousEnd = firstDay;
-  for (const { window, night } of [...entries].sort(
+  for (const { window, night, date: expectedDate } of [...entries].sort(
     (a, b) => a.window.startMs - b.window.startMs,
   )) {
     const { startMs, endMs, timeZone } = window;
@@ -85,6 +86,8 @@ function indexNights(entries: readonly Entry[]) {
     const parts = paris.formatToParts(endMs);
     const part = (name: string) => parts.find(({ type }) => type === name)?.value;
     const date = `${part("year")}-${part("month")}-${part("day")}`;
+    if (expectedDate !== undefined && expectedDate !== date)
+      throw new RangeError("Observation key does not match the Paris date");
     if (date.length !== 10 || nights.has(date))
       throw new RangeError("Invalid or duplicate observation day");
     nights.set(date, night);

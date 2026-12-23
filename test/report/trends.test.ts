@@ -206,3 +206,15 @@ test("rejects unsupported runtime variants without echoing their values", () => 
   Reflect.set(entry.window, "timeZone", "UTC");
   assert.throws(() => summarizeTrends(week, [entry]), /Invalid or overlapping observation window/);
 });
+
+test("links to a night must use the Paris date of its end, even across a year boundary", () => {
+  const night = record(end, "core");
+  const valid = { ...night, date: "2027-01-01" };
+  assert.deepEqual(summarizeTrends(week, [valid]), summarizeTrends(week, [night]));
+  for (const date of ["2026-12-31", ""]) {
+    assert.throws(() => summarizeTrends(week, [{ ...night, date }]), {
+      name: "RangeError",
+      message: /Paris date/,
+    });
+  }
+});

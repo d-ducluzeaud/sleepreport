@@ -12,6 +12,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { HistoryData } from "../history-data";
 import { NightCalendar } from "./calendar";
+import { MonthInsights } from "./month-insights";
 import { duration, presentNight, type Night } from "./night";
 import { Arrow, Badge, ReportScreen } from "./report-screen";
 import sky from "./sky.jpg";
@@ -134,6 +135,11 @@ export function HistoryScreen({ data, onClose, onRetry }: Props) {
     setPicker(false);
 
     scroll.current?.scrollTo({ y: 0, animated: false });
+  }
+  function selectInsight(next: string) {
+    restore.current = true;
+    dates.onSelectDate(next);
+    if (next === date) focusSelection();
   }
   function returnToSelection() {
     restore.current = true;
@@ -335,7 +341,10 @@ export function HistoryScreen({ data, onClose, onRetry }: Props) {
                   }}
                 />
               ) : (
-                <MonthChart {...dates} />
+                <>
+                  <MonthChart {...dates} />
+                  <MonthInsights year={year} monthIndex={monthIndex} onSelectDate={selectInsight} />
+                </>
               )}
             </>
           )}

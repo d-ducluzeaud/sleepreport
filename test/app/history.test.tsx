@@ -168,3 +168,45 @@ test.each(["Calendrier", "1 mois", "Grand texte"])(
     await expectSelectionRevealed();
   },
 );
+
+test("monthly insights select a real night and follow the reading period", async () => {
+  await openHistory();
+  expect(screen.queryByText("Repères du mois")).toBeNull();
+  await press("1 mois");
+  expect(screen.getByText("Repères du mois")).toBeVisible();
+  expect(screen.getByText(/Moins d’une minute d’écart avec novembre/)).toBeVisible();
+  expect(screen.getByText(/15 min de plus le week-end/)).toBeVisible();
+  expect(screen.getByText(/8 nuits le week-end et 21 en semaine/)).toBeVisible();
+  expect(
+    screen.getByText(/28 min de plus le week-end \(48 nuits le week-end et 124 en semaine\)/),
+  ).toBeVisible();
+  expect(screen.getByText(/1 h 41 d’écart/)).toBeVisible();
+  const focus = jest
+    .spyOn(AccessibilityInfo, "sendAccessibilityEvent")
+    .mockImplementation(() => {});
+  try {
+    for (const count of [1, 2]) {
+      await press(/Sélectionner la nuit la plus courte, 31 décembre 2026/);
+      expect(screen.getByText("Nuit du 30 au 31 décembre")).toBeVisible();
+      await fireEvent(button("Explorer ma nuit"), "layout", {
+        nativeEvent: { layout: { width: 320 } },
+      });
+      expect(focus).toHaveBeenCalledTimes(count);
+    }
+  } finally {
+    focus.mockRestore();
+  }
+  await press("Explorer ma nuit");
+  expect(screen.getByLabelText("6 heures 36 minutes de sommeil enregistré")).toBeVisible();
+  await press("Retour aux tendances");
+  await press("Liste");
+  await press(/Sélectionner la nuit la plus longue, 27 décembre 2026/);
+  expect(screen.getByRole("button", { name: /^27 décembre 2026,/, selected: true })).toBeVisible();
+  await press(/Changer de période/);
+  await press("Janvier");
+  expect(screen.getByText("Repères du mois")).toBeVisible();
+  expect(screen.queryByText(/écart avec novembre/)).toBeNull();
+  expect(screen.queryByRole("button", { name: /Sélectionner la nuit .*décembre/ })).toBeNull();
+  await press("6 mois");
+  expect(screen.queryByText("Repères du mois")).toBeNull();
+});

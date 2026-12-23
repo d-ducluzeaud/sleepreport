@@ -1,5 +1,5 @@
 import { expect, test } from "@jest/globals";
-import { historyPeriod } from "./history";
+import { historyPeriod, monthInsights } from "./history";
 import { summarizeNight } from "./night";
 import { summarizeTrends } from "./trends";
 
@@ -45,4 +45,41 @@ test("no complete night has no extrema or mean", () => {
   const day = "2026-12-04";
   const trend = summarizeTrends({ kind: "custom", start: day, end: day }, [recorded(day, 60)]);
   expect(historyPeriod(trend)).toStrictEqual({ count: 0, days: [{ date: day, status: "empty" }] });
+});
+
+test("uses the Paris end date even when a Saturday starts on Friday in UTC", () => {
+  const endMs = Date.parse("2026-07-03T22:00:00Z");
+  const window = { startMs: endMs - 90_000, endMs, timeZone: "Europe/Paris" } as const;
+  const entries = [
+    { window, night: summarizeNight(window, [{ ...window, stage: "core" }]) },
+    recorded("2026-07-01", 31, "deep"),
+    recorded("2026-07-02", 60, "awake"),
+    recorded("2026-07-03", 480),
+    recorded("2026-07-05", 60, "other"),
+    recorded("2026-07-06", 120, "rem", "deep"),
+    recorded("2026-06-30", 30, "rem"),
+  ];
+  function period(anchor: string, months: 1 | 6) {
+    return historyPeriod(summarizeTrends({ kind: "months", anchor, months }, entries));
+  }
+  const months = Array.from({ length: 12 }, (_, i) => {
+    const month = "2026-" + String(i + 1).padStart(2, "0");
+    return { month, ...period(month + "-01", 1) };
+  });
+  const semesters = [period("2026-06-30", 6), period("2026-12-31", 6)] as const;
+  const insights = monthInsights({ months, semesters }, 6);
+  expect(insights?.previous?.delta).toBe(31 / 180);
+  expect(insights?.weekend).toEqual({
+    weekendCount: 1,
+    weekendMean: 1.5,
+    weekdayCount: 2,
+    weekdayMean: 31 / 120,
+    delta: 149 / 120,
+  });
+  expect(insights?.context).toEqual(insights?.weekend);
+  expect(insights?.extremes).toEqual({
+    delta: 1.5,
+    shortest: { date: "2026-07-02", minutes: 0 },
+    longest: { date: "2026-07-04", minutes: 1.5 },
+  });
 });
