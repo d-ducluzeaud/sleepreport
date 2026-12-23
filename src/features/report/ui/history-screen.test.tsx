@@ -16,6 +16,7 @@ jest.mock("react-native-safe-area-context", () => ({
 let root: ReturnType<typeof createRoot>;
 beforeEach(async () => {
   const startMs = Date.parse("2026-12-12T22:00:00Z");
+  const splitMs = Date.parse("2026-12-13T02:00:00Z");
   const endMs = Date.parse("2026-12-13T06:00:00Z");
   const data = await readHistory(
     () =>
@@ -24,7 +25,10 @@ beforeEach(async () => {
           "2026-12-13",
           {
             window: { startMs, endMs, timeZone: "Europe/Paris" },
-            read: async () => [{ startMs, endMs, stage: "core" }],
+            read: async () => [
+              { startMs, endMs: splitMs, stage: "core" },
+              { startMs: splitMs, endMs, stage: "deep" },
+            ],
           },
         ],
       ]),
@@ -84,6 +88,16 @@ test("web announces the open picker and current period", async () => {
   expect(pressed("Novembre")).toBe(false);
   await press("Décembre");
   expect(expanded()).toBe(false);
+});
+
+test("web marks only the selected sleep period as pressed in the nightly report", async () => {
+  await press("Explorer ma nuit"); // Calendar to summary
+  await press("Explorer ma nuit"); // Summary to period details
+  expect(pressed("Période 1 sur 2")).toBe(false);
+  expect(pressed("Période 2 sur 2")).toBe(true);
+  await press("Période 1 sur 2");
+  expect(pressed("Période 1 sur 2")).toBe(true);
+  expect(pressed("Période 2 sur 2")).toBe(false);
 });
 
 test("web skips the redundant plot and exposes the exact date list", async () => {
