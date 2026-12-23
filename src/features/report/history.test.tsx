@@ -155,3 +155,35 @@ test.each(["2026-03-29", "synthetic-marker", undefined])(
     expect(read).not.toHaveBeenCalled();
   },
 );
+
+test("a late one-millisecond overlap rejects the entire history before any read", async () => {
+  const read = jest.fn<NightSource["read"]>().mockResolvedValue([]);
+  const earlier = {
+    ...window,
+    startMs: Date.parse("2026-12-11T22:00Z"),
+    endMs: Date.parse("2026-12-12T06:00Z"),
+  };
+  const later = { ...window, startMs: window.endMs - 1, endMs: Date.parse("2026-12-13T23:00Z") };
+  const sources = new Map([
+    ["2026-12-12", { window: earlier, read }],
+    ["2026-12-14", { window: later, read }],
+    ["2026-12-13", { window, read }],
+  ]);
+  await expect(readHistory(() => sources)).rejects.toMatchObject({
+    name: "RangeError",
+    message: "Invalid or overlapping observation window",
+  });
+  expect(read).not.toHaveBeenCalled();
+});
+
+test("touching windows are read in source order even when supplied latest first", async () => {
+  const read = jest.fn<NightSource["read"]>().mockResolvedValue([]);
+  const later = { ...window, startMs: window.endMs, endMs: Date.parse("2026-12-13T23:00Z") };
+  const sources = new Map([
+    ["2026-12-14", { window: later, read }],
+    ["2026-12-13", { window, read }],
+  ]);
+  const history = await readHistory(() => sources);
+  expect(read.mock.calls).toEqual([[later], [window]]);
+  expect([...history.entries.keys()]).toEqual(["2026-12-14", "2026-12-13"]);
+});
