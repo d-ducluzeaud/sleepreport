@@ -1,0 +1,469 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"
+    />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Minuit · Aperçu local</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      body {
+        margin: 0;
+        font:
+          1rem/1.5 system-ui,
+          sans-serif;
+        color: #f7f7ff;
+        background: radial-gradient(ellipse at top, #27264f, #101329 70%) fixed;
+        color-scheme: dark;
+        overflow-wrap: anywhere;
+      }
+      main {
+        width: min(57rem, 100%);
+        padding: clamp(1rem, 4vw, 2rem);
+        margin: auto;
+      }
+      main:has(#review[hidden]) {
+        max-width: 39rem;
+      }
+      header {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        justify-content: space-between;
+        color: #d5d4ff;
+        margin-bottom: 1.5rem;
+      }
+      strong {
+        font-size: 1.25rem;
+        color: white;
+        letter-spacing: -0.03em;
+      }
+      svg {
+        display: block;
+        width: 100%;
+        margin-bottom: 1rem;
+      }
+      h1 {
+        font-size: clamp(1.75rem, 5vw, 2.4rem);
+        line-height: 1.12;
+        letter-spacing: -0.04em;
+        margin: 0.5em 0;
+        text-wrap: balance;
+      }
+      .period {
+        font-weight: 600;
+        color: #ffdfb8;
+      }
+      .hint {
+        color: #c3cae8;
+        font-size: 0.95rem;
+      }
+      fieldset {
+        min-width: 0;
+        margin: 1.5rem 0;
+        border: 0;
+        padding: 0;
+      }
+      legend {
+        font-weight: 700;
+        margin-bottom: 0.6rem;
+      }
+      label {
+        display: flex;
+        align-items: center;
+        padding: 1rem;
+        gap: 0.8rem;
+        background: #252946;
+        border: 1px solid #494e73;
+        border-radius: 0.9rem;
+        margin-bottom: 0.45rem;
+        cursor: pointer;
+      }
+      label:has(:checked) {
+        background: #323963;
+        border-color: #aacfff;
+      }
+      input {
+        flex: none;
+        width: 1.25rem;
+        height: 1.25rem;
+        accent-color: #b4d7ff;
+      }
+      button {
+        font: inherit;
+        font-weight: 600;
+        color: #e7edff;
+        background: #303758;
+        min-height: 44px;
+        border: 0;
+        border-radius: 0.85rem;
+        padding: 0.8rem 1rem;
+        cursor: pointer;
+      }
+      button:hover,
+      label:hover {
+        filter: brightness(1.15);
+      }
+      :focus-visible {
+        outline: 3px solid #ffdc98;
+        outline-offset: 3px;
+      }
+      .primary {
+        background: #b4d7ff;
+        color: #141f3b;
+      }
+      #preview {
+        width: 100%;
+      }
+      .actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.65rem;
+      }
+      table {
+        width: 100%;
+        background: #fafaff;
+        color: #151931;
+        margin: 1.2rem 0;
+        border-spacing: 0;
+        border-radius: 0 0 1rem 1rem;
+        font-variant-numeric: tabular-nums;
+      }
+      caption {
+        text-align: left;
+        background: inherit;
+        border-radius: 1rem 1rem 0 0;
+        padding: 1rem;
+        font-weight: bold;
+        font-size: 1.15rem;
+      }
+      caption span {
+        display: block;
+        font-weight: 500;
+        font-size: 0.9rem;
+        color: #484c64;
+      }
+      th,
+      td {
+        padding: 0.6rem;
+        text-align: right;
+        border-top: 1px solid #dfe1ea;
+      }
+      th:first-child {
+        text-align: left;
+      }
+      thead {
+        background: #e8eaf6;
+      }
+      @media screen and (max-width: 46rem) {
+        table,
+        caption,
+        tbody,
+        tr,
+        th {
+          display: block;
+        }
+        thead {
+          position: absolute;
+          width: 1px;
+          height: 1px;
+          overflow: hidden;
+          clip-path: inset(50%);
+        }
+        tbody th {
+          background: #e8eaf6;
+          padding: 0.5rem 1rem;
+        }
+        td {
+          display: flex;
+          flex-wrap: wrap;
+          justify-content: space-between;
+          gap: 0 0.5rem;
+          border: none;
+          padding: 0.25rem 1rem;
+        }
+        td::before {
+          content: attr(data-label);
+          text-align: left;
+          color: #484c64;
+        }
+        td:last-child {
+          padding-bottom: 0.75rem;
+        }
+        .actions button {
+          flex-grow: 1;
+        }
+      }
+      @page {
+        margin: 15mm;
+      }
+      @media print {
+        .controls {
+          display: none;
+        }
+        body,
+        table,
+        caption,
+        thead {
+          background: white;
+          color: black;
+          color-scheme: light;
+        }
+        body {
+          font-size: 10pt;
+        }
+        main {
+          width: 100%;
+          padding: 0;
+        }
+        table {
+          margin: 0;
+        }
+        caption {
+          font-size: 16pt;
+          padding: 0 0 5mm;
+        }
+        caption span {
+          font-size: 11pt;
+          color: #333;
+        }
+        tr {
+          break-inside: avoid;
+        }
+        th,
+        td {
+          padding: 2.4mm 1.5mm;
+          border-color: #aaa;
+        }
+        thead th {
+          border-top: 1.5pt solid black;
+          border-bottom: 1pt solid black;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header class="controls">
+        <strong>Minuit</strong>
+        <span>Données simulées</span>
+      </header>
+      <section id="options" class="controls">
+        <svg viewBox="0 0 560 92" aria-hidden="true">
+          <circle cx="428" cy="37" r="31" fill="#ffdfb8" />
+          <path fill="#494c81" d="M0 74Q92 17 172 49T346 56T560 42V92H0Z" />
+          <path fill="#353961" d="M0 48Q103 72 165 61T361 67T560 58V92H0Z" />
+          <path fill="#292d52" d="M0 73Q83 56 202 75T426 76T560 74V92H0Z" />
+          <path
+            stroke="#eeeaff"
+            stroke-width="2.5"
+            stroke-linecap="round"
+            d="M30 33h.2M75 11h.2M148 24h.2M218 47h.2M255 13h.2M305 29h.2M329 10h.2M514 22h.2"
+          />
+        </svg>
+        <h1 tabindex="-1" id="start">Préparer ma consultation</h1>
+        <p class="period">Du 1ᵉʳ au 14 juin 2026 · Paris</p>
+        <p>
+          Pour chaque matin, le relevé indique les minutes de sommeil et d’éveil. Les nuits sans
+          mesure restent visibles.
+        </p>
+        <fieldset>
+          <legend>Ajouter au relevé</legend>
+          <label
+            ><input id="times" type="checkbox" autocomplete="off" />Date et heure
+            d’endormissement</label
+          >
+          <label
+            ><input id="journal" type="checkbox" autocomplete="off" />Fatigue au réveil
+            (journal)</label
+          >
+        </fieldset>
+        <button id="preview" class="primary">Vérifier le relevé</button>
+        <p class="hint">
+          Aucun envoi automatique. Vous pourrez modifier votre choix ou annuler avant de créer un
+          fichier.
+        </p>
+        <noscript>Activez JavaScript pour afficher l’aperçu local.</noscript>
+      </section>
+      <section id="review" hidden>
+        <div class="controls">
+          <h1 id="summary" tabindex="-1">Vérifier le relevé</h1>
+          <div class="actions">
+            <button id="edit">Modifier la sélection</button>
+            <button id="cancel">Annuler</button>
+          </div>
+        </div>
+        <table id="report"></table>
+        <div class="controls">
+          <p>
+            Les téléchargements créent des copies en clair. Vérifiez le dossier de destination et
+            ses réglages de synchronisation.
+          </p>
+          <p class="hint">
+            Pour un PDF, choisissez « Enregistrer au format PDF » et désactivez les en-têtes et
+            pieds de page pour masquer le chemin local.
+          </p>
+          <div class="actions">
+            <button id="print" class="primary">Imprimer ou enregistrer en PDF</button>
+            <button id="txt">Télécharger le texte</button>
+            <button id="csv">Télécharger le CSV</button>
+          </div>
+          <p id="error" role="alert"></p>
+        </div>
+      </section>
+    </main>
+    <script>
+      // Handwritten fiction: minutes asleep, minutes awake, Paris onset, reported fatigue.
+      const mornings = [
+        [420, 22, "31/05 23:12", "Non"],
+        [430, 20, "01/06 23:05", "Non"],
+        [412, 25, "02/06 23:26", "Oui"],
+        null,
+        [403, 29, "04/06 23:42", "Oui"],
+        [452, 14, "06/06 00:04", "Non"],
+        [463, 16, "06/06 23:56"],
+        [389, 32, "07/06 23:34", "Oui"],
+        [371, 39, "08/06 23:51", "Oui"],
+        [414, 26, "09/06 23:21", "Non"],
+        null,
+        [380, 40, "11/06 23:55", "Oui"],
+        [433, 24, "13/06 00:24"],
+        [425, 31, "14/06 00:09", "Oui"],
+      ];
+
+      function consultation({ times, journal }) {
+        const headers = ["Matin · Données simulées · Europe/Paris", "Sommeil (min)", "Éveil (min)"];
+        if (times) headers.push("Endormissement");
+        if (journal) headers.push("Fatigue au réveil (journal)");
+        const rows = mornings.map((night, index) => {
+          const morning = String(index + 1).padStart(2, "0") + "/06/2026";
+          const row = [morning, night?.[0] ?? "Non mesuré", night?.[1] ?? "Non mesuré"];
+          if (times) row.push(night?.[2] ?? "Non mesuré");
+          if (journal) row.push(night?.[3] ?? "Sans réponse");
+          return row;
+        });
+        return [headers, ...rows];
+      }
+      function singleLine(value) {
+        return String(value)
+          .replace(/[\s\p{Cc}\p{Cf}]+/gu, " ")
+          .trim();
+      }
+
+      function plainText(rows) {
+        return rows.map((row) => row.map(singleLine).join(" | ") + "\n").join("");
+      }
+
+      function csv(rows) {
+        function quote(value) {
+          const field = singleLine(value).replace(/^[=+@＝＋＠－-]/u, "'$&");
+          return '"' + field.replaceAll('"', '""') + '"';
+        }
+        return rows.map((row) => row.map(quote).join(";") + "\r\n").join("");
+      }
+    </script>
+    <script>
+      const byId = (id) => document.getElementById(id);
+      const times = byId("times");
+      const journal = byId("journal");
+      const report = byId("report");
+      let reviewed = null;
+
+      function clearReview() {
+        reviewed = null;
+        report.replaceChildren();
+        byId("review").hidden = true;
+        byId("options").hidden = false;
+        byId("error").textContent = "";
+      }
+
+      function reset() {
+        clearReview();
+        times.checked = false;
+        journal.checked = false;
+      }
+
+      reset();
+      window.onpageshow = reset;
+      byId("cancel").onclick = () => {
+        reset();
+        byId("start").focus();
+      };
+      byId("edit").onclick = () => {
+        clearReview();
+        times.focus();
+      };
+      byId("preview").onclick = () => {
+        reviewed = consultation({ times: times.checked, journal: journal.checked });
+        render(reviewed);
+        byId("review").hidden = false;
+        byId("options").hidden = true;
+        byId("summary").focus();
+      };
+      function render([headers, ...rows]) {
+        const caption = document.createElement("caption");
+        caption.textContent = "Relevé de sommeil · Du 1ᵉʳ au 14 juin 2026";
+        const [morning, ...source] = headers[0].split(" · ");
+        const provenance = document.createElement("span");
+        provenance.textContent = source.join(" · ");
+        caption.append(provenance);
+        const head = document.createElement("thead");
+        const body = document.createElement("tbody");
+
+        function buildRow(values, heading) {
+          const row = document.createElement("tr");
+          values.forEach((value, index) => {
+            const cell = document.createElement(heading || !index ? "th" : "td");
+            if (heading) cell.scope = "col";
+            else if (!index) cell.scope = "row";
+            else cell.dataset.label = headers[index];
+            cell.textContent = value;
+            row.append(cell);
+          });
+          return row;
+        }
+
+        head.append(buildRow([morning, ...headers.slice(1)], true));
+        for (const row of rows) body.append(buildRow(row, false));
+        report.replaceChildren(caption, head, body);
+      }
+
+      function download(extension, mime, content) {
+        const link = document.createElement("a");
+        link.download = "releve." + extension;
+        const url = URL.createObjectURL(new Blob([content], { type: mime + ";charset=utf-8" }));
+        try {
+          link.href = url;
+          link.click();
+        } finally {
+          setTimeout(() => URL.revokeObjectURL(url), 1000);
+        }
+      }
+
+      function onOutput(id, action) {
+        byId(id).onclick = () => {
+          if (!reviewed) return;
+          byId("error").textContent = "";
+          try {
+            action(reviewed);
+          } catch {
+            byId("error").textContent =
+              "Impossible de lancer cette action. Réessayez ou choisissez un autre format.";
+          }
+        };
+      }
+
+      onOutput("print", () => window.print());
+      onOutput("txt", (rows) => download("txt", "text/plain", plainText(rows)));
+      onOutput("csv", (rows) => download("csv", "text/csv", "\ufeff" + csv(rows)));
+    </script>
+  </body>
+</html>

@@ -1,0 +1,33 @@
+# Consultation export pilot
+
+[Issue #76](https://github.com/d-ducluzeaud/sleepreport/issues/76) is an isolated browser experiment. Open [index.html](../../prototypes/export/index.html) directly from disk with JavaScript enabled, even when offline. The file embeds all its code and synthetic values. Do not send the HTML itself as a report. Its source includes every optional field.
+
+## What leaves the page
+
+The 14 rows represent mornings in Paris from 1 to 14 June 2026. Each row gives the date and recorded minutes asleep and awake. The 4th and 11th have no observations. The optional onset includes the day and month because sleep can start before or after midnight. An unanswered journal question differs from a negative answer. No medical calculation is involved.
+
+Both options start unchecked. **Vérifier le relevé** constructs one table of selected fields in memory. Preview and print use text nodes. TXT and CSV serialize that same table. **Modifier la sélection** removes it before changes. **Annuler** also clears the options. Returning to the page resets the selection. No report is printable before preview.
+
+- **Imprimer ou enregistrer en PDF** opens the browser dialog. Select a local PDF destination and turn off browser headers and footers to keep the local path off the page.
+- **Télécharger le texte** requests a UTF-8 file with one line per morning.
+- **Télécharger le CSV** requests a UTF-8 file with a BOM, semicolon separators, quoted fields and CRLF rows. Both text formats collapse control characters and whitespace. The CSV writer doubles quotes and prefixes formula-like cells with an apostrophe. Import dates as text to preserve their French formatting.
+
+The page has no external data input, network calls, storage, analytics, clipboard access or sharing API. It schedules download URL revocation after each use. The browser controls printing and downloads. It may keep history or write files without asking. A printer, synchronized folder or subsequent recipient can retain a copy. Cancellation cannot recall existing copies, and the page cannot confirm completion.
+
+## Verify offline
+
+Run the additional tests from the repository root with Node.js 24.
+
+```sh
+node --test prototypes/export/export.test.mjs
+```
+
+These tests exercise the embedded scripts with browser operations simulated. They run separately from the app and harness checks. In a browser, check all four selections against the preview, printable page, TXT and CSV. Confirm that print has no report before preview or after cancellation, no output begins on selection or cancellation, and the network panel shows no external requests. Check keyboard navigation, narrow screens and enlarged text.
+
+## Native proposal requiring owner approval
+
+Keep export disconnected from Expo pending [human review](approval-policy.md). Agree on recipients, eligible fields, retention, file protection and cancellation behavior before enabling an adapter. Keep HealthKit and permission changes separate.
+
+1. Have the feature construct a typed, allowlisted snapshot with explicit units, time zone and provenance. Start with optional fields off each time. Invalidate the preview if data or selection changes. Send only the reviewed snapshot to the chosen formatter.
+2. Use a narrow platform port for a user-initiated system destination picker. Keep values out of logs, URLs, filenames, metadata, clipboard and diagnostics. Explain that copies can outlive the app and go to third-party services.
+3. Prefer in-memory output. If a temporary file is necessary, require private encrypted storage excluded from backups, scoped read access and deletion on completion, failure or cancellation. Clean up abandoned files on restart. Test interruption, permission denial, stale previews, spreadsheet handling and recipient access with synthetic data on each target platform before seeking approval.
