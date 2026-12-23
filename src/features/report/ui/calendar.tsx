@@ -61,6 +61,7 @@ function Mode({ list, onListChange }: Pick<Props, "list" | "onListChange">) {
             key={label}
             accessibilityRole="button"
             accessibilityState={{ selected }}
+            aria-pressed={selected}
             onPress={() => onListChange(isList)}
             style={({ pressed }) => [
               styles.target,
@@ -155,6 +156,7 @@ export function NightCalendar({
         key={day.date}
         accessibilityRole="button"
         accessibilityState={{ selected }}
+        aria-pressed={selected}
         accessibilityLabel={`${date}, ${value.spoken}`}
         onPress={() => onSelectDate(day.date)}
         style={({ pressed }) => [

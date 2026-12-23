@@ -216,7 +216,7 @@ export function HistoryScreen({ data, onClose, onRetry }: Props) {
                 <Pressable
                   accessibilityRole="button"
                   accessibilityLabel={"Changer de période, " + title + " 2026"}
-                  accessibilityState={{ expanded: picker }}
+                  aria-expanded={picker}
                   onPress={() => setPicker(!picker)}
                   style={({ pressed }) => [styles.period, pressed && styles.dim]}
                 >
@@ -278,6 +278,7 @@ export function HistoryScreen({ data, onClose, onRetry }: Props) {
                         key={name}
                         accessibilityRole="button"
                         accessibilityState={{ selected: active }}
+                        aria-pressed={active}
                         onPress={() => {
                           if (semester) {
                             const target = year.months[i * 6 + (monthIndex % 6)]!;
@@ -305,6 +306,7 @@ export function HistoryScreen({ data, onClose, onRetry }: Props) {
                     key={label}
                     accessibilityRole="button"
                     accessibilityState={{ selected: label === mode }}
+                    aria-pressed={label === mode}
                     onPress={() => {
                       setPicker(false);
                       setMode(label);

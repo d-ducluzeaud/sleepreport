@@ -39,10 +39,6 @@ const blue = "#a9c7ff";
 const gold = "#ffd48d";
 const night = "#0a1021";
 const grid = "#344566";
-const hidden = {
-  accessibilityElementsHidden: true,
-  importantForAccessibility: "no-hide-descendants",
-} as const;
 
 const dayFormat = new Intl.DateTimeFormat("fr-FR", {
   day: "numeric",
@@ -132,6 +128,7 @@ export function MonthChart(props: Dates & ChartMode) {
                   key={day.date}
                   accessibilityRole="button"
                   accessibilityState={{ selected }}
+                  aria-pressed={selected}
                   accessibilityLabel={`${label}, ${time?.spoken ?? state}`}
                   onPress={() => onSelectDate(day.date)}
                   style={({ pressed }) => [
@@ -180,11 +177,11 @@ function MonthPlot({ days, selectedDate, onSelectDate, axis }: Dates & { axis: A
   const ticks = tickIndices(days, selected, (28 * fontScale) / step);
   const level = (value: number) => height * axis.fraction(value);
   return (
-    <View {...hidden} style={{ paddingTop: 16 * fontScale }}>
+    <View aria-hidden style={{ paddingTop: 16 * fontScale }}>
       <Pressable
         testID="month-plot"
         accessible={false}
-        focusable={false}
+        tabIndex={-1}
         onLayout={({ nativeEvent }) => setWidth(nativeEvent.layout.width)}
         onPress={({ nativeEvent }) => {
           // React Native Web forwards DOM clicks, including non-pointer activations.
@@ -388,7 +385,7 @@ export function SemesterChart(props: Months & ChartMode) {
     <View testID="semester" onLayout={({ nativeEvent }) => setWidth(nativeEvent.layout.width)}>
       <Heading {...props} title="Mois par mois" available={limits.length > 0} />
       {axis && (
-        <View {...hidden}>
+        <View aria-hidden>
           <View style={styles.legend}>
             <View style={styles.row}>
               <View style={[styles.range, { width: 24 }]} />
@@ -450,7 +447,7 @@ export function SemesterChart(props: Months & ChartMode) {
           ) : axis ? (
             <>
               <View
-                {...hidden}
+                aria-hidden
                 style={[styles.track, { marginHorizontal: padding }, !compact && { flex: 1 }]}
               >
                 {axis.ticks.map((tick, i) => (

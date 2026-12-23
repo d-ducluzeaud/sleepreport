@@ -85,7 +85,9 @@ test("the period chooser stays within 2026, clamps the 31st, and reaches both cl
   await openHistory();
   await press(/jeudi 31 décembre 2026/);
   await press(/Changer de période/);
+  expect(screen.getByRole("button", { name: /Changer de période/, expanded: true })).toBeVisible();
   await press("Février");
+  expect(screen.getByRole("button", { name: /Changer de période/, expanded: false })).toBeVisible();
   expect(
     screen.getByRole("button", { name: /samedi 28 février 2026/, selected: true }),
   ).toBeVisible();

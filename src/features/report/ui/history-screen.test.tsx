@@ -1,0 +1,100 @@
+import { afterEach, beforeEach, expect, jest, test } from "@jest/globals";
+import { act } from "react";
+import { createRoot } from "test-renderer";
+import { readHistory } from "../history-data";
+import { HistoryScreen } from "./history-screen";
+
+jest.mock("react-native", () => ({
+  ...jest.requireActual<object>("react-native-web"),
+  useWindowDimensions: () => ({ width: 390, height: 844, fontScale: 1, scale: 2 }),
+}));
+jest.mock("react-native-safe-area-context", () => ({
+  useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
+}));
+
+// Inspect the host elements after React Native Web filters and maps the props.
+let root: ReturnType<typeof createRoot>;
+beforeEach(async () => {
+  const startMs = Date.parse("2026-12-12T22:00:00Z");
+  const endMs = Date.parse("2026-12-13T06:00:00Z");
+  const data = await readHistory(
+    () =>
+      new Map([
+        [
+          "2026-12-13",
+          {
+            window: { startMs, endMs, timeZone: "Europe/Paris" },
+            read: async () => [{ startMs, endMs, stage: "core" }],
+          },
+        ],
+      ]),
+  );
+  root = createRoot({ createRefValue: () => new EventTarget() });
+  await act(async () =>
+    root.render(<HistoryScreen data={data} onClose={jest.fn()} onRetry={jest.fn()} />),
+  );
+});
+afterEach(async () => {
+  await act(async () => root.unmount());
+});
+
+type ButtonProps = React.AriaAttributes & {
+  onClick?: (event: Pick<MouseEvent, "altKey" | "stopPropagation">) => void;
+};
+
+function button(name: string): ButtonProps {
+  const [found] = root.container.queryAll((node) => {
+    if (node.type !== "button") return false;
+    const label: unknown = node.props["aria-label"];
+    return typeof label === "string"
+      ? label.startsWith(name)
+      : node.queryAll((child) => child.children.includes(name)).length > 0;
+  });
+  if (!found) throw new Error("Missing button: " + name);
+  return found.props;
+}
+const press = (name: string) =>
+  act(async () => {
+    const click = button(name).onClick;
+    if (typeof click !== "function") throw new Error("Missing click");
+    click({ altKey: false, stopPropagation: jest.fn() });
+  });
+const pressed = (name: string) => button(name)["aria-pressed"];
+const expanded = () => button("Changer de période")["aria-expanded"];
+
+test("web announces the active calendar, display mode and date", async () => {
+  expect(pressed("Calendrier")).toBe(true);
+  expect(pressed("Grille")).toBe(true);
+  expect(pressed("Liste")).toBe(false);
+  expect(pressed("dimanche 13 décembre")).toBe(true);
+  await press("Liste");
+  expect(pressed("Grille")).toBe(false);
+  expect(pressed("Liste")).toBe(true);
+  await press("lundi 14 décembre");
+  expect(pressed("dimanche 13 décembre")).toBe(false);
+  expect(pressed("lundi 14 décembre")).toBe(true);
+});
+
+test("web announces the open picker and current period", async () => {
+  expect(expanded()).toBe(false);
+  await press("Changer de période");
+  expect(expanded()).toBe(true);
+  expect(pressed("Décembre")).toBe(true);
+  expect(pressed("Novembre")).toBe(false);
+  await press("Décembre");
+  expect(expanded()).toBe(false);
+});
+
+test("web skips the redundant plot and exposes the exact date list", async () => {
+  await press("1 mois");
+  const [plot] = root.container.queryAll((node) => node.props["data-testid"] === "month-plot");
+  expect(plot?.props["tabIndex"]).toBe(-1);
+  expect(plot?.parent?.props["aria-hidden"]).toBe(true);
+  expect(pressed("Calendrier")).toBe(false);
+  expect(pressed("1 mois")).toBe(true);
+  await press("Liste");
+  expect(pressed("13 décembre")).toBe(true);
+  await press("14 décembre");
+  expect(pressed("13 décembre")).toBe(false);
+  expect(pressed("14 décembre")).toBe(true);
+});
