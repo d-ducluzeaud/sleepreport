@@ -127,9 +127,9 @@ def brief():
     txt(left, 617, 'Fatigue au réveil signalée 6 fois sur 10 réponses. Quatre matins sans réponse.', 10.3, navy, limit=519)
     rect(left, 642, right-left, 102, '#F1F4F7', 8)
     label(54, 665, 'TEXTE À REPRENDRE DANS LE DOSSIER', indigo)
-    for i, s in enumerate(['Du 1 au 14 juin 2026, 12 nuits sur 14 sont complètes. Sommeil moyen de',
-                            '6 h 56 par nuit, avec 27 min d’éveil. La durée moyenne passe de 7 h 10',
-                            'à 6 h 42. Fatigue au réveil rapportée 6 matins sur 10 renseignés.']):
+    for i, s in enumerate(['Données simulées du 1er au 14 juin 2026. 12 nuits sur 14 sont complètes.',
+                            'Sommeil moyen de 6 h 56 par nuit, avec 27 min d’éveil cumulé. La moyenne',
+                            'passe de 7 h 10 à 6 h 42. Fatigue au réveil signalée 6 matins sur 10 renseignés.']):
         txt(54,687+i*18,s,10.6,navy,limit=488)
     finish()
 
@@ -184,7 +184,7 @@ def trends():
     start('C-comparaison.pdf')
     page('C', 'Deux semaines en regard', '6 nuits complètes par semaine', rust)
     txt(left,167,'Le réveil moyen reste proche de 7 h.',19,navy,'B')
-    txt(left,192,'La deuxième semaine, l’endormissement est plus tardif et les éveils plus longs.',10.6,muted,limit=520)
+    txt(left,192,'La deuxième semaine, l’endormissement est plus tardif et le temps d’éveil cumulé par nuit augmente.',10,muted,limit=520)
     for x, name, value, fill, ink in [(38,'01–07 JUIN','7 h 10',lilac,indigo),(306,'08–14 JUIN','6 h 42',sand,rust)]:
         rect(x,217,251,105,fill,9)
         label(x+16,241,name,ink)
@@ -211,7 +211,7 @@ def trends():
         txt(x,593,k,8.9,muted,'B','left' if x==38 else 'right')
     for j,row in enumerate([('Endormissement','23 h 34','23 h 52','+18 min'),
                              ('Réveil','07 h 05','07 h 06','+1 min'),
-                             ('Éveil nocturne','21 min','32 min','+11 min'),
+                             ('Éveil cumulé par nuit','21 min','32 min','+11 min'),
                              ('Sommeil','7 h 10','6 h 42','−28 min')]):
         y=617+23*j
         for x,s in zip([38,318,433,555],row):
