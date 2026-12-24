@@ -4,9 +4,48 @@ import test from "node:test";
 import { runInNewContext } from "node:vm";
 
 const html = readFileSync(new URL("./index.html", import.meta.url), "utf8");
-const script = html.match(/<script>([\s\S]*?)<\/script>/)[1];
+
+// The checked-in fixture puts each bare script tag on its own line.
+function fixtureScripts(source) {
+  const message = "Expected two inline scripts with nonempty bodies in the export fixture";
+  const lines = source.split("\n");
+  const markers = [];
+  const expected = ["<script>", "</script>", "<script>", "</script>"];
+  for (const [index, line] of lines.entries()) {
+    const tag = line.trim().toLowerCase();
+    if (!tag.includes("<script") && !tag.includes("</script")) continue;
+    assert.ok(tag === expected[markers.length], message);
+    markers.push(index);
+  }
+  assert.equal(markers.length, expected.length, message);
+  return [0, 2].map((start) => {
+    const script = lines.slice(markers[start] + 1, markers[start + 1]).join("\n");
+    assert.ok(script.trim(), message);
+    return script;
+  });
+}
+
+const scripts = fixtureScripts(html);
 const model = {};
-runInNewContext(script, model);
+runInNewContext(scripts[0], model);
+
+test("fixture scripts preserve source and order regardless of tag case", () => {
+  const fixture = "<SCRIPT>\nmodelName()\n</SCRIPT>\n<ScRiPt>\nopenPage()\n</sCrIpT>";
+  assert.deepEqual(fixtureScripts(fixture), ["modelName()", "openPage()"]);
+});
+
+test("fixture requires exactly two nonempty inline scripts", () => {
+  const block = "<script>\nmodelName()\n</script>";
+  for (const fixture of [
+    block,
+    block + "\n<script>\n  \n</script>",
+    block + "\n" + block + "\n<SCRIPT>\nextra()\n</SCRIPT>",
+    block + "\n<script>\nopenPage()",
+    block + '\n<script src="external.js"></script>\n' + block,
+  ]) {
+    assert.throws(() => fixtureScripts(fixture), /Expected two inline scripts/);
+  }
+});
 
 test("default review keeps missing mornings and omits times and journal entries", () => {
   const [headers, ...rows] = model.consultation({});
@@ -109,10 +148,7 @@ function openPage() {
       callback();
     },
   };
-  runInNewContext(
-    [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((match) => match[1]).join("\n"),
-    browser,
-  );
+  runInNewContext(scripts.join("\n"), browser);
   return { page, events, downloads, browser };
 }
 
