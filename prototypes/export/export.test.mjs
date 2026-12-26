@@ -210,6 +210,34 @@ test("print, text and CSV use only the last reviewed columns and release tempora
   assert.equal(csv.trimEnd().split("\r\n").length, 15);
 });
 
+for (const [times, journal] of [
+  [false, false],
+  [true, false],
+  [false, true],
+  [true, true],
+]) {
+  test(`TXT and CSV match the reviewed selection (times=${times}, journal=${journal})`, async () => {
+    const { page, downloads } = openPage();
+    page.times.checked = times;
+    page.journal.checked = journal;
+    page.preview.click();
+    page.txt.click();
+    page.csv.click();
+
+    assert.equal(downloads.length, 2);
+    const selected = [true, true, true, times, journal];
+    const rows = model
+      .consultation({ times: true, journal: true })
+      .map((row) => row.filter((_, index) => selected[index]));
+    const text = rows.map((row) => row.join(" | ") + "\n").join("");
+    const csv = rows.map((row) => '"' + row.join('";"') + '"\r\n').join("");
+    assert.deepEqual(await downloads[0].bytes(), new TextEncoder().encode(text));
+    const bytes = await downloads[1].bytes();
+    assert.deepEqual(bytes.subarray(0, 3), Uint8Array.of(0xef, 0xbb, 0xbf));
+    assert.deepEqual(bytes.slice(3), new TextEncoder().encode(csv));
+  });
+}
+
 test("a failed browser download releases its URL and a restored page starts fresh", () => {
   const { page, events, browser } = openPage();
   page.times.checked = true;

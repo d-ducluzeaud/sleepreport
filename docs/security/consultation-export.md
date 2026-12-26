@@ -16,13 +16,13 @@ The page has no external data input, network calls, storage, analytics, clipboar
 
 ## Verify offline
 
-Run the additional tests from the repository root with Node.js 24.
+In CI, `npm test` runs the export tests after the harness and app coverage checks. To run just the export tests from the repository root with Node.js 24, use the following command.
 
 ```sh
 node --test prototypes/export/export.test.mjs
 ```
 
-These tests exercise the embedded scripts with browser operations simulated. They run separately from the app and harness checks. In a browser, check all four selections against the preview, printable page, TXT and CSV. Confirm that print has no report before preview or after cancellation, no output begins on selection or cancellation, and the network panel shows no external requests. Check keyboard navigation, narrow screens and enlarged text.
+These tests exercise the embedded scripts with browser operations simulated. In a browser, check all four selections against the preview, printable page, TXT and CSV. Confirm that print has no report before preview or after cancellation, no output begins on selection or cancellation, and the network panel shows no external requests. Check keyboard navigation, narrow screens and enlarged text.
 
 ## Native proposal requiring owner approval
 
