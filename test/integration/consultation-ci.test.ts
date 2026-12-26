@@ -1,15 +1,20 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { isMap, parseDocument } from "yaml";
+import { isMap, isSeq, parseDocument } from "yaml";
 
 test("Verification requires all consultation PDF suites with isolated, hash-locked wheels", () => {
   const ci = parseDocument(readFileSync(".github/workflows/ci.yml", "utf8"));
   assert.deepEqual(ci.errors, []);
-  const step = ci.getIn(["jobs", "verification", "steps", 5]);
+  const steps = ci.getIn(["jobs", "verification", "steps"]);
+  assert.ok(isSeq(steps));
+  const name = "Check synthetic consultation reports";
+  const matches = steps.items.filter((item) => isMap(item) && item.get("name") === name);
+  assert.equal(matches.length, 1);
+  const [step] = matches;
   assert.ok(isMap(step));
   assert.deepEqual(step.toJSON(), {
-    name: "Check synthetic consultation reports",
+    name,
     "working-directory": "docs/product/consultation",
     run: [
       "set -euo pipefail",
