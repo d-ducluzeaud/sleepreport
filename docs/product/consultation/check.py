@@ -1,10 +1,6 @@
 """Regression checks for the fixed June study, independent of render.py's maths."""
-import shutil
-import subprocess
-import sys
 import unittest
 from pathlib import Path
-from tempfile import TemporaryDirectory
 
 from pypdf import PdfReader
 from reportlab.lib.pagesizes import A4
@@ -91,18 +87,6 @@ class Consultation(unittest.TestCase):
             self.assertIn(f"{days[(day-1) % 7]} {day} {values} {tired}", diary)
         for i, weekday in enumerate(days):
             self.assertIn(f"{weekday} {durations[i]} {durations[i+7]}", trends)
-
-    def test_layout(self):
-        with TemporaryDirectory() as tmp:
-            for source in ("render.py", "scenario.py", "tagged.py"):
-                shutil.copy(ROOT / source, tmp)
-            subprocess.run([sys.executable, "-B", "render.py"], cwd=tmp, check=True)
-            for file in FILES:
-                with self.subTest(file=file):
-                    page, = PdfReader(ROOT / file).pages
-                    rebuilt, = PdfReader(Path(tmp) / file).pages
-                    self.assertEqual(page.get_contents().get_data(), rebuilt.get_contents().get_data())
-                    inspect_layout(self, page)
 
 
 def inspect_layout(self, page):

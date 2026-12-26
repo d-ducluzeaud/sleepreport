@@ -35,7 +35,7 @@ Les cinq PDF utilisent le [balisage](tagged.py) en français de France. Chaque p
 
 Dans A et les quatre synthèses, sélectionner le paragraphe entier jusqu’à « Aucune conclusion diagnostique. ». Pour les quatre synthèses, le même texte est disponible dans les [extraits](periodes/Extraits.txt).
 
-Les [tests de structure](test_accessibility.py) vérifient les liens entre le contenu et les balises des 19 pages. Ils ne démontrent ni la conformité PDF/UA ni la qualité de restitution par un lecteur d’écran. Pour une vérification manuelle, parcourir les titres, naviguer entre les cellules, écouter les valeurs des graphiques et copier un extrait complet avec le logiciel cible.
+Les [tests de structure](test_accessibility.py) vérifient les 19 pages du dépôt et leurs versions régénérées. Ils contrôlent la langue, les signets, les liens entre le contenu et les balises ainsi que les espaces entre les fragments de texte d’une même balise. Ils comparent aussi les textes de remplacement (`ActualText`) et les descriptions des graphiques (`Alt`). Ils ne démontrent ni la conformité PDF/UA ni la qualité de restitution par un lecteur d’écran. Pour une vérification manuelle, parcourir les titres, naviguer entre les cellules, écouter les valeurs des graphiques et copier un extrait complet avec le logiciel cible.
 
 ## Reproduire et vérifier
 
@@ -48,7 +48,9 @@ python3 -B -m unittest -v check test_periods test_accessibility
 
 La CI installe les versions et vérifie les empreintes indiquées dans [requirements-ci.txt](requirements-ci.txt) pour Ubuntu 24.04 x86_64 et Python 3.12.
 
-Les contrôles des [trois formats](check.py) et des [quatre durées](test_periods.py) régénèrent les documents dans des dossiers temporaires. Ils comparent les instructions de dessin des 19 pages et le contenu du CSV et du texte aux fichiers du dépôt, sans les écraser. Ils vérifient les moyennes, les effectifs, les changements d’heure, le texte extrait, les signets, le format A4, les marges et les chevauchements de texte approximatifs.
+Les contrôles des [trois formats](check.py) et des [quatre durées](test_periods.py) vérifient les moyennes, les effectifs, les changements d’heure et le texte extrait. Les tests de structure régénèrent les documents dans un dossier temporaire. Ils comparent les instructions de dessin des 19 pages et le contenu du CSV et des extraits aux fichiers du dépôt, sans les écraser. Ils vérifient aussi le format A4, les marges et les chevauchements de texte approximatifs.
+
+Pour contrôler la lecture sans `ActualText`, lancer `pdfinfo -struct-text A-synthese.pdf` puis `pdfinfo -struct-text B-agenda.pdf` avec Poppler. Vérifier les espaces dans « La moyenne passe » et entre les horaires « 23 h 12 06 h 34 ».
 
 Pour remplacer les fichiers du dépôt après modification, lancer `python3 -B render.py` pour A, B et C, puis `python3 -B periods.py` pour les quatre périodes, l’agenda, le CSV et les extraits. Relancer les contrôles. Inspecter également chaque rendu à taille réelle, notamment les libellés dans les barres et les jours sans mesure. Avec Poppler, la commande suivante produit les aperçus dans un dossier temporaire.
 

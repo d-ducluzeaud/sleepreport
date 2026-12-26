@@ -3,13 +3,11 @@ import csv
 import unittest
 from datetime import date, datetime, timedelta
 from pathlib import Path
-from tempfile import TemporaryDirectory
 
 from pypdf import PdfReader
 
-from check import clock, inspect_layout
+from check import clock
 from period_data import DAYS, Day, blocks, stats, window
-from periods import export
 from scenario import NIGHTS, TIRED
 
 ROOT = Path(__file__).resolve().parent / "periodes"
@@ -124,21 +122,6 @@ class Periods(unittest.TestCase):
                 page.extract_text(visitor_text=legend)
                 self.assertEqual(len(positions), 1)
                 self.assertLess(positions[0], 645)
-
-    def test_rebuild_in_temporary_directory(self):
-        with TemporaryDirectory() as tmp:
-            out = Path(tmp)
-            export(out)
-            for name in (TABLE, EXCERPTS):
-                self.assertEqual((out / name).read_bytes(), (ROOT / name).read_bytes())
-            for name, count in [(AGENDA, 12), (REPORT, 4)]:
-                saved, rebuilt = PdfReader(ROOT / name), PdfReader(out / name)
-                self.assertEqual(len(saved.outline), count)
-                self.assertEqual([saved.get_destination_page_number(d) for d in saved.outline],
-                                 list(range(count)))
-                for page, new_page in zip(saved.pages, rebuilt.pages, strict=True):
-                    self.assertEqual(page.get_contents().get_data(), new_page.get_contents().get_data())
-                    inspect_layout(self, page)
 
 
 if __name__ == "__main__":

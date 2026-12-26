@@ -28,6 +28,10 @@ def txt(x, y, value, size=10, color=navy, font='V', align='left', limit=None, ro
     assert 0 < start and start + width < W and 0 < y < H, (value, x, y)
     c.setFillColor(HexColor(color))
     c.setFont(font, size)
+    # Readers that ignore ActualText concatenate runs inside a single tag.
+    # Append the separator after alignment so the visible glyphs stay put.
+    if c.marked:
+        value += ' '
     with c.drawing(role):
         c.drawString(start, H - y, value)
 

@@ -1,11 +1,19 @@
 """Inspect the logical structure and its links to the actual page content."""
+import shutil
+import subprocess
+import sys
 import unittest
+from pathlib import Path
+from tempfile import TemporaryDirectory
 
 from pypdf import PdfReader
 
-from check import ROOT, FILES, clock
+from check import ROOT, FILES, clock, inspect_layout
 from period_data import blocks, DAYS, window
-from test_periods import AGENDA, REPORT, duration
+from periods import export
+from test_periods import AGENDA, EXCERPTS, REPORT, TABLE, duration
+
+REPORTS = {**dict.fromkeys(FILES, 1), f"periodes/{REPORT}": 4, f"periodes/{AGENDA}": 12}
 
 
 def children(node):
@@ -13,30 +21,73 @@ def children(node):
 
 
 class TaggedReports(unittest.TestCase):
-    def test_reading_order(self):
-        for path, count in [(FILES[0], 1), (FILES[1], 1), (FILES[2], 1),
-                            ("periodes/" + REPORT, 4), ("periodes/" + AGENDA, 12)]:
+    @classmethod
+    def setUpClass(cls):
+        cls.rebuilt = Path(cls.enterClassContext(TemporaryDirectory()))
+        for source in ("render.py", "scenario.py", "tagged.py"):
+            shutil.copy(ROOT / source, cls.rebuilt)
+        subprocess.run([sys.executable, "-B", "render.py"], cwd=cls.rebuilt, check=True)
+        export(cls.rebuilt / "periodes")
+
+    def test_period_files(self):
+        for name in (TABLE, EXCERPTS):
+            path = Path("periodes") / name
+            self.assertEqual((self.rebuilt / path).read_bytes(), (ROOT / path).read_bytes())
+
+    def test_layout(self):
+        for path in REPORTS:
             with self.subTest(path=path):
-                reader = PdfReader(ROOT / path, strict=True)
-                catalog = reader.root_object
-                self.assertEqual(catalog.get("/Lang"), "fr-FR")
-                self.assertTrue(catalog["/MarkInfo"]["/Marked"].value)
-                tree = catalog["/StructTreeRoot"]
-                doc, = children(tree)
-                self.assertEqual(doc["/S"], "/Document")
-                self.assertEqual(doc.raw_get("/P"), tree.indirect_reference)
-                parents = tree["/ParentTree"]["/Nums"]
-                self.assertEqual(parents[::2], list(range(count)))
-                self.assertEqual(len(children(doc)), count)
-                for i, (page, section) in enumerate(zip(reader.pages, children(doc), strict=True)):
-                    with self.subTest(page=i + 1):
-                        self.assertEqual(page["/StructParents"], i)
-                        self.assertEqual(page["/Tabs"], "/S")
-                        self.assertEqual(section["/S"], "/Sect")
-                        self.assertEqual(section.raw_get("/P"), doc.indirect_reference)
-                        self.check_page(page, section, parents[2 * i + 1])
-                        self.check_tables(tree, section, path, i)
-                        self.check_charts(section, path, i)
+                saved, rebuilt = PdfReader(ROOT / path), PdfReader(self.rebuilt / path)
+                for page, new_page in zip(saved.pages, rebuilt.pages, strict=True):
+                    self.assertEqual(page.get_contents().get_data(), new_page.get_contents().get_data())
+                    inspect_layout(self, page)
+                    inspect_layout(self, new_page)
+
+    def test_reading_order(self):
+        for path, count in REPORTS.items():
+            for source in (ROOT, self.rebuilt):
+                with self.subTest(path=path, source=source):
+                    self.check_document(PdfReader(source / path, strict=True), path, count)
+
+    def test_rebuilt_alternatives(self):
+        # Even a partial change to an alternative can leave all drawing commands intact.
+        def alternatives(node):
+            yield node.get("/S"), node.get("/ActualText"), node.get("/Alt")
+            if not isinstance(node["/K"], int):
+                for child in children(node):
+                    yield from alternatives(child)
+
+        for path in REPORTS:
+            with self.subTest(path=path):
+                saved, rebuilt = PdfReader(ROOT / path), PdfReader(self.rebuilt / path)
+                for original, new in zip(alternatives(saved.root_object["/StructTreeRoot"]),
+                                         alternatives(rebuilt.root_object["/StructTreeRoot"]), strict=True):
+                    self.assertEqual(original, new)
+
+    def check_document(self, reader, path, count):
+        if path.startswith("periodes/"):
+            self.assertEqual(len(reader.outline), count)
+            self.assertEqual([reader.get_destination_page_number(d) for d in reader.outline],
+                             list(range(count)))
+        catalog = reader.root_object
+        self.assertEqual(catalog.get("/Lang"), "fr-FR")
+        self.assertTrue(catalog["/MarkInfo"]["/Marked"].value)
+        tree = catalog["/StructTreeRoot"]
+        doc, = children(tree)
+        self.assertEqual(doc["/S"], "/Document")
+        self.assertEqual(doc.raw_get("/P"), tree.indirect_reference)
+        parents = tree["/ParentTree"]["/Nums"]
+        self.assertEqual(parents[::2], list(range(count)))
+        self.assertEqual(len(children(doc)), count)
+        for i, (page, section) in enumerate(zip(reader.pages, children(doc), strict=True)):
+            with self.subTest(page=i + 1):
+                self.assertEqual(page["/StructParents"], i)
+                self.assertEqual(page["/Tabs"], "/S")
+                self.assertEqual(section["/S"], "/Sect")
+                self.assertEqual(section.raw_get("/P"), doc.indirect_reference)
+                self.check_page(page, section, parents[2 * i + 1])
+                self.check_tables(tree, section, path, i)
+                self.check_charts(section, path, i)
 
     def check_page(self, page, section, parents):
         leaves = []
@@ -65,6 +116,7 @@ class TaggedReports(unittest.TestCase):
             if op in (b"BDC", b"BMC"):
                 self.assertIsNone(active)
                 active = args[0]
+                previous = b""
                 if active == "/Artifact":
                     artifacts += 1
                 else:
@@ -77,6 +129,16 @@ class TaggedReports(unittest.TestCase):
                 self.assertIsNotNone(active)
                 if op in (b"Tj", b"TJ"):
                     self.assertNotEqual(active, "/Artifact")
+                    # Poppler concatenates glyphs within one MCID without inferring
+                    # spaces from layout. Vera subsets encode space as ASCII 32.
+                    parts = [args[0]] if op == b"Tj" else args[0]
+                    fragment = b"".join(part.original_bytes for part in parts
+                                        if isinstance(part, (str, bytes)))
+                    if previous and fragment:
+                        self.assertTrue(previous.endswith(b" ") or fragment.startswith(b" "),
+                                        (active, previous, fragment))
+                    if fragment:
+                        previous = fragment
         self.assertIsNone(active)
         self.assertGreater(artifacts, 0)
         self.assertEqual(marked, roles)
