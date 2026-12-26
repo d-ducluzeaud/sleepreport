@@ -29,14 +29,24 @@ Chaque nuit mesurée a le même poids dans la moyenne de la période. On arrondi
 
 Les durées tiennent compte des deux changements d’heure à Paris. Les horaires moyens utilisent les minutes locales depuis 22 h la veille. Cette convention est propre aux horaires nocturnes de ce [calendrier simulé](period_data.py). Les scripts ne sont pas prévus pour des horaires décalés ou des mesures réelles.
 
+## Lecture et copie
+
+Les cinq PDF utilisent le [balisage](tagged.py) en français de France. Chaque page contient un titre principal et se lit jusqu’au pied de page. Les tableaux associent les valeurs aux en-têtes de ligne et de colonne. Les graphiques proposent une alternative textuelle avec la durée ou l’absence de mesure pour chaque nuit. Dans B, les horaires inscrits sur les barres sont les valeurs du tableau.
+
+Dans A et les quatre synthèses, sélectionner le paragraphe entier jusqu’à « Aucune conclusion diagnostique. ». Pour les quatre synthèses, le même texte est disponible dans les [extraits](periodes/Extraits.txt).
+
+Les [tests de structure](test_accessibility.py) vérifient les liens entre le contenu et les balises des 19 pages. Ils ne démontrent ni la conformité PDF/UA ni la qualité de restitution par un lecteur d’écran. Pour une vérification manuelle, parcourir les titres, naviguer entre les cellules, écouter les valeurs des graphiques et copier un extrait complet avec le logiciel cible.
+
 ## Reproduire et vérifier
 
 Depuis ce dossier, utiliser un environnement Python 3.11 ou plus récent, isolé, avec la base de fuseaux horaires système contenant `Europe/Paris`. Les scripts de [mise en page des trois formats](render.py) et de [génération des quatre périodes](periods.py) utilisent un [scénario fixe](scenario.py). Si les valeurs changent, revoir aussi les textes et les résultats attendus.
 
 ```sh
-python3 -m pip install reportlab==4.4.10 pypdf==6.21.4
-python3 -B -m unittest -v check test_periods
+python3 -m pip install reportlab==4.4.10 pypdf==7.4.2 pillow==13.0.0 charset-normalizer==3.5.3
+python3 -B -m unittest -v check test_periods test_accessibility
 ```
+
+La CI installe les versions et vérifie les empreintes indiquées dans [requirements-ci.txt](requirements-ci.txt) pour Ubuntu 24.04 x86_64 et Python 3.12.
 
 Les contrôles des [trois formats](check.py) et des [quatre durées](test_periods.py) régénèrent les documents dans des dossiers temporaires. Ils comparent les instructions de dessin des 19 pages et le contenu du CSV et du texte aux fichiers du dépôt, sans les écraser. Ils vérifient les moyennes, les effectifs, les changements d’heure, le texte extrait, les signets, le format A4, les marges et les chevauchements de texte approximatifs.
 

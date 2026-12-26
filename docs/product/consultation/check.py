@@ -42,11 +42,12 @@ class Consultation(unittest.TestCase):
 
     def test_copyable_brief(self):
         text = " ".join(PdfReader(ROOT / FILES[0]).pages[0].extract_text().split())
-        excerpt = text.split("TEXTE À REPRENDRE DANS LE DOSSIER ")[1]
+        excerpt = text.split("TEXTE À REPRENDRE DANS LE DOSSIER ")[1].split(" Scénario fictif")[0]
         self.assertEqual(excerpt,
                          "Données simulées du 1er au 14 juin 2026. 12 nuits sur 14 sont complètes. "
                          "Sommeil moyen de 6 h 56 par nuit, avec 27 min d’éveil cumulé. La moyenne "
-                         "passe de 7 h 10 à 6 h 42. Fatigue au réveil signalée 6 matins sur 10 renseignés.")
+                         "passe de 7 h 10 à 6 h 42. Fatigue au réveil signalée 6 matins sur 10 renseignés. "
+                         "Aucune conclusion diagnostique.")
 
     def test_cumulative_wake(self):
         text = " ".join(PdfReader(ROOT / FILES[2]).pages[0].extract_text().split())
@@ -93,7 +94,7 @@ class Consultation(unittest.TestCase):
 
     def test_layout(self):
         with TemporaryDirectory() as tmp:
-            for source in ("render.py", "scenario.py"):
+            for source in ("render.py", "scenario.py", "tagged.py"):
                 shutil.copy(ROOT / source, tmp)
             subprocess.run([sys.executable, "-B", "render.py"], cwd=tmp, check=True)
             for file in FILES:

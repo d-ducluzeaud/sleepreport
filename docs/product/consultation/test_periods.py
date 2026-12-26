@@ -107,7 +107,8 @@ class Periods(unittest.TestCase):
             self.assertIn("Aucune conclusion diagnostique.", text)
             body = text.split("EXTRAIT POUR LE DOSSIER / SIMULATION ")[1].split(" Source fictive.")[0]
             self.assertTrue(body.startswith("Données simulées"))
-            self.assertEqual(" ".join(excerpt.split()), body + " Aucune conclusion diagnostique.")
+            self.assertTrue(body.endswith("Aucune conclusion diagnostique."))
+            self.assertEqual(" ".join(excerpt.split()), body)
             if count >= 181:
                 self.assertIn("Aucune nuit mesurée en février, seulement deux en avril.", body)
                 self.assertIn("Févr. 2026 0 / 28 — — — — 8 / 17", text)
