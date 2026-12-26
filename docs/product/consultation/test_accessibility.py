@@ -7,6 +7,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from pypdf import PdfReader
+from pypdf.generic import NameObject, TextStringObject
 
 from check import ROOT, FILES, clock, inspect_layout
 from period_data import blocks, DAYS, window
@@ -63,6 +64,19 @@ class TaggedReports(unittest.TestCase):
                 for original, new in zip(alternatives(saved.root_object["/StructTreeRoot"]),
                                          alternatives(rebuilt.root_object["/StructTreeRoot"]), strict=True):
                     self.assertEqual(original, new)
+
+    def test_chart_rejects_reversed_and_repeated_dates(self):
+        path = f"periodes/{REPORT}"
+        reader = PdfReader(ROOT / path)
+        doc, = children(reader.root_object["/StructTreeRoot"])
+        section = children(doc)[1]
+        figure, = [node for node in children(section) if node["/S"] == "/Figure"]
+        title, *days = figure["/Alt"].removesuffix(".").split(". ")
+        for case, entries in (("reversed", days[::-1]), ("repeated", days + [days[3]])):
+            with self.subTest(case=case):
+                figure[NameObject("/Alt")] = TextStringObject(". ".join([title, *entries]) + ".")
+                with self.assertRaises(AssertionError):
+                    self.check_charts(section, path, 1)
 
     def check_document(self, reader, path, count):
         if path.startswith("periodes/"):
@@ -196,10 +210,13 @@ class TaggedReports(unittest.TestCase):
         figures = [node for node in children(section) if node["/S"] == "/Figure"]
         if path in (FILES[0], FILES[2]) or (path.endswith(REPORT) and i < 2):
             figure, = figures
-            rows = window(30 if i else 14)
-            for row in rows:
+            june = [row for row in DAYS if row.day.month == 6]
+            count = 30 if i else 14
+            expected = ["Sommeil par date de réveil en juin 2026."]
+            for row in june[:count]:
                 value = duration(row.sleep) if row.sleep is not None else "sans mesure"
-                self.assertIn(f"{row.day.day} juin, {value}.", figure["/Alt"])
+                expected.append(f"{row.day.day} juin, {value}.")
+            self.assertEqual(figure["/Alt"], " ".join(expected))
         else:
             self.assertFalse(figures)
 
