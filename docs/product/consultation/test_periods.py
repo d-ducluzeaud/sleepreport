@@ -1,8 +1,9 @@
 """Cross-check the static handoffs against the simulated calendar and each other."""
 import csv
 import unittest
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, time, timedelta
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 from pypdf import PdfReader
 
@@ -65,6 +66,20 @@ class Periods(unittest.TestCase):
         for day, shift in [(date(2025, 10, 26), -60), (date(2026, 3, 29), 60)]:
             x = next(row for row in DAYS if row.day == day)
             self.assertEqual(x.wake, x.offset + x.sleep + x.awake + shift)
+
+    def test_csv_timestamps_match_paris_local_times_and_offsets(self):
+        paris = ZoneInfo("Europe/Paris")
+        with (ROOT / TABLE).open(encoding="utf-8-sig", newline="") as file:
+            rows = csv.reader(file, delimiter=";")
+            next(rows)  # Header
+            for x, row in zip(DAYS, rows, strict=True):
+                if x.sleep is None:
+                    continue
+                evening = datetime.combine(x.day - timedelta(days=1), time(22), tzinfo=paris)
+                for stamp, minutes in ((row[2], x.offset), (row[3], x.wake)):
+                    with self.subTest(day=x.day, stamp=stamp):
+                        expected = evening + timedelta(minutes=minutes)
+                        self.assertEqual(stamp, expected.isoformat(timespec="minutes"))
 
     def test_annual_agenda_matches_csv(self):
         reader = PdfReader(ROOT / AGENDA)
