@@ -161,7 +161,8 @@ def agenda_row(y, values, heading=False):
 def agenda_page(index, rows):
     name = month(rows[0].day)
     header(name, "AGENDA", teal)
-    txt(left, 96, name, 23, navy, "B", role="H1")
+    # PDFKit can join the year and night count across these two tags.
+    txt(left, 96, name + " ", 23, navy, "B", role="H1")
     count = stats(rows).count
     coverage = f"{count} nuits sur {len(rows)} avec mesure" if count else f"Aucune nuit mesurée sur {len(rows)}"
     txt(right, 95, coverage, 11, teal, "B", "right")

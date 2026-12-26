@@ -21,6 +21,11 @@ def children(node):
     return [child.get_object() for child in node["/K"]]
 
 
+def text_bytes(args, op):
+    parts = [args[0]] if op == b"Tj" else args[0]
+    return b"".join(part.original_bytes for part in parts if isinstance(part, (str, bytes)))
+
+
 class TaggedReports(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -43,6 +48,24 @@ class TaggedReports(unittest.TestCase):
                     self.assertEqual(page.get_contents().get_data(), new_page.get_contents().get_data())
                     inspect_layout(self, page)
                     inspect_layout(self, new_page)
+
+    def test_agenda_year_and_coverage_are_separated(self):
+        for source in (ROOT, self.rebuilt):
+            reader = PdfReader(source / "periodes" / AGENDA)
+            for page, rows in zip(reader.pages, blocks(DAYS), strict=True):
+                day = rows[0].day
+                with self.subTest(source=source, month=day):
+                    count = sum(row.sleep is not None for row in rows)
+                    coverage = f"{count} nuits sur {len(rows)}" if count else "Aucune nuit"
+                    # PDFKit can concatenate the heading and coverage. Read the
+                    # glyphs directly, without spaces inferred from the layout.
+                    header = []
+                    for args, op in page.get_contents().operations:
+                        if op == b"BDC" and args[0] == "/TH":
+                            break
+                        if op in (b"Tj", b"TJ"):
+                            header.append(text_bytes(args, op))
+                    self.assertIn(f"{day.year} {coverage} ".encode("ascii"), b"".join(header))
 
     def test_reading_order(self):
         for path, count in REPORTS.items():
@@ -145,9 +168,7 @@ class TaggedReports(unittest.TestCase):
                     self.assertNotEqual(active, "/Artifact")
                     # Poppler concatenates glyphs within one MCID without inferring
                     # spaces from layout. Vera subsets encode space as ASCII 32.
-                    parts = [args[0]] if op == b"Tj" else args[0]
-                    fragment = b"".join(part.original_bytes for part in parts
-                                        if isinstance(part, (str, bytes)))
+                    fragment = text_bytes(args, op)
                     if previous and fragment:
                         self.assertTrue(previous.endswith(b" ") or fragment.startswith(b" "),
                                         (active, previous, fragment))
