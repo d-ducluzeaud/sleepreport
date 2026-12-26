@@ -11,7 +11,7 @@
     "lint:typed": "oxlint --type-aware --deny-warnings --config scripts/oxlint.typed.json src scripts test",
     "tsc7": "node node_modules/typescript7/bin/tsc",
     "typecheck": "npm run tsc7 -- --noEmit -p tsconfig.harness.json && npm run tsc7 -- --noEmit -p tsconfig.json",
-    "test": "npm run test:coverage",
+    "test": "npm run test:coverage && node --test prototypes/export/export.test.mjs",
     "test:unit": "node --test \"scripts/**/*.test.ts\"",
     "test:integration": "node --test test/integration/*.test.ts",
     "fixtures:validate": "node scripts/validate-fixtures.ts",
