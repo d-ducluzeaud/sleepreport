@@ -3,10 +3,11 @@ import unittest
 from pathlib import Path
 
 from pypdf import PdfReader
-from reportlab.lib.pagesizes import A4
-from reportlab.pdfbase.pdfmetrics import stringWidth
 
-from render import NIGHTS, TIRED
+from fonts import encode_text, string_width
+from scenario import NIGHTS, TIRED
+
+A4 = (595.2756, 841.8898)
 
 ROOT = Path(__file__).resolve().parent
 FILES = ("A-synthese.pdf", "B-agenda.pdf", "C-comparaison.pdf")
@@ -22,6 +23,27 @@ def averages(rows):
 def clock(minutes):
     hour, minute = divmod(22 * 60 + minutes, 60)
     return f"{hour % 24:02} h {minute:02}"
+
+
+class ReportFonts(unittest.TestCase):
+    def test_widths_in_vera_design_units(self):
+        # Vera Sans has 2048 units per em. Check both faces and the minus sign.
+        self.assertEqual(string_width("Aé −", "V", 16), (1401 + 1260 + 651 + 1716) / 128)
+        self.assertEqual(string_width("Aé −", "B", 8), (1585 + 1389 + 713 + 1716) / 256)
+
+    def test_unknown_glyphs_are_not_silently_substituted(self):
+        for invalid in ("\n", "\x7f", "🌙"):
+            with self.subTest(invalid=invalid):
+                with self.assertRaises(ValueError):
+                    encode_text(invalid, "V")
+                with self.assertRaises(ValueError):
+                    string_width(invalid, "B", 12)
+
+    def test_only_the_vector_dependency_is_declared(self):
+        manifest = (ROOT / "requirements-ci.txt").read_text(encoding="utf-8")
+        packages = [line.split("==")[0] for line in manifest.splitlines()
+                    if line.strip() and not line.startswith("#")]
+        self.assertEqual(packages, ["pypdf"])
 
 
 class Consultation(unittest.TestCase):
@@ -97,9 +119,12 @@ def inspect_layout(self, page):
     def inspect(text, cm, tm, font, size):
         if not text.strip():
             return
-        face = "B" if "Bold" in font["/BaseFont"] else "V"
+        # Inspect the advances actually embedded in the PDF, independently
+        # of the renderer's alignment and conversion from TrueType units.
+        codes = text.rstrip().replace("−", "\x7f").encode("cp1252")
+        first, widths = font["/FirstChar"], font["/Widths"]
         x, y = tm[4:]
-        end = x + stringWidth(text.rstrip(), face, size)
+        end = x + sum(float(widths[code - first]) for code in codes) * size / 1000
         self.assertTrue(30 < x < end < A4[0] - 30, text)
         self.assertTrue(30 < y < A4[1] - size, text)
         for left, right, baseline, previous in boxes:
