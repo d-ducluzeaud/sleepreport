@@ -1,5 +1,13 @@
-import { useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
+import { useCallback, useEffect, useState } from "react";
+import {
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+  useWindowDimensions,
+} from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 const questions = [
@@ -15,6 +23,25 @@ export function Diary({ onHome }: { onHome: () => void }) {
   const [answers, setAnswers] = useState<Answers>({});
   const [review, setReview] = useState(false);
   const { fontScale } = useWindowDimensions();
+  const clearAnswers = useCallback(() => {
+    setAnswers({});
+    setReview(false);
+  }, []);
+
+  useEffect(() => {
+    if (Platform.OS !== "web" || typeof window.addEventListener !== "function") return;
+    // The back/forward cache can restore the journal without remounting it.
+    function clearCachedDiary(event: PageTransitionEvent) {
+      if (event.persisted) clearAnswers();
+    }
+    window.addEventListener("pagehide", clearCachedDiary);
+    window.addEventListener("pageshow", clearCachedDiary);
+    return () => {
+      window.removeEventListener("pagehide", clearCachedDiary);
+      window.removeEventListener("pageshow", clearCachedDiary);
+    };
+  }, [clearAnswers]);
+
   return (
     <SafeAreaView style={styles.screen}>
       <ScrollView key={review ? "review" : "edit"} contentContainerStyle={styles.content}>
@@ -105,10 +132,7 @@ export function Diary({ onHome }: { onHome: () => void }) {
           <Pressable
             accessibilityRole="button"
             style={({ pressed }) => [styles.link, pressed && styles.pressed]}
-            onPress={() => {
-              setAnswers({});
-              setReview(false);
-            }}
+            onPress={clearAnswers}
           >
             <Text style={styles.clear}>Tout effacer</Text>
           </Pressable>
