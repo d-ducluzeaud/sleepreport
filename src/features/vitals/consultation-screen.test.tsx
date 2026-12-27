@@ -1,9 +1,21 @@
-import { expect, jest, test } from "@jest/globals";
+import { beforeEach, expect, jest, test } from "@jest/globals";
 import { act, fireEvent, render, screen } from "@testing-library/react-native";
-import { AccessibilityInfo, Platform } from "react-native";
+import { AccessibilityInfo, Platform, useWindowDimensions } from "react-native";
 import { SafeAreaInsetsContext } from "react-native-safe-area-context";
 import { ConsultationScreen } from "./consultation-screen";
 import type { SleepRow } from "./model/consultation";
+
+jest.mock("react-native", () => {
+  const mock = { useWindowDimensions: jest.fn<typeof useWindowDimensions>() };
+  Object.setPrototypeOf(mock, jest.requireActual<object>("react-native"));
+  return mock;
+});
+
+beforeEach(() => {
+  jest
+    .mocked(useWindowDimensions)
+    .mockReturnValue({ width: 375, height: 667, fontScale: 1, scale: 2 });
+});
 
 const nights = [7, 8, 9, 10, 11, 12, 13].map((day) => ({
   date: `2026-12-${String(day).padStart(2, "0")}`,
@@ -54,6 +66,27 @@ const toggle = (name: string) => fireEvent.press(screen.getByRole("checkbox", { 
 const heart = "Fréquence cardiaque";
 const breaths = "Fréquence respiratoire";
 
+test.each([
+  [1, "row"],
+  [1.2, "row"],
+  [2, "column"],
+] as const)(
+  "lays out all nightly fields at font scale %s in a %s",
+  async (fontScale, flexDirection) => {
+    jest
+      .mocked(useWindowDimensions)
+      .mockReturnValue({ width: 375, height: 667, fontScale, scale: 2 });
+    await show();
+    await toggle(heart);
+    await preview();
+    const fields = await screen.findAllByLabelText(
+      /^(Sommeil enregistré|Éveil cumulé|Endormissement|Réveil|Fréquence cardiaque), /,
+    );
+    expect(fields).toHaveLength(35);
+    for (const field of fields) expect(field).toHaveStyle({ flexDirection });
+  },
+);
+
 test("edits a selection without retaining dropped measurements and clears it on exit", async () => {
   const home = jest.fn<() => void>();
   await show(undefined, home);
@@ -84,7 +117,8 @@ test("edits a selection without retaining dropped measurements and clears it on 
 test("covers the other measurements with signed differences, zero and gaps", async () => {
   await show();
   await toggle("Saturation en oxygène");
-  await toggle("Température au poignet");
+  expect(screen.getByText("Température au poignet (écart)")).toBeVisible();
+  await toggle("Température au poignet (écart)");
   await toggle("Variabilité de la fréquence cardiaque");
   await preview();
   expect(await screen.findByText("96 %")).toBeVisible();

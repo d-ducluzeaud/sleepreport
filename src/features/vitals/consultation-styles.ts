@@ -17,6 +17,7 @@ export const styles = StyleSheet.create({
     columnGap: 12,
     rowGap: 4,
   },
+  stackedField: { flexDirection: "column", gap: 4 },
   badge: {
     maxWidth: "100%",
     color: "#ebecff",

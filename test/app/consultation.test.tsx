@@ -49,7 +49,7 @@ test("direct access opens with no opt-in and cancellation produces no share", as
   const share = jest.spyOn(Share, "share");
   await renderRouter(routes, { initialUrl: "/consultation" });
   expect(screen.getAllByRole("checkbox", { checked: false })).toHaveLength(5);
-  await select("Température au poignet");
+  await select("Température au poignet (écart)");
   await press("Annuler");
   expect(screen).toHavePathnameWithParams("/");
   expect(share).not.toHaveBeenCalled();

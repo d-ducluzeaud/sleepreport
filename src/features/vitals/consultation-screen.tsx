@@ -1,5 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { AccessibilityInfo, Platform, Pressable, ScrollView, Text, View } from "react-native";
+import {
+  AccessibilityInfo,
+  Platform,
+  Pressable,
+  ScrollView,
+  Text,
+  useWindowDimensions,
+  View,
+} from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { readingLabel, readingNote } from "./report-text";
 import { styles } from "./consultation-styles";
@@ -21,13 +29,19 @@ function Field({
   label,
   value,
   spoken = value,
+  stacked,
 }: {
   label: string;
   value: string;
   spoken?: string | undefined;
+  stacked: boolean;
 }) {
   return (
-    <View style={styles.row} accessible accessibilityLabel={`${label}, ${spoken}`}>
+    <View
+      style={stacked ? styles.stackedField : styles.row}
+      accessible
+      accessibilityLabel={`${label}, ${spoken}`}
+    >
       <Text style={styles.note}>{label}</Text>
       <Text selectable style={styles.value}>
         {value}
@@ -49,6 +63,8 @@ function Summary({ count }: { count: number }) {
 }
 
 function Preview({ report }: { report: Consultation }) {
+  const { fontScale } = useWindowDimensions();
+  const stacked = fontScale > 1.2;
   return (
     <>
       <Summary count={report.series.length} />
@@ -70,15 +86,16 @@ function Preview({ report }: { report: Consultation }) {
           <Text style={styles.heading} accessibilityRole="header">
             Réveil du {Number(night.date.slice(-2))} décembre
           </Text>
-          <Field label="Sommeil enregistré" value={night.sleep} />
-          <Field label="Éveil cumulé" value={night.awake} />
-          <Field label="Endormissement" value={night.onset} />
-          <Field label="Réveil" value={night.wake} />
+          <Field stacked={stacked} label="Sommeil enregistré" value={night.sleep} />
+          <Field stacked={stacked} label="Éveil cumulé" value={night.awake} />
+          <Field stacked={stacked} label="Endormissement" value={night.onset} />
+          <Field stacked={stacked} label="Réveil" value={night.wake} />
           {report.series.map(({ id, title, values, spoken, short }) => {
             const reading = values[index];
             return (
               <Field
                 key={id}
+                stacked={stacked}
                 label={readingLabel(id, title)}
                 spoken={spoken[index]}
                 value={reading === "—" ? "Aucune mesure" : `${reading} ${short}`}
@@ -171,7 +188,10 @@ export function ConsultationScreen({ readSleep, onHome }: Props) {
   }
 
   return (
-    <View style={[styles.screen, { paddingTop: top }]}>
+    <View
+      {...(Platform.OS === "web" && { lang: "fr" })}
+      style={[styles.screen, { paddingTop: top }]}
+    >
       <PrintPrivacy />
       <ScrollView
         key={review ? "preview" : "edit"}
@@ -235,6 +255,7 @@ export function ConsultationScreen({ readSleep, onHome }: Props) {
               <View style={styles.choices}>
                 {choices.map(({ id, title, color }, index) => {
                   const checked = selected.has(id);
+                  const label = readingLabel(id, title);
                   return (
                     <Pressable
                       key={id}
@@ -246,7 +267,7 @@ export function ConsultationScreen({ readSleep, onHome }: Props) {
                         event.preventDefault();
                         if (!event.nativeEvent.repeat) toggle(id);
                       }}
-                      accessibilityLabel={title}
+                      accessibilityLabel={label}
                       accessibilityState={{ checked }}
                       onPress={() => toggle(id)}
                       style={({ pressed }) => [
@@ -255,7 +276,7 @@ export function ConsultationScreen({ readSleep, onHome }: Props) {
                         pressed && styles.pressed,
                       ]}
                     >
-                      <Text style={[styles.label, { flex: 1, color }]}>{title}</Text>
+                      <Text style={[styles.label, { flex: 1, color }]}>{label}</Text>
                       <View
                         style={[
                           styles.box,
