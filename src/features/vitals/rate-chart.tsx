@@ -1,41 +1,21 @@
 import { StyleSheet, Text, View } from "react-native";
 
-const metrics = {
-  heartBpm: {
-    title: "Fréquence cardiaque",
-    unit: "Battements par minute",
-    short: "bpm",
-    color: "#ffb2a1",
-  },
-  breathsPerMinute: {
-    title: "Fréquence respiratoire",
-    unit: "Respirations par minute",
-    short: "resp./min",
-    color: "#94dffe",
-  },
-} as const;
+import { days, metrics, present, type Metric, type Readings } from "./model/consultation";
 
-// Dates of waking in the simulated week of December 2026.
-const days = [7, 8, 9, 10, 11, 12, 13] as const;
 type Props = {
   stacked?: boolean;
-  metric: keyof typeof metrics;
-  readings: Readonly<Record<(typeof days)[number], number | null>>;
+  metric: Metric;
+  readings: Readings;
 };
-
-function present(value: number | null, unit: string) {
-  if (value === null) return { text: "—", invalid: false, spoken: "aucune mesure", value: null };
-  if (!Number.isFinite(value) || value < 0) {
-    return { text: "N/D", invalid: true, spoken: "mesure invalide", value: null };
-  }
-  const text = String(value).replace(".", ",");
-  return { text, invalid: false, spoken: `${text} ${unit.toLowerCase()}`, value };
-}
 
 export function RateChart({ metric, readings, stacked = false }: Props) {
   const { title, unit, short, color } = metrics[metric];
-  const points = days.map((day) => ({ day, ...present(readings[day], unit) }));
-  const maximum = Math.max(...points.map(({ value }) => value ?? 0));
+  const points = days.map((day) => ({ day, ...present(readings[day], metric) }));
+  const maximum =
+    metric === "spo2Percent" ? 100 : Math.max(...points.map(({ value }) => Math.abs(value ?? 0)));
+  // Signed bars share a centered zero and the same scale on either side.
+  const signed = metric === "wristDeltaC";
+  const span = signed ? 50 : 100;
   return (
     <View style={styles.panel}>
       <Text accessibilityRole="header" style={styles.title}>
@@ -44,7 +24,8 @@ export function RateChart({ metric, readings, stacked = false }: Props) {
       <Text style={styles.caption}>{unit}</Text>
       <View style={stacked ? styles.rows : styles.series}>
         {points.map(({ day, value, text, spoken, invalid }) => {
-          const extent = value !== null && value > 0 ? (value / maximum) * 100 : 0;
+          const extent = maximum > 0 && value !== null ? (value / maximum) * span : 0;
+          const start = 100 - span + Math.min(0, extent);
           const rowText =
             value !== null ? `${text} ${short}` : invalid ? "Mesure invalide" : "Aucune mesure";
           return (
@@ -63,11 +44,23 @@ export function RateChart({ metric, readings, stacked = false }: Props) {
                 {stacked ? rowText : text}
               </Text>
               <View style={stacked ? styles.horizontalTrack : styles.track}>
-                {extent > 0 && (
+                {extent !== 0 && (
                   <View
                     style={[
-                      { backgroundColor: color, borderRadius: 8 },
-                      stacked ? { width: `${extent}%`, height: "100%" } : { height: `${extent}%` },
+                      { position: "absolute", backgroundColor: color, borderRadius: 8 },
+                      stacked
+                        ? { left: `${start}%`, width: `${Math.abs(extent)}%`, height: "100%" }
+                        : { bottom: `${start}%`, height: `${Math.abs(extent)}%`, width: "100%" },
+                    ]}
+                  />
+                )}
+                {signed && (
+                  <View
+                    style={[
+                      styles.zero,
+                      stacked
+                        ? { left: "50%", width: 1, height: "100%" }
+                        : { bottom: "50%", height: 1, width: "100%" },
                     ]}
                   />
                 )}
@@ -106,6 +99,7 @@ const styles = StyleSheet.create({
     flexWrap: "wrap",
     gap: 6,
   },
+  zero: { position: "absolute", backgroundColor: "#c3cae0" },
   horizontalTrack: { width: "100%", height: 8, borderRadius: 4, backgroundColor: "#ffffff12" },
   series: { flexDirection: "row", marginTop: 12 },
   column: { flex: 1, alignItems: "center", gap: 8 },
@@ -114,7 +108,6 @@ const styles = StyleSheet.create({
     height: 72,
     width: 16,
     borderRadius: 8,
-    justifyContent: "flex-end",
     backgroundColor: "#ffffff12",
   },
 });

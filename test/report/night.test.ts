@@ -1,3 +1,4 @@
+import "./consultation.test.ts";
 import "./history.test.ts";
 import "./trends.test.ts";
 import assert from "node:assert/strict";

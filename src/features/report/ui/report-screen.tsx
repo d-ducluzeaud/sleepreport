@@ -32,12 +32,22 @@ type State =
   | { status: "error"; onRetry: () => void };
 
 type Trends = { open: () => void; back?: boolean };
-export function ReportScreen({ state, trends }: { state: State; trends?: Trends | undefined }) {
+export type NightLink = { title: string; date: string; onPress: () => void };
+
+export function ReportScreen({
+  state,
+  trends,
+  links,
+}: {
+  state: State;
+  trends?: Trends | undefined;
+  links?: readonly NightLink[] | undefined;
+}) {
   const { top, bottom, left, right } = useSafeAreaInsets();
   const { fontScale } = useWindowDimensions();
   const [pageWidth, setPageWidth] = useState(390);
   const compact = pageWidth / fontScale < 350;
-  const layout = { top, compact, pageWidth, trends };
+  const layout = { top, compact, pageWidth, trends, links };
   return (
     <View
       testID="report"
@@ -87,7 +97,13 @@ export function ReportScreen({ state, trends }: { state: State; trends?: Trends 
   );
 }
 
-type Layout = { top: number; compact: boolean; pageWidth: number; trends: Trends | undefined };
+type Layout = {
+  top: number;
+  compact: boolean;
+  pageWidth: number;
+  trends: Trends | undefined;
+  links: readonly NightLink[] | undefined;
+};
 
 type DetailOpening = { index: number; revealCard: boolean };
 
@@ -200,6 +216,30 @@ function NightView({ report, layout, bottom }: { report: Night; layout: Layout; 
                     ),
                 )}
               </View>
+              {layout.links && (
+                <View style={[styles.card, { marginTop: 16, paddingHorizontal: 16 }]}>
+                  {layout.links.map(({ title, date, onPress }, index) => (
+                    <Pressable
+                      key={title}
+                      accessibilityRole="button"
+                      accessibilityLabel={`${title}, ${date}`}
+                      onPress={onPress}
+                      style={({ pressed }) => [
+                        styles.row,
+                        styles.nightLink,
+                        index > 0 && { borderTopWidth: 1 },
+                        pressed && { opacity: 0.6 },
+                      ]}
+                    >
+                      <View style={{ flex: 1, gap: 4 }}>
+                        <Text style={styles.bold}>{title}</Text>
+                        <Text style={styles.caption}>{date}</Text>
+                      </View>
+                      <View accessible={false} style={styles.exploreChevron} />
+                    </Pressable>
+                  ))}
+                </View>
+              )}
             </View>
           </>
         )}
@@ -794,6 +834,7 @@ const styles = StyleSheet.create({
     borderColor: "#e4e6ff30",
     marginBottom: 8,
   },
+  nightLink: { minHeight: 44, paddingVertical: 13, borderColor: "#ffffff15", flexWrap: "nowrap" },
   explore: {
     minHeight: 44,
     minWidth: 44,

@@ -66,6 +66,7 @@ export function Diary({ onHome }: { onHome: () => void }) {
                       accessibilityRole="button"
                       accessibilityLabel={label + ", " + option}
                       accessibilityState={{ selected }}
+                      aria-pressed={selected}
                       accessibilityHint={selected ? "Retire cette réponse" : undefined}
                       style={({ pressed }) => [
                         styles.choice,
