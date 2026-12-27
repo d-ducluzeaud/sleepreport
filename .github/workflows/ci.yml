@@ -41,8 +41,8 @@ jobs:
           tar -xzf "$scanner/actionlint.tar.gz" -C "$scanner" actionlint
           "$scanner/actionlint"
 
-  mutation-harness:
-    name: Mutation tests (harness)
+  mutation-harness-fixer-patch:
+    name: Mutation tests (harness-fixer-patch)
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -54,7 +54,37 @@ jobs:
           node-version-file: .node-version
           package-manager-cache: false
       - run: npm ci --ignore-scripts --no-audit
-      - run: npm run test:mutation:harness
+      - run: npm run test:mutation:harness -- --mutate scripts/fixer-patch.ts
+
+  mutation-harness-review-policy:
+    name: Mutation tests (harness-review-policy)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+      - run: npm ci --ignore-scripts --no-audit
+      - run: npm run test:mutation:harness -- --mutate scripts/review-policy.ts
+
+  mutation-harness-validate-fixtures:
+    name: Mutation tests (harness-validate-fixtures)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+      - run: npm ci --ignore-scripts --no-audit
+      - run: npm run test:mutation:harness -- --mutate scripts/validate-fixtures.ts
 
   mutation-report-review-input:
     name: Mutation tests (report-review-input)
@@ -73,22 +103,43 @@ jobs:
 
   quality:
     name: Quality
-    needs: [verification, mutation-harness, mutation-report-review-input]
+    needs:
+      - verification
+      - dependency
+      - secrets
+      - mutation-harness-fixer-patch
+      - mutation-harness-review-policy
+      - mutation-harness-validate-fixtures
+      - mutation-report-review-input
     if: ${{ always() }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions: {}
     steps:
-      - name: Require verification and all mutation groups to pass
+      - name: Require every CI job to succeed
         env:
           VERIFICATION_RESULT: ${{ needs.verification.result }}
-          HARNESS_RESULT: ${{ needs.mutation-harness.result }}
+          DEPENDENCY_RESULT: ${{ needs.dependency.result }}
+          SECRETS_RESULT: ${{ needs.secrets.result }}
+          FIXER_PATCH_RESULT: ${{ needs.mutation-harness-fixer-patch.result }}
+          REVIEW_POLICY_RESULT: ${{ needs.mutation-harness-review-policy.result }}
+          VALIDATE_FIXTURES_RESULT: ${{ needs.mutation-harness-validate-fixtures.result }}
           REPORT_REVIEW_INPUT_RESULT: ${{ needs.mutation-report-review-input.result }}
         run: |
-          printf 'Verification=%s Harness=%s ReportReviewInput=%s\n' \
-            "$VERIFICATION_RESULT" "$HARNESS_RESULT" "$REPORT_REVIEW_INPUT_RESULT"
+          printf '%s\n' \
+            "Verification=$VERIFICATION_RESULT" \
+            "Dependency audit=$DEPENDENCY_RESULT" \
+            "Secret scan=$SECRETS_RESULT" \
+            "Fixer patch=$FIXER_PATCH_RESULT" \
+            "Review policy=$REVIEW_POLICY_RESULT" \
+            "Validate fixtures=$VALIDATE_FIXTURES_RESULT" \
+            "Report and review input=$REPORT_REVIEW_INPUT_RESULT"
           [[ "$VERIFICATION_RESULT" == success &&
-             "$HARNESS_RESULT" == success &&
+             "$DEPENDENCY_RESULT" == success &&
+             "$SECRETS_RESULT" == success &&
+             "$FIXER_PATCH_RESULT" == success &&
+             "$REVIEW_POLICY_RESULT" == success &&
+             "$VALIDATE_FIXTURES_RESULT" == success &&
              "$REPORT_REVIEW_INPUT_RESULT" == success ]]
 
   dependency:
