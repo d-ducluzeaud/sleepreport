@@ -29,6 +29,15 @@ jobs:
       - run: npm run verify:code
       - name: Check SDK compatibility and export all platforms offline
         run: npm run verify:expo
+      - name: Check synthetic consultation reports
+        working-directory: docs/product/consultation
+        run: |
+          set -euo pipefail
+          venv="$(mktemp -d)"
+          /usr/bin/python3 -I -m venv "$venv"
+          "$venv/bin/python" -I -m pip --isolated install --require-hashes --only-binary=:all: --no-deps -r requirements-ci.txt
+          "$venv/bin/python" -I -m pip --isolated check
+          "$venv/bin/python" -B -m unittest -v check test_periods test_accessibility
       - run: bash scripts/verify-expo-skills.sh
       - name: Lint GitHub Actions workflows
         run: |
