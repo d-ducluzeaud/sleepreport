@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   AccessibilityInfo,
   Platform,
@@ -166,13 +166,30 @@ export function ConsultationScreen({ readSleep, onHome }: Props) {
     if (!next.delete(id)) next.add(id);
     setSelected(next);
   }
-  function cancel() {
-    setReview(false);
-    setSelected(new Set());
-    onHome();
-  }
   const heading = useRef<React.ComponentRef<typeof View>>(null);
   const focusPending = useRef(false);
+  const reset = useCallback(() => {
+    focusPending.current = false;
+    setReview(false);
+    setSelected(new Set());
+  }, []);
+  useEffect(() => {
+    if (Platform.OS !== "web" || typeof window.addEventListener !== "function") return;
+    // The back/forward cache can restore the entire preview without remounting this screen.
+    function clearCachedReport(event: PageTransitionEvent) {
+      if (event.persisted) reset();
+    }
+    window.addEventListener("pagehide", clearCachedReport);
+    window.addEventListener("pageshow", clearCachedReport);
+    return () => {
+      window.removeEventListener("pagehide", clearCachedReport);
+      window.removeEventListener("pageshow", clearCachedReport);
+    };
+  }, [reset]);
+  function cancel() {
+    reset();
+    onHome();
+  }
   function changeStep(preview: boolean) {
     focusPending.current = true;
     setReview(preview);
