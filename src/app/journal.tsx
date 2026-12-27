@@ -3,5 +3,5 @@ import { Diary } from "@/features/diary";
 
 export default function JournalRoute() {
   const router = useRouter();
-  return <Diary onHome={() => router.replace("/")} />;
+  return <Diary onHome={() => router.dismissTo("/")} />;
 }

@@ -10,10 +10,8 @@ jest.mock("react-native", () => {
   return mock;
 });
 
-function showScreen(fontScale: number) {
-  jest
-    .mocked(useWindowDimensions)
-    .mockReturnValue({ width: 375, height: 667, fontScale, scale: 2 });
+function showScreen(fontScale: number, width = 375) {
+  jest.mocked(useWindowDimensions).mockReturnValue({ width, height: 667, fontScale, scale: 2 });
   return render(
     <SafeAreaInsetsContext.Provider value={{ top: 20, bottom: 0, left: 0, right: 0 }}>
       <VitalsScreen onHome={() => {}} />
@@ -26,9 +24,17 @@ test("each trend names its unit and keeps the seven wake dates aligned across in
   expect(screen.getByText("Du 7 au 13 décembre 2026")).toBeVisible();
   expect(screen.getByRole("header", { name: "Fréquence cardiaque" })).toBeVisible();
   expect(screen.getByRole("header", { name: "Fréquence respiratoire" })).toBeVisible();
+  expect(screen.getByRole("header", { name: "Saturation en oxygène" })).toBeVisible();
+  expect(screen.getByRole("header", { name: "Température au poignet" })).toBeVisible();
+  expect(
+    screen.getByRole("header", { name: "Variabilité de la fréquence cardiaque" }),
+  ).toBeVisible();
+  expect(screen.getByText("SpO₂ en pourcentage")).toBeVisible();
+  expect(screen.getByText("SDNN en millisecondes")).toBeVisible();
+  expect(screen.getByText(/référence simulée identique pour les sept nuits/)).toBeVisible();
   expect(screen.getByText("Battements par minute")).toBeVisible();
   expect(screen.getByText("Respirations par minute")).toBeVisible();
-  expect(screen.getAllByLabelText(/^Nuit du /)).toHaveLength(14);
+  expect(screen.getAllByLabelText(/^Nuit du /)).toHaveLength(35);
   expect(
     screen.getByLabelText("Nuit du 6 au 7 décembre, fréquence cardiaque, 58 battements par minute"),
   ).toBeVisible();
@@ -53,19 +59,42 @@ test("each trend names its unit and keeps the seven wake dates aligned across in
       "Nuit du 12 au 13 décembre, fréquence respiratoire, 15 respirations par minute",
     ),
   ).toBeVisible();
-  expect(screen.getAllByText("—")).toHaveLength(2);
+  expect(
+    screen.getByLabelText("Nuit du 7 au 8 décembre, saturation en oxygène, aucune mesure"),
+  ).toBeVisible();
+  expect(
+    screen.getByLabelText("Nuit du 9 au 10 décembre, température au poignet, aucune mesure"),
+  ).toBeVisible();
+  expect(
+    screen.getByLabelText(
+      "Nuit du 11 au 12 décembre, variabilité de la fréquence cardiaque, aucune mesure",
+    ),
+  ).toBeVisible();
+  expect(screen.getAllByText("—")).toHaveLength(5);
   expect(screen.getByText("14,5")).toBeVisible();
 });
 
-test("large text switches to dated rows with units and an explicit gap", async () => {
-  await showScreen(2.5);
-  expect(screen.getAllByText("9 déc.")).toHaveLength(2);
-  expect(screen.getByText("14,5 resp./min")).toBeVisible();
-  expect(screen.getByText("63 bpm")).toBeVisible();
-  expect(screen.getAllByText("Aucune mesure")).toHaveLength(2);
-  expect(
-    screen.getByLabelText(
-      "Nuit du 8 au 9 décembre, fréquence respiratoire, 14,5 respirations par minute",
-    ),
-  ).toBeVisible();
-});
+test.each([
+  [320, 1],
+  [375, 2.5],
+  [320, 2.5],
+])(
+  "dated rows preserve units and gaps at %i pt with font scaling of %f",
+  async (width, fontScale) => {
+    await showScreen(fontScale, width);
+    expect(screen.getByText("−0,2 °C")).toBeVisible();
+    expect(screen.getByText("+0,3 °C")).toBeVisible();
+    expect(screen.getByText("0 °C")).toBeVisible();
+    expect(screen.getByText("96 %")).toBeVisible();
+    expect(screen.getByText("48 ms")).toBeVisible();
+    expect(screen.getAllByText("9 déc.")).toHaveLength(5);
+    expect(screen.getByText("14,5 resp./min")).toBeVisible();
+    expect(screen.getByText("63 bpm")).toBeVisible();
+    expect(screen.getAllByText("Aucune mesure")).toHaveLength(5);
+    expect(
+      screen.getByLabelText(
+        "Nuit du 8 au 9 décembre, fréquence respiratoire, 14,5 respirations par minute",
+      ),
+    ).toBeVisible();
+  },
+);

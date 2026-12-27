@@ -4,6 +4,7 @@ export default {
   ...common,
   commandRunner: { command: "node test/report/night.test.ts" },
   mutate: [
+    "src/features/vitals/model/consultation.ts",
     "src/features/report/model/night.ts",
     "src/features/report/model/trends.ts",
     "src/features/report/model/history.ts",
@@ -11,6 +12,7 @@ export default {
   ],
   ignorePatterns: [
     "**",
+    "!src/features/vitals/model/consultation.ts",
     "!src/features/report/model/night.ts",
     "!src/features/report/model/trends.ts",
     "!src/features/report/model/history.ts",

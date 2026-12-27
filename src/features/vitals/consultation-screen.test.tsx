@@ -1,0 +1,216 @@
+import { expect, jest, test } from "@jest/globals";
+import { act, fireEvent, render, screen } from "@testing-library/react-native";
+import { AccessibilityInfo, Platform } from "react-native";
+import { SafeAreaInsetsContext } from "react-native-safe-area-context";
+import { ConsultationScreen } from "./consultation-screen";
+import type { SleepRow } from "./model/consultation";
+
+const nights = [7, 8, 9, 10, 11, 12, 13].map((day) => ({
+  date: `2026-12-${String(day).padStart(2, "0")}`,
+  onset: `${day - 1} déc. 23:12`,
+  wake: `${day} déc. 07:04`,
+  sleep: "7 h 28",
+  awake: "24 min",
+}));
+
+function consultation(
+  readSleep: () => Promise<readonly SleepRow[]> = async () => nights,
+  onHome = jest.fn<() => void>(),
+) {
+  return (
+    <SafeAreaInsetsContext.Provider value={{ top: 20, bottom: 0, left: 0, right: 0 }}>
+      <ConsultationScreen onHome={onHome} readSleep={readSleep} />
+    </SafeAreaInsetsContext.Provider>
+  );
+}
+
+function show(...props: Parameters<typeof consultation>) {
+  return render(consultation(...props));
+}
+
+const press = (name: string) => fireEvent.press(screen.getByRole("button", { name }));
+const preview = () => press("Voir l’aperçu");
+
+test("starts with sleep alone and previews all seven nights across midnight", async () => {
+  await show();
+  expect(screen.getByRole("header", { name: "Rapport médecin" })).toBeVisible();
+  expect(screen.getByText("Données simulées")).toBeVisible();
+  expect(screen.getByText("Du 7 au 13 décembre 2026")).toBeVisible();
+  expect(screen.getAllByRole("checkbox", { checked: false })).toHaveLength(5);
+  await preview();
+  expect(await screen.findByRole("header", { name: "Aperçu du rapport" })).toBeVisible();
+  expect(screen.getByText("Sommeil seul")).toBeVisible();
+  expect(screen.queryByText(/sans horaire de mesure/)).toBeNull();
+  expect(screen.queryAllByRole("checkbox")).toHaveLength(0);
+  expect(screen.queryByText("Fréquence cardiaque")).toBeNull();
+  expect(screen.getByText(/ne permet pas de poser un diagnostic/)).toBeVisible();
+  expect(screen.getAllByText("7 h 28")).toHaveLength(7);
+  expect(screen.getAllByText("24 min")).toHaveLength(7);
+  expect(screen.getByText("6 déc. 23:12")).toBeVisible();
+  expect(screen.getByText("13 déc. 07:04")).toBeVisible();
+});
+
+const toggle = (name: string) => fireEvent.press(screen.getByRole("checkbox", { name }));
+const heart = "Fréquence cardiaque";
+const breaths = "Fréquence respiratoire";
+
+test("edits a selection without retaining dropped measurements and clears it on exit", async () => {
+  const home = jest.fn<() => void>();
+  await show(undefined, home);
+  await toggle(heart);
+  await toggle(breaths);
+  expect(screen.getAllByRole("checkbox", { checked: true })).toHaveLength(2);
+  await preview();
+  expect(await screen.findByText("58 bpm")).toBeVisible();
+  expect(screen.getByLabelText("Fréquence cardiaque, 58 battements par minute")).toBeVisible();
+  expect(screen.getByText("14,5 resp./min")).toBeVisible();
+  expect(screen.getByText(/sans horaire de mesure/)).toBeVisible();
+  expect(screen.getAllByText("Aucune mesure")).toHaveLength(2);
+  expect(screen.getAllByText("6 nuits sur 7")).toHaveLength(2);
+  expect(screen.queryByText("Saturation en oxygène")).toBeNull();
+  await press("Modifier la sélection");
+  expect(screen.getByRole("checkbox", { name: heart, checked: true })).toBeVisible();
+  await toggle(heart);
+  await preview();
+  expect(await screen.findByText("14,5 resp./min")).toBeVisible();
+  expect(screen.queryByText(heart)).toBeNull();
+  expect(screen.queryByLabelText(/battements par minute/)).toBeNull();
+  expect(screen.queryByText("58 bpm")).toBeNull();
+  await press("Annuler");
+  expect(home).toHaveBeenCalledTimes(1);
+  expect(screen.getAllByRole("checkbox", { checked: false })).toHaveLength(5);
+});
+
+test("covers the other measurements with signed differences, zero and gaps", async () => {
+  await show();
+  await toggle("Saturation en oxygène");
+  await toggle("Température au poignet");
+  await toggle("Variabilité de la fréquence cardiaque");
+  await preview();
+  expect(await screen.findByText("96 %")).toBeVisible();
+  expect(screen.getByText("−0,2 °C")).toBeVisible();
+  expect(screen.getByText("0 °C")).toBeVisible();
+  expect(screen.getByText("+0,3 °C")).toBeVisible();
+  for (const spoken of ["moins 0,2", "0", "plus 0,3"]) {
+    expect(
+      screen.getByLabelText(
+        `Température au poignet (écart), ${spoken} degré Celsius par rapport à la référence simulée`,
+      ),
+    ).toBeVisible();
+  }
+  expect(screen.getByLabelText("Température au poignet (écart), aucune mesure")).toBeVisible();
+  expect(screen.getByLabelText("Saturation en oxygène, 96 pour cent")).toBeVisible();
+  expect(screen.getAllByText("Température au poignet (écart)")).toHaveLength(7);
+  expect(screen.getByText("48 ms")).toBeVisible();
+  expect(screen.getAllByText("Aucune mesure")).toHaveLength(3);
+  expect(screen.getByText(/référence simulée/)).toBeVisible();
+  expect(screen.queryByText(breaths)).toBeNull();
+});
+
+test("cancelling while reading cannot bring back an old selection", async () => {
+  let resolve!: (value: readonly SleepRow[]) => void;
+  const pending = new Promise<readonly SleepRow[]>((done) => {
+    resolve = done;
+  });
+  const read = jest
+    .fn<() => Promise<readonly SleepRow[]>>()
+    .mockReturnValueOnce(pending)
+    .mockResolvedValue(nights);
+  await show(read);
+  await toggle(heart);
+  await preview();
+  expect(screen.getByText("Préparation du rapport…")).toBeVisible();
+  await press("Annuler");
+  await preview();
+  expect(await screen.findByText("Sommeil seul")).toBeVisible();
+  await act(async () => {
+    resolve(nights);
+    await pending;
+  });
+  expect(screen.queryByText("58 bpm")).toBeNull();
+});
+
+test("withholds the report on read failure and incomplete weeks, then retries", async () => {
+  const read = jest
+    .fn<() => Promise<readonly SleepRow[]>>()
+    .mockRejectedValueOnce(new Error("synthetic issue"))
+    .mockResolvedValueOnce([])
+    .mockResolvedValueOnce(nights.slice(1))
+    .mockResolvedValue(nights);
+  await show(read);
+  await toggle(heart);
+  await preview();
+  expect(await screen.findByText("Rapport indisponible.")).toBeVisible();
+  expect(screen.queryByText(/synthetic issue/)).toBeNull();
+  await press("Réessayer");
+  expect(await screen.findByText("Aucune nuit pour cette période.")).toBeVisible();
+  await press("Réessayer");
+  expect(await screen.findByText("Rapport indisponible.")).toBeVisible();
+  expect(screen.queryByText("58 bpm")).toBeNull();
+  await press("Réessayer");
+  expect(await screen.findByText("58 bpm")).toBeVisible();
+});
+
+test("uses space once per web keystroke without scrolling the page", async () => {
+  const os = jest.replaceProperty(Platform, "OS", "web");
+  try {
+    await show();
+    const preventDefault = jest.fn();
+    const key = (value: string, repeat = false) =>
+      fireEvent(screen.getByRole("checkbox", { name: heart }), "keyDown", {
+        nativeEvent: { key: value, repeat },
+        preventDefault,
+      });
+    await key("Tab");
+    expect(preventDefault).not.toHaveBeenCalled();
+    await key(" ");
+    await key(" ", true);
+    expect(preventDefault).toHaveBeenCalledTimes(2);
+    expect(screen.getByRole("checkbox", { name: heart, checked: true })).toBeVisible();
+  } finally {
+    os.restore();
+  }
+});
+
+test("focuses the new heading only once after changing step", async () => {
+  const focus = jest
+    .spyOn(AccessibilityInfo, "sendAccessibilityEvent")
+    .mockImplementation(() => {});
+  try {
+    await show();
+    await preview();
+    const heading = await screen.findByRole("header", { name: "Aperçu du rapport" });
+    await fireEvent(heading, "layout");
+    await fireEvent(heading, "layout");
+    expect(focus).toHaveBeenCalledTimes(1);
+    expect(focus).toHaveBeenCalledWith(expect.anything(), "focus");
+  } finally {
+    focus.mockRestore();
+  }
+});
+
+test("removes the previous numbers and sharing action when the source changes", async () => {
+  const share = () => screen.queryByRole("button", { name: "Partager le texte" });
+  const { rerender } = await show();
+  expect(share()).toBeNull();
+  await toggle(heart);
+  await preview();
+  expect(await screen.findByText("58 bpm")).toBeVisible();
+  expect(share()).toBeVisible();
+  let reject!: (reason: Error) => void;
+  const pending = new Promise<readonly SleepRow[]>((_, fail) => {
+    reject = fail;
+  });
+  await rerender(consultation(() => pending));
+  expect(screen.getByText("Préparation du rapport…")).toBeVisible();
+  expect(screen.queryByText("58 bpm")).toBeNull();
+  expect(share()).toBeNull();
+  await rerender(consultation(async () => nights));
+  expect(await screen.findByText("58 bpm")).toBeVisible();
+  await act(async () => {
+    reject(new Error("superseded"));
+    await pending.catch(() => {});
+  });
+  expect(share()).toBeVisible();
+  expect(screen.queryByText("Rapport indisponible.")).toBeNull();
+});
