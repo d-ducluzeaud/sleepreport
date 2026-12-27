@@ -11,7 +11,6 @@ from pypdf.generic import NameObject, TextStringObject
 
 from check import ROOT, FILES, clock, inspect_layout
 from period_data import blocks, DAYS, window
-from periods import export
 from test_periods import AGENDA, EXCERPTS, REPORT, TABLE, duration
 
 REPORTS = {**dict.fromkeys(FILES, 1), f"periodes/{REPORT}": 4, f"periodes/{AGENDA}": 12}
@@ -30,10 +29,57 @@ class TaggedReports(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.rebuilt = Path(cls.enterClassContext(TemporaryDirectory()))
-        for source in ("render.py", "scenario.py", "tagged.py"):
+        # No previously rendered reports or system fonts are needed as inputs.
+        for source in ("render.py", "scenario.py", "tagged.py", "fonts.py", "period_data.py", "periods.py"):
             shutil.copy(ROOT / source, cls.rebuilt)
-        subprocess.run([sys.executable, "-B", "render.py"], cwd=cls.rebuilt, check=True)
-        export(cls.rebuilt / "periodes")
+        shutil.copytree(ROOT / "fonts", cls.rebuilt / "fonts")
+        for script in ("render.py", "periods.py"):
+            subprocess.run([sys.executable, "-B", script], cwd=cls.rebuilt, check=True)
+
+    def test_metadata_and_embedded_fonts(self):
+        titles = {
+            FILES[0]: "Synthèse du sommeil | SleepReport • Données simulées",
+            FILES[1]: "Agenda des nuits | SleepReport • Données simulées",
+            FILES[2]: "Deux semaines en regard | SleepReport • Données simulées",
+            f"periodes/{AGENDA}": "SleepReport • 365 matins simulés",
+            f"periodes/{REPORT}": "SleepReport • Quatre périodes • Données simulées",
+        }
+        for path, title in titles.items():
+            for source in (ROOT, self.rebuilt):
+                with self.subTest(path=path, source=source):
+                    reader = PdfReader(source / path, strict=True)
+                    self.assertEqual(reader.metadata.title, title)
+                    self.assertEqual(reader.metadata.creator, "SleepReport")
+                    self.assertEqual(reader.metadata.author, "SleepReport")
+                    for page in reader.pages:
+                        fonts = page["/Resources"]["/Font"]
+                        self.assertEqual(set(fonts), {"/V", "/B"})
+                        for face in fonts:
+                            self.assertEqual(fonts[face]["/Subtype"], "/TrueType")
+                            self.assertTrue(fonts[face]["/FontDescriptor"]["/FontFile2"].get_data())
+                            self.assertTrue(fonts[face]["/ToUnicode"].get_data())
+
+    def test_chart_bars_match_measured_nights(self):
+        # Check the painted paths independently of the text alternative.
+        for source in (ROOT, self.rebuilt):
+            page = PdfReader(source / FILES[0]).pages[0]
+            heights = []
+            in_chart = False
+            for args, op in page.get_contents().operations:
+                if op == b"BDC":
+                    in_chart = args[0] == "/Figure"
+                elif op == b"EMC":
+                    in_chart = False
+                elif in_chart and op == b"m":
+                    ys = [args[1]]
+                elif in_chart and op in (b"l", b"c"):
+                    ys.extend(args[1::2])
+                elif in_chart and op in (b"f", b"f*"):
+                    heights.append(max(ys) - min(ys))
+            measured = [day.sleep for day in window(14) if day.sleep is not None]
+            self.assertEqual(len(heights), len(measured))
+            for height, minutes in zip(heights, measured):
+                self.assertAlmostEqual(height, minutes * 13.5 / 60, places=3)
 
     def test_period_files(self):
         for name in (TABLE, EXCERPTS):
@@ -167,7 +213,7 @@ class TaggedReports(unittest.TestCase):
                 if op in (b"Tj", b"TJ"):
                     self.assertNotEqual(active, "/Artifact")
                     # Poppler concatenates glyphs within one MCID without inferring
-                    # spaces from layout. Vera subsets encode space as ASCII 32.
+                    # spaces from layout. WinAnsi encodes space as ASCII 32.
                     fragment = text_bytes(args, op)
                     if previous and fragment:
                         self.assertTrue(previous.endswith(b" ") or fragment.startswith(b" "),

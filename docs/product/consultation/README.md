@@ -42,11 +42,16 @@ Les [tests de structure](test_accessibility.py) vérifient les 19 pages du dép�
 Depuis ce dossier, utiliser un environnement Python 3.11 ou plus récent, isolé, avec la base de fuseaux horaires système contenant `Europe/Paris`. Les scripts de [mise en page des trois formats](render.py) et de [génération des quatre périodes](periods.py) utilisent un [scénario fixe](scenario.py). Si les valeurs changent, revoir aussi les textes et les résultats attendus.
 
 ```sh
-python3 -m pip install reportlab==4.4.10 pypdf==7.4.2 pillow==13.0.0 charset-normalizer==3.5.3
+python3 -I -m pip --isolated install --require-hashes --only-binary=:all: --no-deps -r requirements-ci.txt
+python3 -I -m pip --isolated check
 python3 -B -m unittest -v check test_periods test_accessibility
 ```
 
-La CI installe les versions et vérifie les empreintes indiquées dans [requirements-ci.txt](requirements-ci.txt) pour Ubuntu 24.04 x86_64 et Python 3.12.
+La CI exécute ces commandes sous Ubuntu 24.04 avec Python 3.12. [pypdf](requirements-ci.txt) suffit pour générer et relire ces rapports vectoriels. Le générateur ne charge aucune image et ne dépend plus de ReportLab ni de Pillow.
+
+Les deux polices [Bitstream Vera Sans](fonts/bitstream-vera-license.txt) sont intégrées aux PDF pour conserver le rendu hors ligne. Les fichiers `Vera.ttf`, `VeraBd.ttf` et leur licence proviennent du dossier `reportlab/fonts/` de la roue [ReportLab 4.4.10](https://pypi.org/project/reportlab/4.4.10/#files) (SHA-256 `5abc815746ae2bc44e7ff25db96814f921349ca814c992c7eac3c26029bf7c24`). Les polices sont inchangées. Seuls des espaces en fin de ligne et une ligne vide finale ont été retirés de la licence.
+
+Chaque fichier `.widths` contient les avances horizontales de la table TrueType `hmtx`, en unités de 1/2048 de cadratin, dans l’ordre des codes Windows-1252 de 32 à 255. Les positions non définies valent zéro. Le code 127 est réservé au signe moins mathématique (U+2212). [Le générateur](fonts.py) refuse les caractères non pris en charge et associe chaque glyphe à son caractère Unicode pour la copie du texte.
 
 Les contrôles des [trois formats](check.py) et des [quatre durées](test_periods.py) vérifient les moyennes, les effectifs, les changements d’heure et le texte extrait. Les tests de structure régénèrent les documents dans un dossier temporaire. Ils comparent les instructions de dessin des 19 pages et le contenu du CSV et des extraits aux fichiers du dépôt, sans les écraser. Ils vérifient aussi le format A4, les marges et les chevauchements de texte approximatifs.
 

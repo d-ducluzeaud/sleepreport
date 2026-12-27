@@ -23,9 +23,7 @@ def month(day):
 
 
 def header(name, category, ink):
-    r.c.section()
-    r.c.bookmarkPage(name)
-    r.c.addOutlineEntry(name, name)
+    r.c.section(bookmark=name)
     dot(49, 39, 11, ink)
     dot(54, 35, 9, white)
     dot(56, 38, 2, ink)
@@ -145,7 +143,7 @@ def summary_page(index, count):
         9.3, muted, limit=520)
     txt(left, 805, "Les absences sont exclues par source. Aucune conclusion diagnostique.", 9.3, muted)
     txt(right, 805, f"{index} / 4", 9, indigo, "B", "right")
-    r.c.showPage()
+    r.c.end_page()
     return "\n".join(lines)
 
 
@@ -184,7 +182,7 @@ def agenda_page(index, rows):
     txt(left, 776, "Les durées tiennent compte des changements d’heure. Horaires locaux affichés.", 9.8)
     txt(left, 807, "Scénario fictif. Aucune conclusion diagnostique.", 9.5, muted)
     txt(right, 807, f"{index} / 12", 9.5, teal, "B", "right")
-    r.c.showPage()
+    r.c.end_page()
 
 
 ANSWERS = {True: "Oui", False: "Non", None: ""}
@@ -207,16 +205,12 @@ def export(out):
     out = out.resolve()
     out.mkdir(exist_ok=True)
     write_csv(out / "Nuits-simulees.csv")
-    r.start(out / "Agenda-365.pdf")
-    r.c.setTitle("SleepReport • 365 matins simulés")
-    r.c.setAuthor("SleepReport")
+    r.start(out / "Agenda-365.pdf", "SleepReport • 365 matins simulés")
     for index, rows in enumerate(blocks(DAYS), 1):
         agenda_page(index, rows)
     r.c.save()
 
-    r.start(out / "Rapports-4-periodes.pdf")
-    r.c.setTitle("SleepReport • Quatre périodes • Données simulées")
-    r.c.setAuthor("SleepReport")
+    r.start(out / "Rapports-4-periodes.pdf", "SleepReport • Quatre périodes • Données simulées")
     excerpts = [summary_page(index, count) for index, count in enumerate(PERIODS, 1)]
     r.c.save()
     (out / "Extraits.txt").write_text("\n\n".join(excerpts) + "\n", encoding="utf-8")
