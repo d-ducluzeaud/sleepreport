@@ -1,3 +1,4 @@
+import "./consultation-sleep.test.ts";
 import "./consultation.test.ts";
 import "./history.test.ts";
 import "./trends.test.ts";

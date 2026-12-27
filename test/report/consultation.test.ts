@@ -9,7 +9,7 @@ import {
   type Metric,
 } from "../../src/features/vitals/model/consultation.ts";
 
-function week() {
+function rowsForWeek() {
   return [7, 8, 9, 10, 11, 12, 13].map((day) => ({
     date: `2026-12-${String(day).padStart(2, "0")}`,
     sleep: "7 h 30",
@@ -19,11 +19,23 @@ function week() {
   }));
 }
 
+function week(nights = rowsForWeek()) {
+  return {
+    period: "7 jours",
+    complete: 7,
+    total: 7,
+    sleep: "7 h 30",
+    awake: "15 min",
+    nights,
+    months: [],
+  } as const;
+}
+
 test("a sleep-only snapshot retains only the five sleep fields, detached from the source", () => {
-  const nights = week().map((row) => ({ ...row, raw: "synthetic-marker", heartBpm: 99 }));
-  const report = makeConsultation(nights, new Set());
+  const nights = rowsForWeek().map((row) => ({ ...row, raw: "synthetic-marker", heartBpm: 99 }));
+  const report = makeConsultation(week(nights), new Set());
   for (const night of nights) night.sleep = "changed";
-  assert.deepEqual(report, { nights: week(), series: [] });
+  assert.deepEqual(report, { ...week(), series: [] });
 });
 
 const expected = [
@@ -125,14 +137,14 @@ test("all 32 choices project just the selected series in chart order with indepe
     const selected = new Set<Metric>(series.map(({ id }) => id).reverse());
     const report = makeConsultation(week(), selected);
     selected.clear();
-    assert.deepEqual(report, { nights: week(), series });
+    assert.deepEqual(report, { ...week(), series });
   }
 });
 
 test("rejects incomplete, extra, sparse, reordered, duplicate or wrong-period wake dates without echoing input", () => {
-  const sparse = week().slice(0, 6);
+  const sparse = rowsForWeek().slice(0, 6);
   sparse.length = 7;
-  const nights = week();
+  const nights = rowsForWeek();
   for (const rows of [
     nights.slice(1),
     [...nights, ...nights],
@@ -142,7 +154,7 @@ test("rejects incomplete, extra, sparse, reordered, duplicate or wrong-period wa
     nights.with(0, { ...nights[0]!, date: "synthetic-marker" }),
     nights.with(6, { ...nights[6]!, date: "2025-12-13" }),
   ]) {
-    assert.throws(() => makeConsultation(rows, new Set()), {
+    assert.throws(() => makeConsultation(week(rows), new Set()), {
       message: "Unexpected consultation dates",
     });
   }
@@ -207,9 +219,9 @@ test("units, decimals, signs and zero are preserved visually and when spoken", (
 
 test("a non-text sleep field cannot carry an object into the report", () => {
   for (const key of ["sleep", "awake", "onset", "wake"]) {
-    const nights = week();
+    const nights = rowsForWeek();
     Object.assign(nights[3]!, { [key]: { raw: "synthetic-marker" } });
-    assert.throws(() => makeConsultation(nights, new Set()), {
+    assert.throws(() => makeConsultation(week(nights), new Set()), {
       message: "Invalid consultation row",
     });
   }

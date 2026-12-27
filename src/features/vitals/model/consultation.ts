@@ -1,3 +1,5 @@
+import { consultationPeriod, type ConsultationSleep } from "../../../domain/consultation/index.ts";
+
 export const metrics = {
   heartBpm: {
     title: "Fréquence cardiaque",
@@ -43,7 +45,7 @@ export const weeklyReadings: Readonly<Record<Metric, Readings>> = {
   wristDeltaC: { 7: -0.2, 8: 0, 9: 0.1, 10: null, 11: 0.3, 12: -0.1, 13: 0.2 },
   sdnnMs: { 7: 48, 8: 52, 9: 46, 10: 44, 11: 51, 12: null, 13: 49 },
 };
-export const period = "Du 7 au 13 décembre 2026";
+export const period = consultationPeriod("7 jours").dates;
 export const disclaimer = "Données simulées. Ce relevé ne permet pas de poser un diagnostic.";
 
 export function present(value: number | null, metric: Metric) {
@@ -74,13 +76,6 @@ export function present(value: number | null, metric: Metric) {
   return { text, invalid: false, spoken: `${text} ${unit.toLowerCase()}`, value };
 }
 
-export type SleepRow = {
-  readonly date: string;
-  readonly sleep: string;
-  readonly awake: string;
-  readonly onset: string;
-  readonly wake: string;
-};
 type Choice = {
   readonly id: Metric;
   readonly title: string;
@@ -93,8 +88,7 @@ type Series = Choice & {
   readonly spoken: readonly string[];
   readonly count: number;
 };
-export type Consultation = {
-  readonly nights: readonly SleepRow[];
+export type Consultation = ConsultationSleep & {
   readonly series: readonly Series[];
 };
 const order: readonly Metric[] = [
@@ -107,22 +101,27 @@ const order: readonly Metric[] = [
 export const choices: readonly Choice[] = order.map((id) => ({ id, ...metrics[id] }));
 
 export function makeConsultation(
-  nights: readonly SleepRow[],
+  data: ConsultationSleep,
   selected: ReadonlySet<Metric>,
 ): Consultation {
-  if (nights.length !== days.length) throw new Error("Unexpected consultation dates");
-  const rows = days.map((day, index) => {
-    const row = nights[index];
-    const date = `2026-12-${String(day).padStart(2, "0")}`;
-    if (row?.date !== date) {
-      throw new Error("Unexpected consultation dates");
-    }
-    const { sleep, awake, onset, wake } = row;
-    if (![sleep, awake, onset, wake].every((value) => typeof value === "string")) {
-      throw new Error("Invalid consultation row");
-    }
-    return { date, sleep, awake, onset, wake };
-  });
+  const { period, nights, months, complete, total, sleep, awake } = data;
+  const weekly = period === "7 jours";
+  if (nights.length !== (weekly ? days.length : 0))
+    throw new Error("Unexpected consultation dates");
+  const rows = weekly
+    ? days.map((day, index) => {
+        const row = nights[index];
+        const date = `2026-12-${String(day).padStart(2, "0")}`;
+        if (row?.date !== date) {
+          throw new Error("Unexpected consultation dates");
+        }
+        const { sleep, awake, onset, wake } = row;
+        if (![sleep, awake, onset, wake].every((value) => typeof value === "string")) {
+          throw new Error("Invalid consultation row");
+        }
+        return { date, sleep, awake, onset, wake };
+      })
+    : [];
   const series = choices
     .filter(({ id }) => selected.has(id))
     .map((choice) => {
@@ -134,5 +133,20 @@ export function makeConsultation(
         count: points.filter((point) => point.value !== null).length,
       };
     });
-  return { nights: rows, series };
+  return {
+    period,
+    complete,
+    total,
+    sleep,
+    awake,
+    months: months.map(({ label, complete, total, sleep, awake }) => ({
+      label,
+      complete,
+      total,
+      sleep,
+      awake,
+    })),
+    nights: rows,
+    series,
+  };
 }

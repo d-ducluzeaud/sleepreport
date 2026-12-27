@@ -11,13 +11,22 @@ const nights = Array.from({ length: 7 }, (_, i) => ({
   onset: 6 + i + " déc. 23:12",
   wake: 7 + i + " déc. 07:04",
 }));
+const week = {
+  period: "7 jours",
+  complete: 7,
+  total: 7,
+  sleep: "7 h 28",
+  awake: "24 min",
+  nights: nights,
+  months: [],
+} as const;
 afterEach(() => {
   jest.restoreAllMocks();
 });
 test("the text handoff includes only designated series for each of the 32 combinations", () => {
   for (let mask = 0; mask < 32; mask++) {
     const selected = new Set(choices.filter((_, i) => Boolean(mask & (1 << i))).map((c) => c.id));
-    const result = reportText(makeConsultation(nights, selected));
+    const result = reportText(makeConsultation(week, selected));
     for (const entry of choices) {
       expect(result.includes(entry.title)).toBe(selected.has(entry.id));
       expect(result.includes(entry.unit)).toBe(selected.has(entry.id));
@@ -34,7 +43,7 @@ test("sharing requires a press and sends only the preview, including gaps and si
   const share = jest
     .spyOn(Share, "share")
     .mockResolvedValue({ action: Share.dismissedAction, activityType: undefined });
-  const report = makeConsultation(nights, new Set(["wristDeltaC"]));
+  const report = makeConsultation(week, new Set(["wristDeltaC"]));
   await render(<DoctorOutput report={report} />);
   expect(share).not.toHaveBeenCalled();
   await fireEvent.press(screen.getByRole("button", { name: "Partager le texte" }));
@@ -50,7 +59,7 @@ test("a failed share does not expose errors and can be retried", async () => {
     .spyOn(Share, "share")
     .mockRejectedValueOnce(new Error("PRIVATE DATA"))
     .mockResolvedValue({ action: Share.sharedAction, activityType: "text" });
-  await render(<DoctorOutput report={makeConsultation(nights, new Set())} />);
+  await render(<DoctorOutput report={makeConsultation(week, new Set())} />);
   const press = () => fireEvent.press(screen.getByRole("button", { name: "Partager le texte" }));
   await press();
   expect(await screen.findByRole("alert")).toBeVisible();
