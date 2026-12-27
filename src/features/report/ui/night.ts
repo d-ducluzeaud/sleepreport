@@ -10,6 +10,7 @@ type Period = {
   startMs: number;
   phase: keyof typeof periodStyles;
   range: string;
+  clockChange?: string;
   duration: Duration;
   weight: number;
 };
@@ -69,7 +70,7 @@ function sleepTotal(ms: number) {
   };
 }
 
-function duration(ms: number): Duration {
+export function duration(ms: number): Duration {
   const time = parts(ms);
   if (!time) return { text: underMinute, spoken: "moins d’une minute" };
   const { hours, minutes } = time;
@@ -117,18 +118,33 @@ function dates({ startMs, endMs, timeZone }: NightWindow) {
   };
 }
 
+// Paris uses whole-hour offsets. Compare the displayed endpoints, including
+// the end when the clock changes exactly between two periods.
+function parisOffset(ms: number, clockTime: string) {
+  return (Number(clockTime.slice(0, 2)) - new Date(ms).getUTCHours() + 24) % 24;
+}
+
 function prepare(window: NightWindow, night: Recorded): Night {
   const { startMs, endMs, timeZone } = window;
   const clock = new Intl.DateTimeFormat("fr-FR", { timeZone, hour: "2-digit", minute: "2-digit" });
   const { core, deep, rem, awake } = night.stageMs;
-  const periods = night.periods.map(({ stage, startMs, endMs }): Period => ({
-    startMs,
-    phase: stage === "core" ? "light" : stage,
-    range: `${clock.format(startMs)} – ${clock.format(endMs)}`,
-    duration: duration(endMs - startMs),
-    // Yoga leaves space unused when flex weights sum to less than one.
-    weight: endMs - startMs,
-  }));
+  const periods = night.periods.map(({ stage, startMs, endMs }): Period => {
+    const start = clock.format(startMs);
+    const end = clock.format(endMs);
+    const period: Period = {
+      startMs,
+      phase: stage === "core" ? "light" : stage,
+      range: `${start} – ${end}`,
+      duration: duration(endMs - startMs),
+      // Yoga leaves space unused when flex weights sum to less than one.
+      weight: endMs - startMs,
+    };
+    const before = parisOffset(startMs, start);
+    const after = parisOffset(endMs, end);
+    if (after > before) period.clockChange = "Passage à l’heure d’été, de 2 h à 3 h.";
+    if (after < before) period.clockChange = "Passage à l’heure d’hiver, de 3 h à 2 h.";
+    return period;
+  });
   const [first, ...rest] = periods;
   if (!first) throw new Error("Missing observation");
   const span = endMs - startMs;
