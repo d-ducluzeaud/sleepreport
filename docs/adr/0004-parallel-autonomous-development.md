@@ -18,6 +18,8 @@ Use one trusted controller host per repository. Give the operator exclusive cont
 
 ## Merge in sequence
 
-Keep drafts pending [human authorization](../security/approval-policy.md). Confirm the controller is idle before marking a PR ready. The solo owner may explicitly delegate one merge in the active session for the named PR and full head and base SHAs. Immediately before merging, recheck the requirements, revision, trusted CI, clean independent report, approvals, conversations and GitHub rules. Condition the merge on the verified head.
+The coordinator records the [owner's authorization](../security/approval-policy.md) and merge order. Keep each PR in draft until its turn, with the controller idle and all eligibility checks satisfied. Immediately before merging, recheck the requirements, revision, classification, trusted CI, clean independent report, authorization, approvals, conversations and GitHub rules. Condition the merge on the verified head.
 
-After each merge or other base change, stop pending merges. Have a maintainer reconcile affected ledgers without resetting attempts. Update the next branch as needed, rerun verification and CI, obtain fresh independent review and renew authorization against the new base, even for an unchanged head. Repeat for head or requirements changes or invalidated evidence.
+After each merge or other base change, pause merges. Have a maintainer reconcile affected ledgers without resetting correction counts. Revalidate every remaining candidate in parallel against the new base, even for an unchanged head. Repeat verification, trusted CI, classification and fresh independent review within the same concurrency limits. Repeat for affected PRs if the head, requirements or evidence change. Obtain separate authorization before updating any branch or pushing.
+
+Renew exact-revision authorization unless the next PR still qualifies under the owner's active ordered delegation. If that PR is blocked, continue independent checks and hold the merge order.

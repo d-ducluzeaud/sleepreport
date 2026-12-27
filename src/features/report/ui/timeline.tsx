@@ -3,18 +3,63 @@ import { Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-na
 import type { Night } from "./night";
 import { phases } from "./phases";
 
-type Selection = { index: number; choose: (index: number) => void };
+// React Native Web forwards a DOM click. Keyboard clicks have zero detail
+// and may carry zero offsets even though the user did not target a bar.
+function plotPoint(
+  event?:
+    | { locationX: number; locationY: number }
+    | { detail: number; offsetX: number; offsetY: number },
+) {
+  if (event && "offsetX" in event) {
+    return event.detail > 0 ? { locationX: event.offsetX, locationY: event.offsetY } : undefined;
+  }
+  return event;
+}
+
+// Only snap to a nearby bar in the tapped lane. Elsewhere, including gaps,
+// the horizontal position still addresses the full elapsed timeline.
+function periodAt(periods: Night["periods"], width: number, x: number, lane: number) {
+  if (x <= 0) return 0;
+  if (x >= width) return periods.length - 1;
+  const span = periods.reduce((sum, period) => sum + period.weight, 0);
+  let elapsed = 0;
+  let atTime = periods.length - 1;
+  let nearest: number | undefined;
+  let distance = 8;
+  for (const [index, { phase, weight }] of periods.entries()) {
+    const start = (elapsed / span) * width;
+    elapsed += weight;
+    const end = (elapsed / span) * width;
+    const inside = x >= start && x < end;
+    if (inside) atTime = index;
+    if (phase === "missing" || phase === "unknown") {
+      if (inside) return index;
+      continue;
+    }
+    if (phases[phase].lane !== lane) continue;
+    const offset = Math.max(start - x, x - end, 0);
+    if (offset <= distance) {
+      nearest = index;
+      distance = offset;
+    }
+  }
+  return nearest ?? atTime;
+}
 
 export function Timeline({
   report,
-  selection,
+  selected,
+  choose,
+  activate,
   compact,
 }: {
   report: Night;
-  selection?: Selection;
+  selected?: number;
+  choose: (index: number) => void;
+  activate: () => void;
   compact: boolean;
 }) {
-  const detailed = selection !== undefined;
+  const detailed = selected !== undefined;
   const labels = detailed && !compact;
   const midnight = report.midnightPosition ?? null;
   const [axisWidth, setAxisWidth] = useState(0);
@@ -30,17 +75,15 @@ export function Timeline({
       );
   const pitch = detailed ? 34 : 19;
   const height = detailed ? 17 : 12;
-  const top = (phase: keyof typeof phases) => (detailed ? 21 : 2) + phases[phase].lane * pitch;
+  const firstTop = detailed ? 21 : 2;
+  const top = (phase: keyof typeof phases) => firstTop + phases[phase].lane * pitch;
 
   // The text list and step buttons provide the same selections at full touch size.
   return (
-    <View
-      accessibilityElementsHidden
-      importantForAccessibility="no-hide-descendants"
-      style={{ paddingLeft: labels ? 80 : 0, paddingRight: labels ? 16 : 0 }}
-    >
+    <View style={{ paddingLeft: labels ? 80 : 0, paddingRight: labels ? 16 : 0 }}>
       {midnight !== null && (
         <Text
+          accessible={false}
           style={[
             styles.tick,
             {
@@ -74,14 +117,16 @@ export function Timeline({
               position: "absolute",
               left: 0,
               right: 0,
-              top: (detailed ? 21 : 2) + lane * pitch,
+              top: firstTop + lane * pitch,
               height,
               backgroundColor: detailed ? "#49659a30" : "#49659a1d",
               justifyContent: "center",
             }}
           >
             {labels && (
-              <Text style={[styles.tick, { position: "absolute", left: -80 }]}>{short}</Text>
+              <Text accessible={false} style={[styles.tick, { position: "absolute", left: -80 }]}>
+                {short}
+              </Text>
             )}
           </View>
         ))}
@@ -100,37 +145,25 @@ export function Timeline({
         {report.periods.map(({ startMs, phase, weight }, index) => {
           if (phase === "missing" || phase === "unknown") {
             return (
-              <Pressable
+              <View
                 key={startMs}
                 testID={`segment-${index}`}
-                accessible={false}
-                focusable={false}
-                disabled={!selection}
-                onPress={() => selection?.choose(index)}
                 style={{
                   flex: weight,
                   backgroundColor: phase === "missing" ? "#0a1021" : "#c4cce133",
                 }}
               >
-                {selection?.index === index && (
+                {selected === index && (
                   <View testID="gap-outline" pointerEvents="none" style={styles.outline} />
                 )}
-              </Pressable>
+              </View>
             );
           }
           const y = top(phase);
           const previous = report.periods[index - 1];
           const color = phases[phase].color;
           return (
-            <Pressable
-              key={startMs}
-              testID={`segment-${index}`}
-              accessible={false}
-              focusable={false}
-              disabled={!selection}
-              onPress={() => selection?.choose(index)}
-              style={{ flex: weight }}
-            >
+            <View key={startMs} testID={`segment-${index}`} style={{ flex: weight }}>
               {previous && previous.phase !== "unknown" && previous.phase !== "missing" && (
                 <View
                   style={{
@@ -144,9 +177,9 @@ export function Timeline({
                 />
               )}
               <View style={{ top: y, height, borderRadius: 4, backgroundColor: color }}>
-                {selection?.index === index && <View style={styles.outline} />}
+                {selected === index && <View style={styles.outline} />}
               </View>
-            </Pressable>
+            </View>
           );
         })}
         {midnight !== null && (
@@ -169,10 +202,34 @@ export function Timeline({
             />
           </View>
         )}
+        <Pressable
+          testID="timeline-plot"
+          accessibilityRole="button"
+          accessibilityLabel={
+            detailed
+              ? "Afficher la période sélectionnée"
+              : `Explorer la chronologie de ${report.start} à ${report.end}`
+          }
+          onLayout={({ nativeEvent }) => setAxisWidth(nativeEvent.layout.width)}
+          onAccessibilityTap={activate}
+          onPress={(event) => {
+            const touch = plotPoint(event?.nativeEvent);
+            if (
+              !axisWidth ||
+              !touch ||
+              !Number.isFinite(touch.locationX) ||
+              !Number.isFinite(touch.locationY)
+            ) {
+              activate();
+              return;
+            }
+            const lane = Math.round((touch.locationY - firstTop - height / 2) / pitch);
+            choose(periodAt(report.periods, axisWidth, touch.locationX, lane));
+          }}
+          style={StyleSheet.absoluteFill}
+        />
       </View>
       <View
-        testID="timeline-axis"
-        onLayout={({ nativeEvent }) => setAxisWidth(nativeEvent.layout.width)}
         style={{
           flexDirection: "row",
           justifyContent: "space-between",
@@ -180,7 +237,9 @@ export function Timeline({
           flexWrap: "wrap",
         }}
       >
-        <Text style={styles.tick}>{report.start}</Text>
+        <Text accessible={false} style={styles.tick}>
+          {report.start}
+        </Text>
         {ticks.map(({ label, position }) => (
           <View
             key={position}
@@ -191,10 +250,17 @@ export function Timeline({
               width: 0,
             }}
           >
-            <Text style={[styles.tick, { width: labelWidth, textAlign: "center" }]}>{label}</Text>
+            <Text
+              accessible={false}
+              style={[styles.tick, { width: labelWidth, textAlign: "center" }]}
+            >
+              {label}
+            </Text>
           </View>
         ))}
-        <Text style={styles.tick}>{report.end}</Text>
+        <Text accessible={false} style={styles.tick}>
+          {report.end}
+        </Text>
       </View>
     </View>
   );
