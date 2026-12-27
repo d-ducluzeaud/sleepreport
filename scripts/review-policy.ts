@@ -55,6 +55,7 @@ export function trustedCIChecks(value: unknown, head: string, base: string, key:
 export function protectedPath(path: string): boolean {
   return (
     path === "docs/github-settings.md" ||
+    path.startsWith("docs/adr/") ||
     /(^|\/)(?:\.github|\.agents|security|ios|android|native|healthkit|medical|health[-_]?data|storage|export|transmission|calculations)(\/|[.-]|$)/i.test(
       path,
     ) ||

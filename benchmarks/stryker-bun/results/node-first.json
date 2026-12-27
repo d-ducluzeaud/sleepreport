@@ -1,0 +1,130 @@
+{
+  "order": ["node", "bun"],
+  "versions": {
+    "node": "v24.24.0",
+    "bun": "1.5.0",
+    "stryker": "10.1.1"
+  },
+  "results": {
+    "harness": {
+      "tests": 49,
+      "node": {
+        "ms": 361231,
+        "status": 0,
+        "counts": {
+          "Killed": 495,
+          "Survived": 10
+        }
+      },
+      "bun": {
+        "ms": 314137,
+        "status": 0,
+        "counts": {
+          "Killed": 495,
+          "Survived": 10
+        }
+      },
+      "issues": []
+    },
+    "report": {
+      "tests": 71,
+      "node": {
+        "ms": 15387,
+        "status": 0,
+        "counts": {
+          "Killed": 339,
+          "Survived": 1,
+          "Timeout": 4
+        }
+      },
+      "bun": {
+        "ms": 8537,
+        "status": 0,
+        "counts": {
+          "Killed": 339,
+          "Survived": 1,
+          "Timeout": 4
+        }
+      },
+      "issues": [
+        {
+          "mutant": [
+            "src/features/report/ui/night.ts",
+            89,
+            10,
+            89,
+            28,
+            "EqualityOperator",
+            "after - before >= 1"
+          ],
+          "node": "Timeout",
+          "bun": "Timeout"
+        },
+        {
+          "mutant": [
+            "src/features/report/ui/night.ts",
+            89,
+            10,
+            89,
+            24,
+            "ArithmeticOperator",
+            "after + before"
+          ],
+          "node": "Timeout",
+          "bun": "Timeout"
+        },
+        {
+          "mutant": ["src/features/report/ui/night.ts", 89, 30, 93, 4, "BlockStatement", "{}"],
+          "node": "Timeout",
+          "bun": "Timeout"
+        },
+        {
+          "mutant": [
+            "src/features/report/ui/night.ts",
+            90,
+            41,
+            90,
+            55,
+            "ArithmeticOperator",
+            "after + before"
+          ],
+          "node": "Timeout",
+          "bun": "Timeout"
+        }
+      ]
+    },
+    "review-input": {
+      "tests": 13,
+      "node": {
+        "ms": 14874,
+        "status": 0,
+        "counts": {
+          "Killed": 267,
+          "Survived": 6,
+          "Timeout": 2
+        }
+      },
+      "bun": {
+        "ms": 7326,
+        "status": 0,
+        "counts": {
+          "Killed": 267,
+          "Survived": 6,
+          "Timeout": 2
+        }
+      },
+      "issues": [
+        {
+          "mutant": ["scripts/review-input.ts", 40, 37, 40, 40, "UpdateOperator", "i--"],
+          "node": "Timeout",
+          "bun": "Timeout"
+        },
+        {
+          "mutant": ["scripts/review-input.ts", 43, 26, 43, 29, "UpdateOperator", "i--"],
+          "node": "Timeout",
+          "bun": "Timeout"
+        }
+      ]
+    }
+  }
+}

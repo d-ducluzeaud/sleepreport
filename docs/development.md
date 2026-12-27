@@ -22,7 +22,7 @@ The bundled ranges cover known packages and can lag upstream recommendations. Of
 
 [Oxlint discovers projects by filename](https://oxc.rs/docs/guide/usage/linter/cli#basic-configuration). The root `tsconfig.json` covers Expo source and `test/app`. The `tsconfig.json` files in `scripts` and `test/integration` extend `tsconfig.harness.json` so [typed lint](https://oxc.rs/docs/guide/usage/linter/type-aware) resolves Node types there. Run `node --test test/integration/typed-lint.test.ts` to check diagnostics in all four directories. If you add a directory, check project assignment with `OXC_LOG=debug npm run lint:typed`.
 
-The lockfile pins the development-only `oxlint-tsgolint` backend and its native packages. It uses TypeScript 7 semantics, so `npm run typecheck` still checks both projects with the pinned TypeScript 6 compiler. Root-level `knip.config.ts` remains under syntax lint and strict harness compilation because the nearest project is Expo and excludes it.
+The lockfile pins the development-only `oxlint-tsgolint` backend and its native packages. Typed lint and `npm run typecheck` run separately. The latter uses the pinned TypeScript 7.1 compiler for both projects. Root-level `knip.config.ts` remains under syntax lint and strict harness compilation because the nearest project is Expo and excludes it.
 
 The floating-promise rule recognizes `test` from `node:test` because the runner tracks top-level registrations. The same match can include subtests. Always await or return `t.test(...)` so a parent cannot finish before its children.
 
@@ -162,19 +162,21 @@ Check for a manual `iOS Simulator Pilot` run on `main`. Match its full head SHA,
 
 Use GitHub's conclusion for the outcome. Log lines and the step summary are diagnostics from the same runner, never independent review or merge evidence. For an initial dispatch, measure the wait from run creation to job start and total time from dispatch to completion, including cleanup. For a rerun, use the selected attempt's start time instead of the original creation time. The driver's elapsed time excludes runner wait and workflow setup.
 
-## TypeScript 7 advisory check
+## TypeScript 7.1
 
-TypeScript 6 remains the root compiler for **Quality** and dependency-cruiser. In a trial with TypeScript 7.0.2 installed at the root, dependency-cruiser 18.9.1 exited successfully after scanning zero modules on all three platforms. The integration suite checks that a directory scan discovers a known TypeScript module and that forbidden imports still fail.
+`npm run typecheck` checks the harness and Expo app without emitting files. Both checks run in **Verification** and must pass for **Quality**. The root lockfile pins the compiler and its platform binaries. Install with `npm ci --ignore-scripts` and keep optional dependencies enabled.
 
-The separate [TypeScript 7 workflow](../.github/workflows/typescript7.yml) checks the harness and app on Linux for PRs targeting `main` and pushes to `main`. Keep it out of required checks. To reproduce it after the root install above, run these commands from the repository root.
+Expo SDK 58 expects `typescript ~6.0.3` in its online version check. Keep that package for Expo and tools that import `typescript`, including dependency-cruiser. The `typescript7` npm alias installs TypeScript 7.1.2 alongside it. Use `npm run tsc7 -- --version` to check the required compiler. A bare `tsc` can resolve to TypeScript 6. Remove the alias once Expo accepts 7.1 and both the online check and Expo Doctor pass with a single compiler.
+
+TypeScript 7.0.2 previously allowed dependency-cruiser to report success with zero modules. Version 18.9.1 of dependency-cruiser supports the [TypeScript 7.1 API](https://github.com/sverweij/dependency-cruiser/blob/main/doc/faq.md). Check discovery and forbidden imports together when updating the compiler.
 
 ```sh
-npm ci --prefix .github/typescript7 --ignore-scripts --no-audit
-./.github/typescript7/node_modules/.bin/tsc --noEmit -p tsconfig.harness.json
-./.github/typescript7/node_modules/.bin/tsc --noEmit -p tsconfig.json
+npm run typecheck
+npm run architecture:check
+node --test test/integration/typescript7.test.ts test/integration/architecture.test.ts
 ```
 
-The weekly npm Dependabot job monitors both lockfiles. Review compiler and platform package pins together. Before upgrading the root compiler, verify that dependency-cruiser supports it, inspects TypeScript modules on iOS, Android and web, and rejects the invalid imports in `test/integration/architecture.test.ts`. Require both projects to typecheck and rerun `npm run verify` and `npm run verify:expo` with the proposed root toolchain. Obtain owner review for the upgrade.
+Review Dependabot updates to the compiler and platform packages together. Confirm that iOS, Android and web scans include TypeScript and TSX modules. Run `npm run verify` and `npm run verify:expo` before requesting owner review.
 
 ## Test coverage and mutation
 
@@ -212,7 +214,7 @@ For a PR that originated outside GitHub, save the original acceptance criteria t
 
 The controller accepts open draft, same-repository `codex/*` PRs against `main`. It waits up to 30 minutes per iteration for **Quality**, **Dependency audit**, **Secret scan**, and any other configured required CI checks, apart from the review evidence job. Fork PRs and failed CI go to maintainer triage. The Independent Reviewer reads the issue, complete diff, surrounding code, and GitHub check results in a new read-only Codex session. Each submitted report records the full base and head commit IDs, verdict, and findings.
 
-Actionable blockers on an eligible change trigger a fresh Fixer session. The controller checks that the correction is a child of the reviewed commit, protects the update with the expected remote head, waits for CI and starts a fresh independent review. It persists each attempt before invoking the Fixer and permits at most three attempts, including failed attempts. A successful third correction still receives review. CI failure, concurrent branch movement, protected changes with blockers, and security findings route to a maintainer.
+Before starting a run that could publish a correction, secure explicit prior authorization for each push. Merge delegation never covers a push or branch update. Actionable blockers on an eligible change trigger a fresh Fixer session. The controller checks that the correction is a child of the reviewed commit, protects the update with the expected remote head, waits for CI and starts a fresh independent review. It persists each attempt before invoking the Fixer and permits at most three attempts, including failed attempts. A successful third correction still receives review. CI failure, concurrent branch movement, protected changes with blockers, and security findings route to a maintainer.
 
 Use one controller host per repository. The per-PR lock and run ledger live under `~/.local/state/sleepreport-review/`. A failed run can resume with the same requirements contents, base, and head. An edited issue, edited requirements file or legacy ledger requires maintainer reconciliation while preserving the attempt count. For a stale lock, first verify the original process has exited. A new base or external push requires a maintainer to reconcile the ledger against GitHub and preserve the correction count. Keep the escalation details with the PR.
 
@@ -220,7 +222,7 @@ Use one controller host per repository. The per-PR lock and run ledger live unde
 
 For each PR, record the test commands and results for the current revision, including relevant unit, integration and smoke tests. Link the CI runs and explain any skipped or blocked check. If a change affects visible behavior or an image makes the result easier to verify, attach focused screenshots to the PR and name the platform or simulator. Include before and after views when the comparison matters. Capture only synthetic data and exclude credentials, personal information and production content. Keep screenshots alongside test results.
 
-The controller submits a GitHub review with the `COMMENT` event. The advisory evidence workflow checks the reporter account ID and review commit against the PR. Maintainers verify the linked report in a trusted context before approval. The solo owner authorizes a merge in the active session for the exact revision. With multiple maintainers, obtain formal GitHub approval when required. Resolve review conversations after confirming their findings were addressed. See the [GitHub configuration](github-settings.md) for activation and the [threat model](security/threat-model.md) for the review-host boundary.
+The controller submits a GitHub review with the `COMMENT` event. The advisory evidence workflow checks the reporter account ID and review commit against the PR. Maintainers verify the linked report in a trusted context before approval. The [approval policy](security/approval-policy.md) defines when the solo owner's ordered delegation covers a low-risk PR and when the owner must authorize the exact revision. A clean `COMMENT` can still require a human decision and never counts as formal approval. With multiple maintainers, obtain formal GitHub approval when required. Resolve review conversations after confirming their findings were addressed. See the [GitHub configuration](github-settings.md) for activation and the [threat model](security/threat-model.md) for the review-host boundary.
 
 The operator who starts the controller has exclusive control of PR state for that run. Use the acknowledgement flag only after coordinating with other maintainers and automations. Before marking a PR ready, stop the controller and confirm it is idle. If exclusive control is unavailable, the maintainer performs publication and corrections after their own exact-head checks. GitHub evaluates the draft read and subsequent write as separate operations.
 

@@ -1,0 +1,521 @@
+{
+  "platform": "darwin",
+  "arch": "arm64",
+  "versions": {
+    "node": "v24.24.0",
+    "bun": "1.5.0",
+    "jest": "30.5.2",
+    "vitest": "5.1.2"
+  },
+  "tests": 71,
+  "runs": [
+    {
+      "round": 1,
+      "runner": "node",
+      "startupMs": 42.033935546875,
+      "callbacksMs": 17.259033203125,
+      "wallMs": 64.38599999999997,
+      "rssBytes": 29461240
+    },
+    {
+      "round": 1,
+      "runner": "jest",
+      "startupMs": 149.33154296875,
+      "callbacksMs": 22.08544921875,
+      "wallMs": 206.72025000000008,
+      "rssBytes": 59481144
+    },
+    {
+      "round": 1,
+      "runner": "vitest",
+      "startupMs": 215.055908203125,
+      "callbacksMs": 15.59375,
+      "wallMs": 242.08512499999983,
+      "rssBytes": 94597264
+    },
+    {
+      "round": 1,
+      "runner": "bun",
+      "startupMs": 9.9609375,
+      "callbacksMs": 8.14599609375,
+      "wallMs": 19.406584000000066,
+      "rssBytes": 14680760
+    },
+    {
+      "round": 2,
+      "runner": "jest",
+      "startupMs": 142.753173828125,
+      "callbacksMs": 21.099365234375,
+      "wallMs": 197.30174999999986,
+      "rssBytes": 59989264
+    },
+    {
+      "round": 2,
+      "runner": "vitest",
+      "startupMs": 187.688232421875,
+      "callbacksMs": 16.7119140625,
+      "wallMs": 215.838708,
+      "rssBytes": 95481712
+    },
+    {
+      "round": 2,
+      "runner": "bun",
+      "startupMs": 10.42236328125,
+      "callbacksMs": 8.623046875,
+      "wallMs": 20.33958399999983,
+      "rssBytes": 14615224
+    },
+    {
+      "round": 2,
+      "runner": "node",
+      "startupMs": 39.359375,
+      "callbacksMs": 16.092529296875,
+      "wallMs": 59.8125,
+      "rssBytes": 29067976
+    },
+    {
+      "round": 3,
+      "runner": "vitest",
+      "startupMs": 169.21337890625,
+      "callbacksMs": 15.74462890625,
+      "wallMs": 195.603791,
+      "rssBytes": 96120976
+    },
+    {
+      "round": 3,
+      "runner": "bun",
+      "startupMs": 9.6787109375,
+      "callbacksMs": 8.052001953125,
+      "wallMs": 18.932624999999916,
+      "rssBytes": 14058192
+    },
+    {
+      "round": 3,
+      "runner": "node",
+      "startupMs": 38.2744140625,
+      "callbacksMs": 15.821044921875,
+      "wallMs": 58.48500000000013,
+      "rssBytes": 29264632
+    },
+    {
+      "round": 3,
+      "runner": "jest",
+      "startupMs": 130.572021484375,
+      "callbacksMs": 20.100830078125,
+      "wallMs": 191.87112499999967,
+      "rssBytes": 59383008
+    },
+    {
+      "round": 4,
+      "runner": "bun",
+      "startupMs": 10.414306640625,
+      "callbacksMs": 8.693359375,
+      "wallMs": 20.604833999999755,
+      "rssBytes": 14041784
+    },
+    {
+      "round": 4,
+      "runner": "node",
+      "startupMs": 38.3720703125,
+      "callbacksMs": 15.80029296875,
+      "wallMs": 58.80212500000016,
+      "rssBytes": 29182760
+    },
+    {
+      "round": 4,
+      "runner": "jest",
+      "startupMs": 141.44287109375,
+      "callbacksMs": 23.3984375,
+      "wallMs": 196.79937500000005,
+      "rssBytes": 59890936
+    },
+    {
+      "round": 4,
+      "runner": "vitest",
+      "startupMs": 175.710205078125,
+      "callbacksMs": 15.20458984375,
+      "wallMs": 200.10991700000022,
+      "rssBytes": 94416920
+    },
+    {
+      "round": 5,
+      "runner": "node",
+      "startupMs": 36.68017578125,
+      "callbacksMs": 15.7822265625,
+      "wallMs": 56.889500000000226,
+      "rssBytes": 29149944
+    },
+    {
+      "round": 5,
+      "runner": "jest",
+      "startupMs": 125.918212890625,
+      "callbacksMs": 19.7744140625,
+      "wallMs": 187.79391699999996,
+      "rssBytes": 58940592
+    },
+    {
+      "round": 5,
+      "runner": "vitest",
+      "startupMs": 170.99267578125,
+      "callbacksMs": 14.67236328125,
+      "wallMs": 195.71304099999998,
+      "rssBytes": 94646416
+    },
+    {
+      "round": 5,
+      "runner": "bun",
+      "startupMs": 9.947021484375,
+      "callbacksMs": 8.979248046875,
+      "wallMs": 20.338874999999916,
+      "rssBytes": 14041760
+    },
+    {
+      "round": 6,
+      "runner": "jest",
+      "startupMs": 130.324462890625,
+      "callbacksMs": 19.541259765625,
+      "wallMs": 192.20504200000005,
+      "rssBytes": 59514080
+    },
+    {
+      "round": 6,
+      "runner": "vitest",
+      "startupMs": 174.906494140625,
+      "callbacksMs": 14.97607421875,
+      "wallMs": 199.73629200000005,
+      "rssBytes": 93663400
+    },
+    {
+      "round": 6,
+      "runner": "bun",
+      "startupMs": 9.30908203125,
+      "callbacksMs": 7.885986328125,
+      "wallMs": 18.29412500000035,
+      "rssBytes": 14025376
+    },
+    {
+      "round": 6,
+      "runner": "node",
+      "startupMs": 36.88427734375,
+      "callbacksMs": 16.9619140625,
+      "wallMs": 59.020084000000224,
+      "rssBytes": 29117200
+    },
+    {
+      "round": 7,
+      "runner": "vitest",
+      "startupMs": 170.26708984375,
+      "callbacksMs": 14.754150390625,
+      "wallMs": 194.428042,
+      "rssBytes": 94220384
+    },
+    {
+      "round": 7,
+      "runner": "bun",
+      "startupMs": 9.795654296875,
+      "callbacksMs": 8.3212890625,
+      "wallMs": 19.519166999999925,
+      "rssBytes": 14041760
+    },
+    {
+      "round": 7,
+      "runner": "node",
+      "startupMs": 39.420654296875,
+      "callbacksMs": 15.95703125,
+      "wallMs": 60.00554100000045,
+      "rssBytes": 29543184
+    },
+    {
+      "round": 7,
+      "runner": "jest",
+      "startupMs": 124.671142578125,
+      "callbacksMs": 19.020263671875,
+      "wallMs": 186.65591700000004,
+      "rssBytes": 59579496
+    },
+    {
+      "round": 8,
+      "runner": "bun",
+      "startupMs": 10.8525390625,
+      "callbacksMs": 8.660888671875,
+      "wallMs": 20.9048329999996,
+      "rssBytes": 14041808
+    },
+    {
+      "round": 8,
+      "runner": "node",
+      "startupMs": 39.97412109375,
+      "callbacksMs": 15.462890625,
+      "wallMs": 59.87037500000042,
+      "rssBytes": 29068024
+    },
+    {
+      "round": 8,
+      "runner": "jest",
+      "startupMs": 129.448486328125,
+      "callbacksMs": 19.217529296875,
+      "wallMs": 188.03549999999996,
+      "rssBytes": 59415656
+    },
+    {
+      "round": 8,
+      "runner": "vitest",
+      "startupMs": 169.30224609375,
+      "callbacksMs": 14.849853515625,
+      "wallMs": 193.45441599999958,
+      "rssBytes": 94613672
+    },
+    {
+      "round": 9,
+      "runner": "node",
+      "startupMs": 39.522216796875,
+      "callbacksMs": 17.234130859375,
+      "wallMs": 61.48775000000023,
+      "rssBytes": 29444928
+    },
+    {
+      "round": 9,
+      "runner": "jest",
+      "startupMs": 130.222412109375,
+      "callbacksMs": 19.2431640625,
+      "wallMs": 191.2739159999992,
+      "rssBytes": 59677872
+    },
+    {
+      "round": 9,
+      "runner": "vitest",
+      "startupMs": 170.9921875,
+      "callbacksMs": 14.739013671875,
+      "wallMs": 194.79291699999976,
+      "rssBytes": 95809392
+    },
+    {
+      "round": 9,
+      "runner": "bun",
+      "startupMs": 9.500244140625,
+      "callbacksMs": 8.169921875,
+      "wallMs": 19.05804100000023,
+      "rssBytes": 14008992
+    },
+    {
+      "round": 10,
+      "runner": "jest",
+      "startupMs": 129.7587890625,
+      "callbacksMs": 19.337646484375,
+      "wallMs": 190.03254199999992,
+      "rssBytes": 59776200
+    },
+    {
+      "round": 10,
+      "runner": "vitest",
+      "startupMs": 173.771484375,
+      "callbacksMs": 15.027587890625,
+      "wallMs": 197.9084589999993,
+      "rssBytes": 94531536
+    },
+    {
+      "round": 10,
+      "runner": "bun",
+      "startupMs": 9.392333984375,
+      "callbacksMs": 7.7431640625,
+      "wallMs": 18.266582999999628,
+      "rssBytes": 14009016
+    },
+    {
+      "round": 10,
+      "runner": "node",
+      "startupMs": 36.125732421875,
+      "callbacksMs": 15.86962890625,
+      "wallMs": 56.50462500000049,
+      "rssBytes": 29313832
+    }
+  ],
+  "coverage": {
+    "vitest": {
+      "lines": {
+        "total": 104,
+        "covered": 104,
+        "skipped": 0,
+        "pct": 100
+      },
+      "statements": {
+        "total": 121,
+        "covered": 121,
+        "skipped": 0,
+        "pct": 100
+      },
+      "functions": {
+        "total": 19,
+        "covered": 19,
+        "skipped": 0,
+        "pct": 100
+      },
+      "branches": {
+        "total": 98,
+        "covered": 97,
+        "skipped": 0,
+        "pct": 98.97
+      }
+    },
+    "bun": {
+      "lines": {
+        "total": 104,
+        "covered": 104,
+        "skipped": 0,
+        "pct": 100
+      },
+      "statements": {
+        "total": 121,
+        "covered": 121,
+        "skipped": 0,
+        "pct": 100
+      },
+      "functions": {
+        "total": 19,
+        "covered": 19,
+        "skipped": 0,
+        "pct": 100
+      },
+      "branches": {
+        "total": 98,
+        "covered": 97,
+        "skipped": 0,
+        "pct": 98.97
+      }
+    },
+    "node": {
+      "lines": {
+        "total": 104,
+        "covered": 104,
+        "skipped": 0,
+        "pct": 100
+      },
+      "statements": {
+        "total": 121,
+        "covered": 121,
+        "skipped": 0,
+        "pct": 100
+      },
+      "functions": {
+        "total": 19,
+        "covered": 19,
+        "skipped": 0,
+        "pct": 100
+      },
+      "branches": {
+        "total": 98,
+        "covered": 97,
+        "skipped": 0,
+        "pct": 98.97
+      }
+    },
+    "jest": {
+      "lines": {
+        "total": 104,
+        "covered": 104,
+        "skipped": 0,
+        "pct": 100
+      },
+      "statements": {
+        "total": 121,
+        "covered": 121,
+        "skipped": 0,
+        "pct": 100
+      },
+      "functions": {
+        "total": 19,
+        "covered": 19,
+        "skipped": 0,
+        "pct": 100
+      },
+      "branches": {
+        "total": 98,
+        "covered": 97,
+        "skipped": 0,
+        "pct": 98.97
+      }
+    }
+  },
+  "mutants": [
+    {
+      "id": "touching-overlap",
+      "runner": "vitest",
+      "outcome": "killed"
+    },
+    {
+      "id": "touching-overlap",
+      "runner": "bun",
+      "outcome": "killed"
+    },
+    {
+      "id": "touching-overlap",
+      "runner": "node",
+      "outcome": "killed"
+    },
+    {
+      "id": "touching-overlap",
+      "runner": "jest",
+      "outcome": "killed"
+    },
+    {
+      "id": "count-awake",
+      "runner": "vitest",
+      "outcome": "killed"
+    },
+    {
+      "id": "count-awake",
+      "runner": "bun",
+      "outcome": "killed"
+    },
+    {
+      "id": "count-awake",
+      "runner": "node",
+      "outcome": "killed"
+    },
+    {
+      "id": "count-awake",
+      "runner": "jest",
+      "outcome": "killed"
+    },
+    {
+      "id": "minute-boundary",
+      "runner": "vitest",
+      "outcome": "killed"
+    },
+    {
+      "id": "minute-boundary",
+      "runner": "bun",
+      "outcome": "killed"
+    },
+    {
+      "id": "minute-boundary",
+      "runner": "node",
+      "outcome": "killed"
+    },
+    {
+      "id": "minute-boundary",
+      "runner": "jest",
+      "outcome": "killed"
+    },
+    {
+      "id": "tick-boundary",
+      "runner": "vitest",
+      "outcome": "killed"
+    },
+    {
+      "id": "tick-boundary",
+      "runner": "bun",
+      "outcome": "killed"
+    },
+    {
+      "id": "tick-boundary",
+      "runner": "node",
+      "outcome": "killed"
+    },
+    {
+      "id": "tick-boundary",
+      "runner": "jest",
+      "outcome": "killed"
+    }
+  ]
+}
