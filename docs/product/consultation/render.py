@@ -1,12 +1,8 @@
 """Render the three static, synthetic SleepReport consultation studies."""
 from pathlib import Path
 import math
-import reportlab
-from reportlab.lib.colors import HexColor
-from reportlab.lib.pagesizes import A4
-from reportlab.pdfbase import pdfmetrics
-from reportlab.pdfbase.ttfonts import TTFont
-from tagged import TaggedCanvas
+from fonts import encode_text, string_width
+from tagged import A4, TaggedCanvas
 from scenario import NIGHTS, TIRED
 
 root = Path(__file__).resolve().parent
@@ -17,47 +13,66 @@ indigo, lilac = '#48489B', '#EFEEFA'
 teal, mint = '#106961', '#E6F3EF'
 rust, sand = '#98432B', '#F9EEE6'
 white = '#FFFFFF'
-for family, file in [('V', 'Vera.ttf'), ('B', 'VeraBd.ttf')]:
-    pdfmetrics.registerFont(TTFont(family, str(Path(reportlab.__file__).parent / 'fonts' / file)))
+
+def rgb(color):
+    return ' '.join(f'{channel / 255:.6f}' for channel in bytes.fromhex(color[1:]))
+
+def points(*values):
+    return ' '.join(f'{value:.7g}' for value in values)
 
 def txt(x, y, value, size=10, color=navy, font='V', align='left', limit=None, role='P'):
-    width = pdfmetrics.stringWidth(value, font, size)
+    width = string_width(value, font, size)
     if limit is not None and width > limit:
         raise ValueError((value, width, limit))
     start = x - {'left': 0, 'right': width, 'center': width / 2}[align]
     assert 0 < start and start + width < W and 0 < y < H, (value, x, y)
-    c.setFillColor(HexColor(color))
-    c.setFont(font, size)
     # Readers that ignore ActualText concatenate runs inside a single tag.
     # Append the separator after alignment so the visible glyphs stay put.
     if c.marked:
         value += ' '
     with c.drawing(role):
-        c.drawString(start, H - y, value)
+        # Hex strings keep arbitrary glyph bytes separate from PDF operators.
+        glyphs = encode_text(value, font).hex()
+        c.emit(f'{rgb(color)} rg BT 1 0 0 1 {points(start, H - y)} Tm /{font} {size} Tf <{glyphs}> Tj ET')
 
 def rule(x, y, end, bottom=None, color=line, pen=.6):
-    c.setStrokeColor(HexColor(color))
-    c.setLineWidth(pen)
     with c.drawing('Artifact'):
-        c.line(x, H - y, end, H - (y if bottom is None else bottom))
+        stop = H - (y if bottom is None else bottom)
+        c.emit(f'{rgb(color)} RG {pen} w {points(x, H - y)} m {points(end, stop)} l S')
 
 def rect(x, y, width, height, fill, r=0):
-    c.setFillColor(HexColor(fill))
+    # Work in PDF coordinates, with the origin at the bottom left.
+    bottom, top, end = H - y - height, H - y, x + width
     with c.drawing('Artifact'):
-        c.roundRect(x, H - y - height, width, height, r, stroke=0, fill=1)
+        c.emit(f'{rgb(fill)} rg')
+        # Keep the same cubic path even for square corners. A rectangle
+        # operator changes edge antialiasing on the striped tables.
+        d = r * .4472
+        c.emit(f'{points(x + r, bottom)} m {points(end - r, bottom)} l')
+        c.emit(f'{points(end - d, bottom, end, bottom + d, end, bottom + r)} c')
+        c.emit(f'{points(end, top - r)} l')
+        c.emit(f'{points(end, top - d, end - d, top, end - r, top)} c')
+        c.emit(f'{points(x + r, top)} l')
+        c.emit(f'{points(x + d, top, x, top - d, x, top - r)} c')
+        c.emit(f'{points(x, bottom + r)} l')
+        c.emit(f'{points(x, bottom + d, x + d, bottom, x + r, bottom)} c h f*')
 
 def dot(x, y, r, color):
-    c.setFillColor(HexColor(color))
+    y = H - y
+    d = r * 4 * (math.sqrt(2) - 1) / 3
     with c.drawing('Artifact'):
-        c.circle(x, H-y, r, stroke=0, fill=1)
+        c.emit(f'{rgb(color)} rg {points(x + r, y)} m')
+        c.emit(f'{points(x + r, y + d, x + d, y + r, x, y + r)} c')
+        c.emit(f'{points(x - d, y + r, x - r, y + d, x - r, y)} c')
+        c.emit(f'{points(x - r, y - d, x - d, y - r, x, y - r)} c')
+        c.emit(f'{points(x + d, y - r, x + r, y - d, x + r, y)} c f*')
 
 def label(x, y, s, color=muted):
     txt(x, y, s, 9, color, 'B', role='H2')
 
-def page(title, caption, ink):
+def page(file, title, caption, ink):
+    start(file, title + ' | SleepReport • Données simulées')
     c.section()
-    c.setTitle(title + ' | SleepReport • Données simulées')
-    c.setAuthor('SleepReport')
     dot(49, 39, 11, ink)
     dot(54, 35, 9, white)
     dot(56, 38, 2, ink)
@@ -87,14 +102,13 @@ def clock(minutes):
 def mean(group, field):
     return math.floor(sum(t[field] for t in group if t)/sum(t is not None for t in group) + .5)
 
-def start(file):
+def start(file, title):
     global c
-    c = TaggedCanvas(str(root / file), pagesize=A4, invariant=1, pageCompression=1)
-    c.setCreator('SleepReport')
+    c = TaggedCanvas(root / file, title)
 
 def finish(mark, ink):
     footer(mark, ink)
-    c.showPage()
+    c.end_page()
     c.save()
 
 def check():
@@ -106,8 +120,7 @@ def check():
     assert all(0 <= start < start+asleep+awake < 720 for start,asleep,awake in filter(None,NIGHTS))
 
 def brief():
-    start('A-synthese.pdf')
-    page('Synthèse du sommeil', '14 jours avant la consultation', indigo)
+    page('A-synthese.pdf', 'Synthèse du sommeil', '14 jours avant la consultation', indigo)
     rect(left, 147, right-left, 107, lilac, 11)
     label(55, 171, 'SOMMEIL MOYEN PAR NUIT', indigo)
     txt(53, 208, hour(mean(NIGHTS,1)), 35, navy, 'B')
@@ -157,8 +170,7 @@ def brief():
     finish('A', indigo)
 
 def diary():
-    start('B-agenda.pdf')
-    page('Agenda des nuits', 'Une ligne par date de réveil', teal)
+    page('B-agenda.pdf', 'Agenda des nuits', 'Une ligne par date de réveil', teal)
     txt(left,158,'De l’endormissement au réveil',14,navy,'B', role='H2')
     txt(left,179,'La barre inclut les éveils. La colonne « Sommeil » les exclut.',10,muted)
     x0 = 112
@@ -217,8 +229,7 @@ def diary():
     finish('B', teal)
 
 def trends():
-    start('C-comparaison.pdf')
-    page('Deux semaines en regard', '6 nuits complètes par semaine', rust)
+    page('C-comparaison.pdf', 'Deux semaines en regard', '6 nuits complètes par semaine', rust)
     txt(left,167,'Le réveil moyen reste proche de 7 h.',19,navy,'B', role='H2')
     txt(left,192,'La deuxième semaine, l’endormissement est plus tardif et le temps d’éveil cumulé par nuit augmente.',10,muted,limit=520)
     for x, name, value, fill, ink in [(38,'01–07 JUIN','7 h 10',lilac,indigo),(306,'08–14 JUIN','6 h 42',sand,rust)]:
