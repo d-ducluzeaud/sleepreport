@@ -6,10 +6,16 @@ import { summarizeNight, type Observation } from "../model/night";
 import { presentNight } from "./night";
 import { Timeline } from "./timeline";
 
+const actions = { choose: jest.fn(), activate: jest.fn() };
 const hidden = { includeHiddenElements: true };
-async function layoutAxis(width: number) {
-  await fireEvent(screen.getByTestId("timeline-axis", hidden), "layout", {
-    nativeEvent: { layout: { width: width * PixelRatio.getFontScale() } },
+async function layoutPlot(width: number) {
+  await fireEvent(screen.getByTestId("timeline-plot", hidden), "layout", {
+    nativeEvent: { layout: { width } },
+  });
+}
+async function tap(locationX: number, locationY: number) {
+  await fireEvent.press(screen.getByTestId("timeline-plot"), {
+    nativeEvent: { locationX, locationY },
   });
 }
 const samples = minuit.samples.map(({ start, end, stage }) => ({
@@ -36,13 +42,13 @@ test.each([true, false])(
   "marks midnight in period 2 on both charts (compact=%s)",
   async (compact) => {
     const choose = jest.fn();
-    await render(<Timeline compact={compact} report={night} />);
+    await render(<Timeline {...actions} compact={compact} report={night} />);
     for (const detail of [false, true]) {
       if (detail)
         await screen.rerender(
-          <Timeline compact={compact} report={night} selection={{ index: 0, choose }} />,
+          <Timeline {...actions} compact={compact} report={night} selected={0} choose={choose} />,
         );
-      await layoutAxis(detail ? 248 : 345);
+      await layoutPlot((detail ? 248 : 345) * PixelRatio.getFontScale());
       expect(screen.getByText("Minuit", hidden)).toBeOnTheScreen();
       for (const tick of ["02:00", "05:00"]) {
         expect(screen.queryAllByText(tick, hidden)).toHaveLength(compact ? 0 : 1);
@@ -53,7 +59,7 @@ test.each([true, false])(
       expect(screen.getByText("23:12", hidden)).toBeOnTheScreen();
       expect(screen.getByText("07:04", hidden)).toBeOnTheScreen();
     }
-    await fireEvent.press(screen.getByTestId("segment-1", hidden));
+    await tap(24 * PixelRatio.getFontScale(), 130);
     expect(choose).toHaveBeenCalledWith(1);
   },
 );
@@ -61,20 +67,22 @@ test.each([true, false])(
 test("keeps a midnight gap selectable without a second 00:00 tick", async () => {
   const report = prepare("2026-12-12T22:00:00Z", "2026-12-13T01:00:00Z", samples.slice(0, 1));
   const choose = jest.fn();
-  await render(<Timeline compact={false} report={report} selection={{ index: 2, choose }} />);
+  await render(
+    <Timeline {...actions} compact={false} report={report} selected={2} choose={choose} />,
+  );
   expect(screen.getByText("Minuit", hidden)).toBeOnTheScreen();
-  await layoutAxis(320);
+  await layoutPlot(320 * PixelRatio.getFontScale());
   expect(screen.queryByText("00:00", hidden)).toBeNull();
   expect(screen.getByText("01:00", hidden)).toBeOnTheScreen();
   const gap = screen.getByTestId("segment-2", hidden);
   expect(gap).toContainElement(screen.getByTestId("gap-outline", hidden));
-  await fireEvent.press(gap);
+  await tap(190 * PixelRatio.getFontScale(), 130);
   expect(choose).toHaveBeenCalledWith(2);
 });
 
 test("retains the endpoint without an interior marker when a night ends at midnight", async () => {
   const report = prepare("2026-12-12T22:00:00Z", "2026-12-12T23:00:00Z");
-  await render(<Timeline compact={false} report={report} />);
+  await render(<Timeline {...actions} compact={false} report={report} />);
   expect(screen.getByText("00:00", hidden)).toBeOnTheScreen();
   expect(screen.queryByText("Minuit", hidden)).toBeNull();
   expect(screen.queryByTestId("midnight-marker", hidden)).toBeNull();
@@ -82,10 +90,10 @@ test("retains the endpoint without an interior marker when a night ends at midni
 
 test("keeps hour marks clear of the end label as the plot narrows", async () => {
   const report = prepare("2026-12-13T00:00:00Z", "2026-12-13T03:45:00Z");
-  await render(<Timeline compact={false} report={report} />);
-  await layoutAxis(360);
+  await render(<Timeline {...actions} compact={false} report={report} />);
+  await layoutPlot(360 * PixelRatio.getFontScale());
   expect(screen.getByText("04:00", hidden)).toBeOnTheScreen();
-  await layoutAxis(210);
+  await layoutPlot(210 * PixelRatio.getFontScale());
   expect(screen.getByText("03:00", hidden)).toBeOnTheScreen();
   expect(screen.queryByText("04:00", hidden)).toBeNull();
   expect(screen.getByText("04:45", hidden)).toBeOnTheScreen();
@@ -97,7 +105,7 @@ test.each([
 ] as const)(
   "anchors the caption inside a compact plot starting at %s",
   async (start, end, percent) => {
-    await render(<Timeline compact report={prepare(start, end)} />);
+    await render(<Timeline {...actions} compact report={prepare(start, end)} />);
     expect(screen.getByTestId("midnight-marker", hidden)).toHaveStyle({ left: `${percent}%` });
     expect(screen.getByText("Minuit", hidden)).toHaveStyle({
       left: `${percent}%`,
@@ -105,3 +113,43 @@ test.each([
     });
   },
 );
+
+test("uses the nearest bar on the touched lane and falls back to elapsed time outside its reach", async () => {
+  const choose = jest.fn();
+  await render(
+    <Timeline {...actions} compact={false} report={night} selected={0} choose={choose} />,
+  );
+  await layoutPlot(236);
+  for (const [x, y, expected] of [
+    [-2, 30, 0],
+    [0, 96, 0],
+    [12, 63, 1],
+    [51.75, 30, 4],
+    [59.75, 30, 4],
+    [59.75, 96, 5],
+    [68, 30, 5],
+    [236, 30, 22],
+  ] as const) {
+    await tap(x, y);
+    expect(choose).toHaveBeenLastCalledWith(expected);
+  }
+  await layoutPlot(60);
+  // Two wake periods are now within reach. Pick the nearer, not the first.
+  await tap(22, 30);
+  expect(choose).toHaveBeenLastCalledWith(9);
+});
+
+test("uses web click offsets for taps and keeps keyboard activation independent of position", async () => {
+  const choose = jest.fn();
+  const activate = jest.fn();
+  await render(<Timeline compact={false} report={night} choose={choose} activate={activate} />);
+  await layoutPlot(330);
+  const plot = screen.getByTestId("timeline-plot");
+  await fireEvent(plot, "press", { nativeEvent: { detail: 1, offsetX: 82, offsetY: 8 } });
+  expect(choose).toHaveBeenCalledWith(4);
+  expect(activate).not.toHaveBeenCalled();
+  await fireEvent(plot, "press", { nativeEvent: { detail: 0, offsetX: 0, offsetY: 0 } });
+  await fireEvent(plot, "press", { nativeEvent: { key: "Enter" } });
+  expect(activate).toHaveBeenCalledTimes(2);
+  expect(choose).toHaveBeenCalledTimes(1);
+});
