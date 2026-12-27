@@ -1,5 +1,7 @@
 import { expect, jest, test } from "@jest/globals";
 import { fireEvent, render, screen } from "@testing-library/react-native";
+import type * as React from "react";
+import type * as Renderer from "test-renderer";
 import { MonthChart, SemesterChart } from "./trend-chart";
 
 const days = [
@@ -258,4 +260,47 @@ test("stacks the semester ranges under their months and spaces out ticks when na
     right: `${(1 - 163 / 180) * 100}%`,
   });
   expect(select(/Janvier 2028/)).toHaveStyle({ flexDirection: "column" });
+});
+
+test("web skips the pointer plot and exposes the selected date in the list", async () => {
+  // Render the web host elements without changing the native renderer used above.
+  await jest.isolateModulesAsync(async () => {
+    jest.doMock("react-native", () => ({
+      ...jest.requireActual<object>("react-native-web"),
+      useWindowDimensions: () => ({ width: 390, height: 844, fontScale: 1, scale: 2 }),
+    }));
+    const { MonthChart: WebChart } = jest.requireActual<{ MonthChart: typeof MonthChart }>(
+      "./trend-chart",
+    );
+    const { createRoot } = jest.requireActual<typeof Renderer>("test-renderer");
+    const { act } = jest.requireActual<typeof React>("react");
+    const root = createRoot({ createRefValue: () => new EventTarget() });
+    const props = {
+      days,
+      selectedDate: "2026-12-03",
+      onSelectDate: jest.fn(),
+      onListChange: jest.fn(),
+    };
+    try {
+      await act(async () => root.render(<WebChart {...props} list={false} />));
+      const [plot] = root.container.queryAll((node) => node.props["data-testid"] === "month-plot");
+      expect(plot?.props["tabIndex"]).toBe(-1);
+      expect(plot?.parent?.props["aria-hidden"]).toBe(true);
+
+      await act(async () => root.render(<WebChart {...props} list />));
+      const pressed = (label: string): unknown =>
+        root.container.queryAll(
+          (node) => node.type === "button" && node.props["aria-label"] === label,
+        )[0]?.props["aria-pressed"];
+      expect(pressed("3 décembre 2026, Nuit incomplète")).toBe(true);
+      expect(pressed("4 décembre 2026, 0 minute")).toBe(false);
+
+      await act(async () => root.render(<WebChart {...props} list selectedDate="2026-12-04" />));
+      expect(pressed("3 décembre 2026, Nuit incomplète")).toBe(false);
+      expect(pressed("4 décembre 2026, 0 minute")).toBe(true);
+    } finally {
+      jest.dontMock("react-native");
+      await act(async () => root.unmount());
+    }
+  });
 });
