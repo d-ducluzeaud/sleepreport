@@ -1,3 +1,4 @@
+import { duration } from "./night";
 import { useState } from "react";
 import { Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 
@@ -10,6 +11,7 @@ type Day = {
 type Props = {
   days: readonly Day[];
   selectedDate: string;
+  renderDay?: (row?: { date: string; button: React.ReactElement }) => React.ReactElement;
   onSelectDate: (date: string) => void;
   list: boolean;
   onListChange: (list: boolean) => void;
@@ -44,12 +46,7 @@ function describe(day: Day) {
     const text = status === "incomplete" ? "Nuit incomplète" : labels[status];
     return { text, spoken: text };
   }
-  const h = Math.floor(minutes / 60);
-  const m = minutes % 60;
-  const text = h ? `${h} h ${String(m).padStart(2, "0")}` : `${m} min`;
-  const hours = h === 1 ? "1 heure" : `${h} heures`;
-  const mins = `${m} ${m > 1 ? "minutes" : "minute"}`;
-  const spoken = !h ? mins : !m ? hours : `${hours} ${mins}`;
+  const { text, spoken } = duration(minutes * 60_000);
   return { text, spoken: spoken + " de sommeil enregistré" };
 }
 
@@ -64,6 +61,7 @@ function Mode({ list, onListChange }: Pick<Props, "list" | "onListChange">) {
             key={label}
             accessibilityRole="button"
             accessibilityState={{ selected }}
+            aria-pressed={selected}
             onPress={() => onListChange(isList)}
             style={({ pressed }) => [
               styles.target,
@@ -134,7 +132,14 @@ function Grid({ days, buttons }: { days: readonly Day[]; buttons: React.ReactEle
   );
 }
 
-export function NightCalendar({ days, selectedDate, onSelectDate, list, onListChange }: Props) {
+export function NightCalendar({
+  days,
+  selectedDate,
+  onSelectDate,
+  list,
+  onListChange,
+  renderDay,
+}: Props) {
   const { width, fontScale } = useWindowDimensions();
   const [available, setAvailable] = useState(width - 40);
   const canShowGrid = available >= target * 7 && fontScale <= 1.2;
@@ -146,11 +151,12 @@ export function NightCalendar({ days, selectedDate, onSelectDate, list, onListCh
     const value = describe(day);
     const number = morning.getUTCDate();
     const name = showList ? weekday.format(morning) : "";
-    return (
+    const button = (
       <Pressable
         key={day.date}
         accessibilityRole="button"
         accessibilityState={{ selected }}
+        aria-pressed={selected}
         accessibilityLabel={`${date}, ${value.spoken}`}
         onPress={() => onSelectDate(day.date)}
         style={({ pressed }) => [
@@ -171,17 +177,21 @@ export function NightCalendar({ days, selectedDate, onSelectDate, list, onListCh
         )}
       </Pressable>
     );
+    return showList && renderDay ? renderDay({ date: day.date, button }) : button;
   });
 
   return (
-    <View
-      testID="night-calendar"
-      onLayout={({ nativeEvent }) => setAvailable(nativeEvent.layout.width)}
-      style={{ gap: 12 }}
-    >
-      {canShowGrid && <Mode list={list} onListChange={onListChange} />}
-      {showList ? <View>{buttons}</View> : <Grid days={days} buttons={buttons} />}
-    </View>
+    <>
+      <View
+        testID="night-calendar"
+        onLayout={({ nativeEvent }) => setAvailable(nativeEvent.layout.width)}
+        style={{ gap: 12 }}
+      >
+        {canShowGrid && <Mode list={list} onListChange={onListChange} />}
+        {showList ? <View>{buttons}</View> : <Grid days={days} buttons={buttons} />}
+      </View>
+      {!showList && renderDay?.()}
+    </>
   );
 }
 
