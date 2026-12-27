@@ -212,6 +212,7 @@ test("keeps repository-control files protected while allowing ordinary feature c
     "src/calculations/scoring.ts",
     "src/android/Package.kt",
     "fixtures/medical/synthetic-demo.json",
+    "docs/adr/0006-merge.md",
     "Podfile",
     "Podfile.lock",
     "Package.resolved",
