@@ -118,8 +118,19 @@ function indexNights(entries: readonly Entry[]) {
  * One point per Paris civil date. All durations are elapsed milliseconds.
  */
 export function summarizeTrends(period: Period, entries: readonly Entry[]) {
-  const { start, end } = dateRange(period);
+  return summarizeRange(dateRange(period), indexNights(entries));
+}
+
+/** Validate one load once and reuse its private index across periods. */
+export function createTrendSummarizer(entries: readonly Entry[]) {
   const nights = indexNights(entries);
+  return (period: Period) => summarizeRange(dateRange(period), nights);
+}
+
+function summarizeRange(
+  { start, end }: ReturnType<typeof dateRange>,
+  nights: ReadonlyMap<string, Night>,
+) {
   const stageMs = { core: 0, deep: 0, rem: 0, awake: 0 };
   let asleepMs = 0;
   let completeNights = 0;

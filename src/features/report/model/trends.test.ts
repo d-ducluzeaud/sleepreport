@@ -1,6 +1,6 @@
 import { expect, test } from "@jest/globals";
 import { summarizeNight } from "./night";
-import { summarizeTrends } from "./trends";
+import { createTrendSummarizer, summarizeTrends } from "./trends";
 
 const hour = 3_600_000;
 
@@ -75,6 +75,16 @@ test.each([
   { kind: "custom", start: "2024-01-01", end: "2025-01-01" },
 ] as const)("rejects an invalid or unbounded period %p", (period) => {
   expect(() => summarizeTrends(period, [])).toThrow(RangeError);
+});
+
+test("a single query checks its period first, while a reusable index validates all nights up front", () => {
+  const night = recorded("2026-04-01T21:00Z", "2026-04-02T06:00Z", "core");
+  const invalid = { kind: "week", anchor: "2026-04-31" } as const;
+  expect(() => summarizeTrends(invalid, [night, night])).toThrow("Invalid calendar day");
+  expect(() => createTrendSummarizer([night, night])).toThrow("overlapping observation window");
+  const summarize = createTrendSummarizer([night]);
+  expect(() => summarize(invalid)).toThrow("Invalid calendar day");
+  expect(summarize({ kind: "week", anchor: "2026-04-02" }).completeNights).toBe(1);
 });
 
 test("rejects duplicated days, overlapping windows and invalid windows", () => {
