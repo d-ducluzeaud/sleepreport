@@ -20,9 +20,11 @@ On failure, inspect the failing step and reproduce on the same SHA with `npm ci 
 
 ### Dependabot
 
-With owner authorization, check **Settings → Advanced Security**. Confirm the dependency graph is active, enable **Dependabot alerts** for notifications and separately enable **Dependabot security updates** for fix PRs. Keep **Grouped security updates** disabled. Check the effective settings and [security update configuration](https://docs.github.com/en/code-security/how-tos/secure-your-supply-chain/secure-your-dependencies/configure-security-updates) even if weekly PRs are arriving.
+With owner authorization, check **Settings → Advanced Security**. Confirm the dependency graph is active, enable **Dependabot alerts** for notifications and separately enable **Dependabot security updates** for fix PRs. Keep **Grouped security updates** disabled. Check the effective settings and [security update configuration](https://docs.github.com/en/code-security/how-tos/secure-your-supply-chain/secure-your-dependencies/configure-security-updates) even if version update PRs are arriving.
 
-Once [dependabot.yml](../.github/dependabot.yml) reaches `main`, check the Dependabot update logs for both weekly jobs. Allow up to three open npm version PRs and two for Actions. The two npm patch groups serve different purposes.
+Once [dependabot.yml](../.github/dependabot.yml) reaches `main`, check the Dependabot update logs. Confirm that npm scans both `/package.json` and `/benchmarks/test-runners/package.json` and that the GitHub Actions job scans `/.github/workflows/`. Both jobs run [Monday through Friday](https://docs.github.com/en/code-security/reference/supply-chain-security/dependabot-options-reference#interval). The limits are five open version PRs for npm and two for GitHub Actions.
+
+The two npm patch groups serve different purposes.
 
 - `expo-sdk` groups eligible patches for `expo`, `expo-*`, `@expo/*` and `jest-expo` across runtime and development dependencies. Review `expo-doctor` separately as tooling. Coordinate Expo minor and major releases and all React, React DOM and React Native updates manually against the supported SDK.
 - `development-tools` groups patches for dependency-cruiser, Knip, Oxfmt and Oxlint. Review major upgrades to TypeScript, Node and React types, and React testing tools separately. Their minor and patch releases remain eligible for individual PRs.
