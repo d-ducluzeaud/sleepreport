@@ -45,7 +45,7 @@ L’essai iOS 27.3 utilise le paquet JavaScript exporté dans une application de
 
 ## Reprendre le relevé dans un tableur
 
-Sur le Web, choisir la période puis les constantes à inclure. Ouvrir « Voir l’aperçu » et relire le contenu avant de choisir « Télécharger le CSV ». Le navigateur peut conserver une copie du fichier `Minuit.csv`. Sur l’application native, le partage reste au format texte.
+Sur le Web, choisir la période puis les constantes à inclure. Ouvrir « Voir l’aperçu » et relire le contenu avant de choisir « Télécharger le CSV ». Le navigateur peut conserver une copie du fichier `Minuit.csv`. Sur iPhone, le texte reste disponible avec ou sans le module PDF.
 
 Dans le tableur, choisir UTF-8, le séparateur point-virgule et la langue française pour les décimales. Importer les dates et les horaires comme du texte. Filtrer la colonne **Type** avant de faire des calculs pour éviter de compter à la fois la synthèse et ses détails.
 
@@ -62,3 +62,19 @@ Les dates sont celles du réveil à Paris, bornes incluses. Une case vide indiqu
 Les moyennes mensuelles et la moyenne de la période sont arrondies à la minute la plus proche. Une moyenne de 20 secondes donne donc 0 min. Les moyennes mensuelles ne permettent pas de reconstituer les nuits individuelles ni de recalculer la moyenne exacte de la période.
 
 Les captures proviennent de Chrome avec données simulées, sur 390 px au clavier et 320 px avec texte standard ou forcé à 24 px. L’import dans un tableur ne démontre pas la compatibilité avec un logiciel médical.
+
+## Partager un PDF sur iPhone
+
+Dans une version iOS compilée avec le module PDF, choisir la période puis les constantes. Toucher **Voir l’aperçu**. Relire le contenu et, si nécessaire, revenir à **Modifier la sélection** avant de toucher **Partager le PDF**. Vérifier la destination dans le menu iOS. Un service choisi peut conserver une copie même si le rapport change ensuite. Fermer le menu sans envoi pour cet essai.
+
+| Rôle simulé                        | Consigne                                                                              | Résultat attendu                                                                                                                                                                     |
+| ---------------------------------- | ------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Patient débutant                   | Préparez sept jours sans cocher de case.                                              | Une seule page avec les sept horaires d’endormissement et de réveil. Aucune constante.                                                                                               |
+| Patiente autonome                  | Sur 30 jours, retirez la saturation après avoir sélectionné le cœur et la saturation. | Deux lignes mensuelles partielles. Seul le cœur reste en page 2. Le tiret du 9 décembre ne signifie pas zéro.                                                                        |
+| Patient utilisant du texte agrandi | Fermez le menu PDF puis ouvrez le partage texte.                                      | L’avertissement et les deux boutons sont lisibles. Après chaque fermeture, le choix reste modifiable.                                                                                |
+| Généraliste                        | Retrouvez en première page le nombre de nuits retenues sur six mois.                  | 172 sur 184, avec 12 exclusions, sans déduire un diagnostic.                                                                                                                         |
+| Médecin du sommeil                 | Comparez le sommeil annuel aux cinq constantes.                                       | 341 nuits complètes sur 365 en page 1. Seuls les réveils du 7 au 13 décembre 2026 figurent dans les tableaux de constantes. La température est un écart, la variabilité est le SDNN. |
+
+[Actions sur petit écran](minuit-ios/consultation/pdf.png) · [Texte agrandi](minuit-ios/consultation/pdf-agrandi.png) · [Mise en page annuelle](minuit-ios/consultation/pdf-annee.png) · [Page des constantes](minuit-ios/consultation/pdf-constantes.png)
+
+Les tests utilisent des données fictives. Vérifier séparément la lecture VoiceOver et le comportement des destinataires sur appareil avant tout usage réel. [Périmètre et tests PDFKit](../security/consultation-export.md).

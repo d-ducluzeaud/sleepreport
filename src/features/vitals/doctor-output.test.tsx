@@ -50,6 +50,7 @@ test("sharing requires a press and sends only the preview, including gaps and si
   const report = makeConsultation(week, new Set(["wristDeltaC"]));
   await render(<DoctorOutput report={report} />);
   expect(share).not.toHaveBeenCalled();
+  expect(screen.queryByRole("button", { name: /PDF/ })).toBeNull();
   await fireEvent.press(screen.getByRole("button", { name: "Partager le texte" }));
   expect(share).toHaveBeenCalledTimes(1);
   expect(share).toHaveBeenCalledWith({ message: reportText(report) });

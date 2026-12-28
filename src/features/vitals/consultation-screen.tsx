@@ -51,7 +51,7 @@ function Field({
 }) {
   return (
     <View
-      style={stacked ? styles.stackedField : styles.row}
+      style={[stacked ? styles.stackedField : styles.row, Platform.OS === "ios" && styles.iosField]}
       accessible
       accessibilityLabel={`${label}, ${spoken}`}
     >
