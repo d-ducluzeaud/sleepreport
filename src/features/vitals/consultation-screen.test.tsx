@@ -98,15 +98,32 @@ test.each([
       .mocked(useWindowDimensions)
       .mockReturnValue({ width: 375, height: 667, fontScale, scale: 2 });
     await show();
-    await toggle(heart);
+    for (const choice of screen.getAllByRole("checkbox")) await fireEvent.press(choice);
     await preview();
     const fields = await screen.findAllByLabelText(
-      /^(Sommeil enregistré|Éveil cumulé|Endormissement|Réveil|Fréquence cardiaque), /,
+      /^(Sommeil enregistré|Éveil cumulé|Endormissement|Réveil|Fréquence cardiaque|Fréquence respiratoire|Saturation en oxygène|Température au poignet \(écart\)|Variabilité de la fréquence cardiaque), /,
     );
-    expect(fields).toHaveLength(35);
-    for (const field of fields) expect(field).toHaveStyle({ flexDirection });
+    expect(fields).toHaveLength(7 * 9);
+    for (const field of fields) {
+      expect(field).toHaveStyle({ flexDirection, minHeight: 44 });
+      expect(field).toHaveProp("accessible", true);
+      expect(field).not.toHaveProp("onPress");
+    }
   },
 );
+
+test("keeps the compact web preview layout", async () => {
+  const os = jest.replaceProperty(Platform, "OS", "web");
+  try {
+    await show();
+    await toggle(heart);
+    await preview();
+    const field = await screen.findByLabelText("Fréquence cardiaque, 58 battements par minute");
+    expect(field).not.toHaveStyle({ minHeight: 44 });
+  } finally {
+    os.restore();
+  }
+});
 
 test("edits a selection without retaining dropped measurements and clears it on exit", async () => {
   const home = jest.fn<() => void>();

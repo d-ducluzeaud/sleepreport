@@ -33,6 +33,7 @@ export const styles = StyleSheet.create({
   activeText: { color: midnight, fontWeight: "800" },
   paragraph: { fontSize: 16, lineHeight: 24, color: ink },
   month: { paddingVertical: 12, paddingHorizontal: 4, gap: 6 },
+  iosField: { minHeight: 44 },
   stackedField: { flexDirection: "column", gap: 4 },
   badge: {
     maxWidth: "100%",
