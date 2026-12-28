@@ -9,12 +9,57 @@ func expect(_ condition: Bool, _ message: String) {
   }
 }
 
-func check(_ input: Data, pages: Int) throws -> String {
+func checkFrenchText(_ pdf: CGPDFDocument, sleepRows: Int) throws {
+  var tree, document: CGPDFDictionaryRef?
+  guard let catalog = pdf.catalog, CGPDFDictionaryGetDictionary(catalog, "StructTreeRoot", &tree), let tree,
+        CGPDFDictionaryGetDictionary(tree, "K", &document), let document else {
+    throw CocoaError(.fileReadCorruptFile)
+  }
+
+  var counts = Array(repeating: [String: Int](), count: pdf.numberOfPages)
+  func visit(_ tag: CGPDFDictionaryRef) throws {
+    var children: CGPDFArrayRef?
+    if CGPDFDictionaryGetArray(tag, "K", &children), let children {
+      for index in 0..<CGPDFArrayGetCount(children) {
+        var child: CGPDFDictionaryRef?
+        guard CGPDFArrayGetDictionary(children, index, &child), let child else {
+          throw CocoaError(.fileReadCorruptFile)
+        }
+        try visit(child)
+      }
+      return
+    }
+
+    var page: CGPDFDictionaryRef?
+    var role: UnsafePointer<CChar>?
+    guard CGPDFDictionaryGetDictionary(tag, "Pg", &page), let page,
+          let index = counts.indices.first(where: { pdf.page(at: $0 + 1)?.dictionary == page }),
+          CGPDFDictionaryGetName(tag, "S", &role), let role else {
+      throw CocoaError(.fileReadCorruptFile)
+    }
+    let name = String(cString: role)
+    var language: CGPDFStringRef?
+    expect(CGPDFDictionaryGetString(tag, "Lang", &language)
+           && language.flatMap(CGPDFStringCopyTextString) as String? == "fr-FR",
+           "Expected fr-FR on \(name) on page \(index + 1)")
+    counts[index][name, default: 0] += 1
+  }
+  try visit(document)
+  expect(counts[0] == ["P": 6, "H1": 1, "H2": 2, "TH": 4, "TD": 4 * sleepRows],
+         "Missing French sleep text")
+  if pdf.numberOfPages == 2 {
+    expect(counts[1] == ["P": 9, "H1": 1, "H2": 2, "TH": 7, "TD": 7],
+           "Missing French measurement text")
+  }
+}
+
+func check(_ input: Data, pages: Int, sleepRows: Int = 7) throws -> String {
   let data = try ConsultationDocument.render(input)
-  guard let pdf = PDFDocument(data: data), let text = pdf.string else {
+  guard let pdf = PDFDocument(data: data), let text = pdf.string, let document = pdf.documentRef else {
     throw CocoaError(.fileReadCorruptFile)
   }
   expect(pdf.pageCount == pages, "Unexpected page count")
+  try checkFrenchText(document, sleepRows: sleepRows)
   for index in 0..<pages {
     let page = pdf.page(at: index)!
     expect(page.bounds(for: .mediaBox).size == CGSize(width: 595, height: 842), "Expected A4")
@@ -63,7 +108,7 @@ annual["nights"] = []
 annual["months"] = (1...12).map { month in
   ["label": "Mois \(month)", "coverage": "0/30", "sleep": "Non disponible", "awake": "Non disponible"]
 }
-let annualText = try check(json(annual), pages: 2)
+let annualText = try check(json(annual), pages: 2, sleepRows: 12)
 expect(annualText.contains("Mois 12") && annualText.contains("Non disponible")
        && !annualText.contains("23:12"), "Missing final month or unexpected weekly detail")
 var truncated = temperature

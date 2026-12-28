@@ -92,7 +92,8 @@ private final class Page {
       fits = false
       return
     }
-    CGPDFContextBeginTag(context.cgContext, tag, [:] as CFDictionary)
+    let properties = [CGPDFTagProperty.languageText.rawValue: "fr-FR" as CFString] as CFDictionary
+    CGPDFContextBeginTag(context.cgContext, tag, properties)
     string.draw(with: rect, options: options, attributes: attrs, context: nil)
     CGPDFContextEndTag(context.cgContext)
   }
