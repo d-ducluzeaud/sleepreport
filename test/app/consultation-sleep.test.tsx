@@ -6,7 +6,7 @@ test("the consultation reads only the seven displayed Paris nights and includes 
   const sources = new Map(minuitYear());
   const outside = jest.fn(async () => []);
   sources.set("2026-12-06", { ...sources.get("2026-12-06")!, read: outside });
-  const rows = await readConsultationSleep(() => sources);
+  const { nights: rows } = (await readConsultationSleep(() => sources))!;
   expect(outside).not.toHaveBeenCalled();
   expect(rows.map(({ date, sleep, awake }) => [date, sleep, awake])).toEqual([
     ["2026-12-07", "7 h 12", "13 min"],
@@ -44,4 +44,42 @@ test("never print empty or partial sleep as zero hours", async () => {
     },
   });
   await expect(readConsultationSleep(() => sources)).rejects.toThrow();
+});
+
+test("long reports aggregate only complete nights, clipping the first and last month", async () => {
+  const sources = new Map(minuitYear());
+  const outside = jest.fn(async () => []);
+  for (const date of ["2026-11-13", "2026-12-14"])
+    sources.set(date, { ...sources.get(date)!, read: outside });
+  const data = await readConsultationSleep(() => sources, "30 jours");
+  expect(outside).not.toHaveBeenCalled();
+  expect(data).toMatchObject({
+    complete: 28,
+    total: 30,
+    sleep: "7 h 31",
+    awake: "20 min",
+    nights: [],
+    months: [
+      { label: "14–30 novembre", complete: 16, total: 17, sleep: "7 h 33", awake: "20 min" },
+      { label: "1–13 décembre", complete: 12, total: 13, sleep: "7 h 29", awake: "20 min" },
+    ],
+  });
+});
+
+test("validates the last source and overlaps before any read in a long report", async () => {
+  for (const kind of ["mismatch", "overlap"]) {
+    const sources = new Map(minuitYear());
+    const read = jest.fn(async () => []);
+    sources.set("2026-01-01", { ...sources.get("2026-01-01")!, read });
+    const last = sources.get("2026-12-31")!;
+    const prior = sources.get("2026-12-30")!;
+    sources.set(
+      "2026-12-31",
+      kind === "mismatch"
+        ? prior
+        : { ...last, window: { ...last.window, startMs: prior.window.endMs - 1 } },
+    );
+    await expect(readConsultationSleep(() => sources, "12 mois")).rejects.toThrow();
+    expect(read).not.toHaveBeenCalled();
+  }
 });

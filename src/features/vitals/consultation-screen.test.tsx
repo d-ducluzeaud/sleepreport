@@ -3,7 +3,7 @@ import { act, fireEvent, render, screen } from "@testing-library/react-native";
 import { AccessibilityInfo, Platform, useWindowDimensions } from "react-native";
 import { SafeAreaInsetsContext } from "react-native-safe-area-context";
 import { ConsultationScreen } from "./consultation-screen";
-import type { SleepRow } from "./model/consultation";
+import type { ConsultationSleep } from "@/domain/consultation";
 
 jest.mock("react-native", () => {
   const mock = { useWindowDimensions: jest.fn<typeof useWindowDimensions>() };
@@ -24,9 +24,18 @@ const nights = [7, 8, 9, 10, 11, 12, 13].map((day) => ({
   sleep: "7 h 28",
   awake: "24 min",
 }));
+const week = {
+  period: "7 jours",
+  complete: 7,
+  total: 7,
+  sleep: "7 h 28",
+  awake: "24 min",
+  nights: nights,
+  months: [],
+} as const;
 
 function consultation(
-  readSleep: () => Promise<readonly SleepRow[]> = async () => nights,
+  readSleep: () => Promise<ConsultationSleep | null> = async () => week,
   onHome = jest.fn<() => void>(),
 ) {
   return (
@@ -142,14 +151,14 @@ test("covers the other measurements with signed differences, zero and gaps", asy
 });
 
 test("cancelling while reading cannot bring back an old selection", async () => {
-  let resolve!: (value: readonly SleepRow[]) => void;
-  const pending = new Promise<readonly SleepRow[]>((done) => {
+  let resolve!: (value: ConsultationSleep | null) => void;
+  const pending = new Promise<ConsultationSleep | null>((done) => {
     resolve = done;
   });
   const read = jest
-    .fn<() => Promise<readonly SleepRow[]>>()
+    .fn<() => Promise<ConsultationSleep | null>>()
     .mockReturnValueOnce(pending)
-    .mockResolvedValue(nights);
+    .mockResolvedValue(week);
   await show(read);
   await toggle(heart);
   await preview();
@@ -158,7 +167,7 @@ test("cancelling while reading cannot bring back an old selection", async () => 
   await preview();
   expect(await screen.findByText("Sommeil seul")).toBeVisible();
   await act(async () => {
-    resolve(nights);
+    resolve(week);
     await pending;
   });
   expect(screen.queryByText("58 bpm")).toBeNull();
@@ -166,11 +175,11 @@ test("cancelling while reading cannot bring back an old selection", async () => 
 
 test("withholds the report on read failure and incomplete weeks, then retries", async () => {
   const read = jest
-    .fn<() => Promise<readonly SleepRow[]>>()
+    .fn<() => Promise<ConsultationSleep | null>>()
     .mockRejectedValueOnce(new Error("synthetic issue"))
-    .mockResolvedValueOnce([])
-    .mockResolvedValueOnce(nights.slice(1))
-    .mockResolvedValue(nights);
+    .mockResolvedValueOnce(null)
+    .mockResolvedValueOnce({ ...week, nights: nights.slice(1) })
+    .mockResolvedValue(week);
   await show(read);
   await toggle(heart);
   await preview();
@@ -232,14 +241,14 @@ test("removes the previous numbers and sharing action when the source changes", 
   expect(await screen.findByText("58 bpm")).toBeVisible();
   expect(share()).toBeVisible();
   let reject!: (reason: Error) => void;
-  const pending = new Promise<readonly SleepRow[]>((_, fail) => {
+  const pending = new Promise<ConsultationSleep | null>((_, fail) => {
     reject = fail;
   });
   await rerender(consultation(() => pending));
   expect(screen.getByText("Préparation du rapport…")).toBeVisible();
   expect(screen.queryByText("58 bpm")).toBeNull();
   expect(share()).toBeNull();
-  await rerender(consultation(async () => nights));
+  await rerender(consultation(async () => week));
   expect(await screen.findByText("58 bpm")).toBeVisible();
   await act(async () => {
     reject(new Error("superseded"));
@@ -247,4 +256,18 @@ test("removes the previous numbers and sharing action when the source changes", 
   });
   expect(share()).toBeVisible();
   expect(screen.queryByText("Rapport indisponible.")).toBeNull();
+});
+
+test("switching periods cannot display or share a stale weekly response", async () => {
+  const read = jest.fn<() => Promise<ConsultationSleep | null>>().mockResolvedValue(week);
+  await show(read);
+  await press("12 mois");
+  await preview();
+  expect(await screen.findByText("Rapport indisponible.")).toBeVisible();
+  expect(screen.queryByRole("button", { name: "Partager le texte" })).toBeNull();
+  expect(screen.queryByText("7 h 28")).toBeNull();
+  await press("Modifier la sélection");
+  await press("7 jours");
+  await preview();
+  expect(await screen.findByText("13 déc. 07:04")).toBeVisible();
 });

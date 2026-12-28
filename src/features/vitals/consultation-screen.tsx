@@ -9,21 +9,34 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { readingLabel, readingNote } from "./report-text";
+import {
+  consultationPeriod,
+  periods,
+  type Period,
+  type ConsultationSleep,
+} from "@/domain/consultation";
+import {
+  averagesTitle,
+  doctorSummary,
+  readingLabel,
+  readingNote,
+  readingPeriod,
+} from "./report-text";
 import { styles } from "./consultation-styles";
 import { OutputButton } from "./output-button";
 import { DoctorOutput, PrintPrivacy } from "./doctor-output";
 import {
   choices,
-  disclaimer,
+  days,
   makeConsultation,
-  period,
   type Consultation,
   type Metric,
-  type SleepRow,
 } from "./model/consultation";
 
-type Props = { readSleep: () => Promise<readonly SleepRow[]>; onHome: () => void };
+type Props = {
+  readSleep: (period: Period) => Promise<ConsultationSleep | null>;
+  onHome: () => void;
+};
 
 function Field({
   label,
@@ -68,8 +81,43 @@ function Preview({ report }: { report: Consultation }) {
   return (
     <>
       <Summary count={report.series.length} />
-      <Text style={styles.note}>{disclaimer}</Text>
-      {report.series.length > 0 && <Text style={styles.note}>{readingNote}</Text>}
+      <View style={styles.panel}>
+        <Text accessibilityRole="header" style={styles.heading}>
+          Résumé pour la consultation
+        </Text>
+        <Text selectable style={styles.paragraph}>
+          {doctorSummary(report)}
+        </Text>
+      </View>
+      {report.months.length > 0 && (
+        <View style={styles.group}>
+          <Text accessibilityRole="header" style={styles.heading}>
+            {averagesTitle}
+          </Text>
+          <View style={styles.choices}>
+            {report.months.map((month, index) => (
+              <View key={month.label} style={[styles.month, index > 0 && styles.separator]}>
+                <View style={styles.row}>
+                  <Text style={styles.label}>{month.label}</Text>
+                  <Text style={styles.note}>
+                    {month.complete}/{month.total} nuits complètes
+                  </Text>
+                </View>
+                <Field stacked={stacked} label="Sommeil" value={month.sleep} />
+                <Field stacked={stacked} label="Éveil cumulé" value={month.awake} />
+              </View>
+            ))}
+          </View>
+        </View>
+      )}
+      {report.series.length > 0 && (
+        <View style={styles.group}>
+          <Text accessibilityRole="header" style={styles.heading}>
+            {readingPeriod}
+          </Text>
+          <Text style={styles.note}>{readingNote}</Text>
+        </View>
+      )}
       {report.series.map(({ id, title, color, unit, count }) => (
         <View style={styles.group} key={id}>
           <Text accessibilityRole="header" style={[styles.heading, { color }]}>
@@ -77,47 +125,60 @@ function Preview({ report }: { report: Consultation }) {
           </Text>
           <Text style={styles.note}>{unit}</Text>
           <Text style={styles.value}>
-            {count} nuits sur {report.nights.length}
+            {count} nuits sur {days.length}
           </Text>
         </View>
       ))}
-      {report.nights.map((night, index) => (
-        <View key={night.date} style={styles.panel}>
-          <Text style={styles.heading} accessibilityRole="header">
-            Réveil du {Number(night.date.slice(-2))} décembre
-          </Text>
-          <Field stacked={stacked} label="Sommeil enregistré" value={night.sleep} />
-          <Field stacked={stacked} label="Éveil cumulé" value={night.awake} />
-          <Field stacked={stacked} label="Endormissement" value={night.onset} />
-          <Field stacked={stacked} label="Réveil" value={night.wake} />
-          {report.series.map(({ id, title, values, spoken, short }) => {
-            const reading = values[index];
-            return (
-              <Field
-                key={id}
-                stacked={stacked}
-                label={readingLabel(id, title)}
-                spoken={spoken[index]}
-                value={reading === "—" ? "Aucune mesure" : `${reading} ${short}`}
-              />
-            );
-          })}
-        </View>
-      ))}
+      {days.map((day, index) => {
+        const night = report.nights[index];
+        if (!night && !report.series.length) return null;
+        return (
+          <View key={day} style={styles.panel}>
+            <Text style={styles.heading} accessibilityRole="header">
+              Réveil du {day} décembre
+            </Text>
+            {night && (
+              <>
+                <Field stacked={stacked} label="Sommeil enregistré" value={night.sleep} />
+                <Field stacked={stacked} label="Éveil cumulé" value={night.awake} />
+                <Field stacked={stacked} label="Endormissement" value={night.onset} />
+                <Field stacked={stacked} label="Réveil" value={night.wake} />
+              </>
+            )}
+            {report.series.map(({ id, title, values, spoken, short }) => {
+              const reading = values[index];
+              return (
+                <Field
+                  key={id}
+                  stacked={stacked}
+                  label={readingLabel(id, title)}
+                  spoken={spoken[index]}
+                  value={reading === "—" ? "Aucune mesure" : `${reading} ${short}`}
+                />
+              );
+            })}
+          </View>
+        );
+      })}
       <DoctorOutput report={report} />
     </>
   );
 }
 
 function LoadPreview({
+  period,
   readSleep,
   selected,
 }: {
+  period: Period;
   readSleep: Props["readSleep"];
   selected: ReadonlySet<Metric>;
 }) {
   const [attempt, retry] = useState(0);
-  const request = useMemo(() => ({ readSleep, selected, attempt }), [readSleep, selected, attempt]);
+  const request = useMemo(
+    () => ({ readSleep, period, selected, attempt }),
+    [readSleep, period, selected, attempt],
+  );
   const [result, setResult] = useState<{
     request: typeof request;
     report: Consultation | "empty" | "error";
@@ -125,11 +186,12 @@ function LoadPreview({
   useEffect(() => {
     let active = true;
     async function load() {
-      const nights = await request.readSleep();
+      const data = await request.readSleep(request.period);
+      if (data && data.period !== request.period) throw new Error("Unexpected consultation period");
       if (active)
         setResult({
           request,
-          report: nights.length === 0 ? "empty" : makeConsultation(nights, request.selected),
+          report: data ? makeConsultation(data, request.selected) : "empty",
         });
     }
     load().catch(() => {
@@ -159,6 +221,7 @@ function LoadPreview({
 
 export function ConsultationScreen({ readSleep, onHome }: Props) {
   const { top, left, right, bottom } = useSafeAreaInsets();
+  const [period, setPeriod] = useState<Period>("7 jours");
   const [review, setReview] = useState(false);
   const [selected, setSelected] = useState<ReadonlySet<Metric>>(new Set());
   function toggle(id: Metric) {
@@ -171,6 +234,7 @@ export function ConsultationScreen({ readSleep, onHome }: Props) {
   const reset = useCallback(() => {
     focusPending.current = false;
     setReview(false);
+    setPeriod("7 jours");
     setSelected(new Set());
   }, []);
   useEffect(() => {
@@ -237,7 +301,33 @@ export function ConsultationScreen({ readSleep, onHome }: Props) {
           >
             <Text style={styles.title}>{review ? "Aperçu du rapport" : "Rapport médecin"}</Text>
           </View>
-          <Text style={styles.label}>{period}</Text>
+          {!review && (
+            <View style={styles.periods}>
+              {periods.map(({ label }) => {
+                const active = label === period;
+                return (
+                  <Pressable
+                    key={label}
+                    accessibilityRole="button"
+                    accessibilityLabel={label}
+                    accessibilityState={{ selected: active }}
+                    aria-pressed={active}
+                    onPress={() => setPeriod(label)}
+                    style={({ pressed }) => [
+                      styles.period,
+                      active && styles.activePeriod,
+                      pressed && styles.pressed,
+                    ]}
+                  >
+                    <Text style={[styles.periodText, active && styles.activeText]}>{label}</Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          )}
+          <Text accessibilityLiveRegion="polite" style={styles.label}>
+            {consultationPeriod(period).dates}
+          </Text>
           <Text style={styles.note}>Dates de réveil · Heure de Paris</Text>
         </View>
         {review ? (
@@ -249,25 +339,30 @@ export function ConsultationScreen({ readSleep, onHome }: Props) {
             >
               <Text style={styles.linkText}>Modifier la sélection</Text>
             </Pressable>
-            <LoadPreview readSleep={readSleep} selected={selected} />
+            <LoadPreview period={period} readSleep={readSleep} selected={selected} />
           </>
         ) : (
           <>
             <View style={styles.panel}>
               <View style={styles.row}>
                 <Text accessibilityRole="header" style={styles.heading}>
-                  Sommeil inclus · 7 nuits
+                  {period === "7 jours" ? "Sommeil inclus · 7 nuits" : "Sommeil par mois"}
                 </Text>
                 <View accessible={false} style={styles.moon} />
               </View>
               <Text style={styles.note}>
-                Pour chaque nuit, le rapport indique les heures d’endormissement et de réveil, la
-                durée de sommeil et l’éveil cumulé. Le journal est exclu.
+                {period === "7 jours"
+                  ? "Résumé et détail de chaque nuit avec endormissement, réveil, sommeil et éveil cumulé."
+                  : "Les moyennes de sommeil et d’éveil cumulé tiennent compte des nuits complètes uniquement."}{" "}
+                Le journal est exclu.
               </Text>
             </View>
             <View style={styles.group}>
               <Text accessibilityRole="header" style={styles.heading}>
                 Constantes facultatives
+              </Text>
+              <Text style={styles.note}>
+                Du 7 au 13 décembre 2026 uniquement · 6 nuits sur 7 par mesure
               </Text>
               <View style={styles.choices}>
                 {choices.map(({ id, title, color }, index) => {

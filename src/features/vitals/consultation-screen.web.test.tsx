@@ -13,7 +13,7 @@ test("the visible consultation controls inherit French on the web", async () => 
   const root = createRoot({ createRefValue: () => new EventTarget() });
   try {
     await act(async () =>
-      root.render(<ConsultationScreen onHome={jest.fn()} readSleep={async () => []} />),
+      root.render(<ConsultationScreen onHome={jest.fn()} readSleep={async () => null} />),
     );
     const controls = root.container.queryAll(
       (node) =>
@@ -33,6 +33,15 @@ const nights = Array.from({ length: 7 }, (_, index) => ({
   sleep: "7 h 45",
   awake: "15 min",
 }));
+const week = {
+  period: "7 jours",
+  complete: 7,
+  total: 7,
+  sleep: "7 h 45",
+  awake: "15 min",
+  nights: nights,
+  months: [],
+} as const;
 
 // The Expo preset's window lacks the browser event API.
 function browserEvents() {
@@ -93,8 +102,31 @@ test.each([
   }
   try {
     await act(async () =>
-      root.render(<ConsultationScreen onHome={home} readSleep={async () => nights} />),
+      root.render(
+        <ConsultationScreen
+          onHome={home}
+          readSleep={async () => ({
+            ...week,
+            period: "30 jours",
+            complete: 28,
+            total: 30,
+            nights: [],
+            months: [
+              {
+                label: "14–30 novembre",
+                complete: 16,
+                total: 17,
+                sleep: "7 h 45",
+                awake: "15 min",
+              },
+              { label: "1–13 décembre", complete: 12, total: 13, sleep: "7 h 45", awake: "15 min" },
+            ],
+          })}
+        />,
+      ),
     );
+    await press("30 jours");
+    expect(text("Du 14 novembre au 13 décembre 2026")).toHaveLength(1);
     await press("Fréquence cardiaque");
     expect(choices()).toEqual([true, false, false, false, false]);
     if (step === "preview") await press("Voir l’aperçu");
@@ -103,6 +135,11 @@ test.each([
     await browser.dispatch("afterprint");
     if (step === "preview") {
       expect(paper()).toHaveLength(1);
+      const paragraph =
+        "Données simulées. Réveils du 14 novembre au 13 décembre 2026, heure de Paris. 28 nuits complètes sur 30. 2 nuits exclues faute de données suffisantes. Par nuit complète, on compte en moyenne 7\u00a0h\u00a045 de sommeil et 15\u00a0min d’éveil cumulé pendant l’enregistrement. Ce relevé ne permet pas de poser un diagnostic.";
+      expect(text(paragraph)).toHaveLength(2);
+      expect(text("1–13 décembre")).toHaveLength(2);
+      expect(text("Constantes du 7 au 13 décembre 2026 uniquement")).toHaveLength(2);
       expect(text("Imprimer ou enregistrer en PDF")).toHaveLength(1);
       expect(text("Télécharger le texte")).toHaveLength(1);
     } else {
@@ -110,6 +147,7 @@ test.each([
     }
     await browser.dispatch(event, true);
     expect(choices()).toEqual([false, false, false, false, false]);
+    expect(text("Du 7 au 13 décembre 2026")).toHaveLength(1);
     expect(text("Sommeil seul")).toHaveLength(1);
     expect(text("Aperçu du rapport")).toHaveLength(0);
     expect(text("Imprimer ou enregistrer en PDF")).toHaveLength(0);

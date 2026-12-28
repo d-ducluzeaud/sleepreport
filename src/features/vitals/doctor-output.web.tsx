@@ -1,6 +1,13 @@
 import { useState } from "react";
-import { disclaimer, period, type Consultation } from "./model/consultation";
-import { readingLabel, readingNote, reportText } from "./report-text";
+import { days, disclaimer, type Consultation } from "./model/consultation";
+import {
+  averagesTitle,
+  doctorSummary,
+  readingLabel,
+  readingNote,
+  readingPeriod,
+  reportText,
+} from "./report-text";
 import { OutputButton } from "./output-button";
 
 const paper = `
@@ -14,56 +21,83 @@ const paper = `
  #minuit-paper h1 {font-size:23pt;margin:6pt 0}
  #minuit-paper b {color:#31569a}
  #minuit-paper p {margin:4pt 0}
- #minuit-paper table {width:100%;border-collapse:collapse;font:inherit;margin:12pt 0}
- #minuit-paper th,#minuit-paper td {text-align:right;padding:5pt 3pt;border-bottom:1px solid #d5deeb}
+ #minuit-paper table {width:100%;border-collapse:collapse;font:inherit;margin:9pt 0;break-inside:avoid}
+ #minuit-paper th,#minuit-paper td {text-align:right;padding:3pt;border-bottom:1px solid #d5deeb}
  #minuit-paper th:first-child {text-align:left}
  #minuit-paper thead {color:#31569a}
  #minuit-paper tbody tr:nth-child(odd) {background:#f1f5fb}
  #minuit-paper caption {font-size:14pt;font-weight:bold;text-align:left;margin-bottom:3pt}
- #minuit-paper footer {margin-top:16pt;padding-top:8pt;border-top:2px solid #314c8b}
+ #minuit-paper footer {margin-top:9pt;padding-top:8pt;border-top:2px solid #314c8b}
 }`;
 
-function Paper({ report: { nights, series } }: { report: Consultation }) {
+function Paper({ report }: { report: Consultation }) {
+  const { nights, months, series } = report;
   return (
     <article id="minuit-paper" lang="fr">
       <b>SLEEPREPORT　/　MINUIT　　 ·　　 DONNÉES SIMULÉES</b>
       <h1>Rapport de sommeil</h1>
-      <p>{period} · Dates de réveil · Heure de Paris</p>
-      <table>
-        <caption>Sommeil</caption>
-        <thead>
-          <tr>
-            {["Date de réveil", "Endormissement", "Réveil", "Sommeil", "Éveil cumulé"].map(
-              (label) => (
-                <th key={label} scope="col">
-                  {label}
-                </th>
-              ),
-            )}
-          </tr>
-        </thead>
-        <tbody>
-          {nights.map((n) => (
-            <tr key={n.date}>
-              <th scope="row">{Number(n.date.slice(-2))} déc.</th>
-              <td>{n.onset}</td>
-              <td>{n.wake}</td>
-              <td>{n.sleep}</td>
-              <td>{n.awake}</td>
+      <p>{doctorSummary(report)}</p>
+      {nights.length > 0 ? (
+        <table>
+          <caption>Sommeil</caption>
+          <thead>
+            <tr>
+              {["Date de réveil", "Endormissement", "Réveil", "Sommeil", "Éveil cumulé"].map(
+                (label) => (
+                  <th key={label} scope="col">
+                    {label}
+                  </th>
+                ),
+              )}
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {nights.map((n) => (
+              <tr key={n.date}>
+                <th scope="row">{Number(n.date.slice(-2))} déc.</th>
+                <td>{n.onset}</td>
+                <td>{n.wake}</td>
+                <td>{n.sleep}</td>
+                <td>{n.awake}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      ) : (
+        <table>
+          <caption>{averagesTitle}</caption>
+          <thead>
+            <tr>
+              <th scope="col">Réveils</th>
+              <th scope="col">Nuits complètes</th>
+              <th scope="col">Sommeil</th>
+              <th scope="col">Éveil cumulé</th>
+            </tr>
+          </thead>
+          <tbody>
+            {months.map((m) => (
+              <tr key={m.label}>
+                <th scope="row">{m.label}</th>
+                <td>
+                  {m.complete}/{m.total}
+                </td>
+                <td>{m.sleep}</td>
+                <td>{m.awake}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
       {series.length > 0 && (
         <>
           <table>
-            <caption>Constantes nocturnes</caption>
+            <caption>{readingPeriod}</caption>
             <thead>
               <tr>
                 <th scope="col">Mesure</th>
-                {nights.map((n) => (
-                  <th scope="col" key={n.date}>
-                    {Number(n.date.slice(-2))} déc.
+                {days.map((day) => (
+                  <th scope="col" key={day}>
+                    {day} déc.
                   </th>
                 ))}
               </tr>
@@ -72,7 +106,7 @@ function Paper({ report: { nights, series } }: { report: Consultation }) {
               {series.map((s) => (
                 <tr key={s.id}>
                   <th scope="row">{readingLabel(s.id, s.title)}</th>
-                  {nights.map(({ date }, i) => (
+                  {days.map((date, i) => (
                     <td key={date}>{s.values[i]}</td>
                   ))}
                 </tr>
@@ -88,7 +122,7 @@ function Paper({ report: { nights, series } }: { report: Consultation }) {
               <b>
                 {s.title} ({s.short})
               </b>{" "}
-              · {s.count}/{nights.length} nuits · {s.unit}
+              · {s.count}/{days.length} nuits · {s.unit}
             </p>
           ))}
         </>

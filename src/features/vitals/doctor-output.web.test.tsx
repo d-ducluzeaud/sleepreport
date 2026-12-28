@@ -13,11 +13,20 @@ const rows = Array.from({ length: 7 }, (_, i) => ({
   sleep: "7 h 45",
   awake: "15 min",
 }));
+const week = {
+  period: "7 jours",
+  complete: 7,
+  total: 7,
+  sleep: "7 h 45",
+  awake: "15 min",
+  nights: rows,
+  months: [],
+} as const;
 
 test("web export warns about external copies without promising local storage", async () => {
   const root = createRoot({ createRefValue: () => new EventTarget() });
   try {
-    await act(async () => root.render(<DoctorOutput report={makeConsultation(rows, new Set())} />));
+    await act(async () => root.render(<DoctorOutput report={makeConsultation(week, new Set())} />));
     const paragraphs = root.container
       .queryAll((node) => node.type === "p")
       .map((node) => String(node.props["children"]));
@@ -53,7 +62,7 @@ test("the print surface removes withdrawn columns and never renders the journal"
     await act(async () =>
       root.render(
         <DoctorOutput
-          report={makeConsultation(rows, new Set(["sdnnMs", "spo2Percent", "wristDeltaC"]))}
+          report={makeConsultation(week, new Set(["sdnnMs", "spo2Percent", "wristDeltaC"]))}
         />,
       ),
     );
@@ -62,7 +71,7 @@ test("the print surface removes withdrawn columns and never renders the journal"
     expect(headings()).toContain("Température au poignet (écart)");
     expect(headings()).not.toContain("Fréquence cardiaque");
     expect(headings()).not.toContain("Fatigue au réveil");
-    await act(async () => root.render(<DoctorOutput report={makeConsultation(rows, new Set())} />));
+    await act(async () => root.render(<DoctorOutput report={makeConsultation(week, new Set())} />));
     expect(root.container.queryAll((node) => node.type === "table")).toHaveLength(1);
     expect(headings()).not.toContain("Variabilité de la fréquence cardiaque");
     expect(headings()).not.toContain("Saturation en oxygène");
@@ -74,7 +83,7 @@ test("the print surface removes withdrawn columns and never renders the journal"
 
 function webOutput() {
   const root = createRoot({ createRefValue: () => new EventTarget() });
-  const report = makeConsultation(rows, new Set(["wristDeltaC"]));
+  const report = makeConsultation(week, new Set(["wristDeltaC"]));
   const alertText = () =>
     root.container
       .queryAll((node) => node.props["role"] === "alert")

@@ -4,6 +4,9 @@ export default {
   ...common,
   commandRunner: { command: "node test/report/night.test.ts" },
   mutate: [
+    "src/domain/consultation/index.ts",
+    "src/features/report/consultation-sleep.ts",
+    "src/features/vitals/report-text.ts",
     "src/features/vitals/model/consultation.ts",
     "src/features/report/model/night.ts",
     "src/features/report/model/trends.ts",
@@ -12,6 +15,9 @@ export default {
   ],
   ignorePatterns: [
     "**",
+    "!src/domain/consultation/index.ts",
+    "!src/features/report/consultation-sleep.ts",
+    "!src/features/vitals/report-text.ts",
     "!src/features/vitals/model/consultation.ts",
     "!src/features/report/model/night.ts",
     "!src/features/report/model/trends.ts",
