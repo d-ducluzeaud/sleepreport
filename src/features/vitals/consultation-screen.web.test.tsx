@@ -32,6 +32,8 @@ const nights = Array.from({ length: 7 }, (_, index) => ({
   wake: "07:00",
   sleep: "7 h 45",
   awake: "15 min",
+  sleepMinutes: 465,
+  awakeMinutes: 15,
 }));
 const week = {
   period: "7 jours",
@@ -39,6 +41,8 @@ const week = {
   total: 7,
   sleep: "7 h 45",
   awake: "15 min",
+  sleepMinutes: 465,
+  awakeMinutes: 15,
   nights: nights,
   months: [],
 } as const;
@@ -114,12 +118,26 @@ test.each([
             months: [
               {
                 label: "14–30 novembre",
+                start: "2026-11-14",
+                end: "2026-11-30",
                 complete: 16,
                 total: 17,
                 sleep: "7 h 45",
                 awake: "15 min",
+                sleepMinutes: 465,
+                awakeMinutes: 15,
               },
-              { label: "1–13 décembre", complete: 12, total: 13, sleep: "7 h 45", awake: "15 min" },
+              {
+                label: "1–13 décembre",
+                start: "2026-12-01",
+                end: "2026-12-13",
+                sleepMinutes: 465,
+                awakeMinutes: 15,
+                complete: 12,
+                total: 13,
+                sleep: "7 h 45",
+                awake: "15 min",
+              },
             ],
           })}
         />,
@@ -142,6 +160,7 @@ test.each([
       expect(text("Constantes du 7 au 13 décembre 2026 uniquement")).toHaveLength(2);
       expect(text("Imprimer ou enregistrer en PDF")).toHaveLength(1);
       expect(text("Télécharger le texte")).toHaveLength(1);
+      expect(text("Télécharger le CSV")).toHaveLength(1);
     } else {
       expect(choices()).toEqual([true, false, false, false, false]);
     }
@@ -152,6 +171,7 @@ test.each([
     expect(text("Aperçu du rapport")).toHaveLength(0);
     expect(text("Imprimer ou enregistrer en PDF")).toHaveLength(0);
     expect(text("Télécharger le texte")).toHaveLength(0);
+    expect(text("Télécharger le CSV")).toHaveLength(0);
     expect(paper()).toHaveLength(0);
     expect(home).not.toHaveBeenCalled();
   } finally {

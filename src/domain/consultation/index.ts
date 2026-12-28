@@ -33,6 +33,8 @@ type Averages = {
   readonly total: number;
   readonly sleep: string;
   readonly awake: string;
+  readonly sleepMinutes: number | null;
+  readonly awakeMinutes: number | null;
 };
 
 export type ConsultationSleep = Averages & {
@@ -41,8 +43,14 @@ export type ConsultationSleep = Averages & {
     readonly date: string;
     readonly sleep: string;
     readonly awake: string;
+    readonly sleepMinutes: number | "<1";
+    readonly awakeMinutes: number | "<1";
     readonly onset: string;
     readonly wake: string;
   }[];
-  readonly months: readonly (Averages & { readonly label: string })[];
+  readonly months: readonly (Averages & {
+    readonly label: string;
+    readonly start: string;
+    readonly end: string;
+  })[];
 };

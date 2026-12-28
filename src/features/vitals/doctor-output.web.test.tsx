@@ -12,6 +12,8 @@ const rows = Array.from({ length: 7 }, (_, i) => ({
   wake: "07:00",
   sleep: "7 h 45",
   awake: "15 min",
+  sleepMinutes: 465,
+  awakeMinutes: 15,
 }));
 const week = {
   period: "7 jours",
@@ -19,6 +21,8 @@ const week = {
   total: 7,
   sleep: "7 h 45",
   awake: "15 min",
+  sleepMinutes: 465,
+  awakeMinutes: 15,
   nights: rows,
   months: [],
 } as const;
@@ -189,57 +193,67 @@ test("a webview with :has() but no print dialog offers a text download", async (
   }
 });
 
-test("download exports only the preview on click and revokes each URL even if the click fails", async () => {
-  const view = webOutput();
-  const link = {
-    href: "",
-    download: "",
-    click: jest.fn<() => void>().mockImplementationOnce(unavailable),
-  };
-  const createElement = jest.fn<(tag: string) => typeof link>().mockReturnValue(link);
-  const restore = installBrowserApi("document", { createElement });
-  try {
-    jest.useFakeTimers();
-    const create = jest
-      .spyOn(URL, "createObjectURL")
-      .mockReturnValueOnce("blob:first")
-      .mockReturnValueOnce("blob:retry");
-    const revoke = jest.spyOn(URL, "revokeObjectURL").mockImplementation(() => {});
-    await view.render();
-    expect(create).not.toHaveBeenCalled();
-    expect(link.click).not.toHaveBeenCalled();
+test.each([
+  ["Télécharger le texte", "Minuit.txt", "text/plain;charset=utf-8", ["−0,2 °C", "Non mesuré"]],
+  [
+    "Télécharger le CSV",
+    "Minuit.csv",
+    "text/csv;charset=utf-8",
+    ['"-0,2"', '"2026-12-10"', '"Sommeil (min)"'],
+  ],
+] as const)(
+  "download exports only the preview on click and revokes each URL even if the click fails (%s)",
+  async (title, filename, mime, expected) => {
+    const view = webOutput();
+    const link = {
+      href: "",
+      download: "",
+      click: jest.fn<() => void>().mockImplementationOnce(unavailable),
+    };
+    const createElement = jest.fn<(tag: string) => typeof link>().mockReturnValue(link);
+    const restore = installBrowserApi("document", { createElement });
+    try {
+      jest.useFakeTimers();
+      const create = jest
+        .spyOn(URL, "createObjectURL")
+        .mockReturnValueOnce("blob:first")
+        .mockReturnValueOnce("blob:retry");
+      const revoke = jest.spyOn(URL, "revokeObjectURL").mockImplementation(() => {});
+      await view.render();
+      expect(create).not.toHaveBeenCalled();
+      expect(link.click).not.toHaveBeenCalled();
 
-    await view.press("Télécharger le texte");
-    expect(link.click).toHaveBeenCalledTimes(1);
-    expect(link.href).toBe("blob:first");
-    expect(view.alertText()).toEqual(["Export indisponible. Réessayez."]);
-    jest.runOnlyPendingTimers();
-    expect(revoke).toHaveBeenCalledTimes(1);
-    expect(revoke).toHaveBeenCalledWith("blob:first");
+      await view.press(title);
+      expect(link.click).toHaveBeenCalledTimes(1);
+      expect(link.href).toBe("blob:first");
+      expect(view.alertText()).toEqual(["Export indisponible. Réessayez."]);
+      jest.runOnlyPendingTimers();
+      expect(revoke).toHaveBeenCalledTimes(1);
+      expect(revoke).toHaveBeenCalledWith("blob:first");
 
-    await view.press("Télécharger le texte");
-    expect(view.alertText()).toEqual([]);
-    expect(createElement).toHaveBeenCalledWith("a");
-    expect(link.click).toHaveBeenCalledTimes(2);
-    expect(link.download).toBe("Minuit.txt");
-    expect(link.href).toBe("blob:retry");
-    expect(create).toHaveBeenCalledTimes(2);
-    const file = create.mock.calls[1]?.[0];
-    if (!(file instanceof Blob)) throw new Error("Missing text download");
-    expect(file.type).toBe("text/plain;charset=utf-8");
-    const text = await file.text();
-    expect(text).toContain("Température au poignet");
-    expect(text).toContain("−0,2 °C");
-    expect(text).toContain("Non mesuré");
-    expect(text).toContain("Données simulées. Ce relevé ne permet pas de poser un diagnostic.");
-    expect(text).not.toMatch(/cardiaque|respiratoire|oxygène|SDNN|Fatigue/);
-    jest.runOnlyPendingTimers();
-    expect(revoke).toHaveBeenCalledTimes(2);
-    expect(revoke).toHaveBeenLastCalledWith("blob:retry");
-  } finally {
-    jest.restoreAllMocks();
-    jest.useRealTimers();
-    restore();
-    await view.unmount();
-  }
-});
+      await view.press(title);
+      expect(view.alertText()).toEqual([]);
+      expect(createElement).toHaveBeenCalledWith("a");
+      expect(link.click).toHaveBeenCalledTimes(2);
+      expect(link.download).toBe(filename);
+      expect(link.href).toBe("blob:retry");
+      expect(create).toHaveBeenCalledTimes(2);
+      const file = create.mock.calls[1]?.[0];
+      if (!(file instanceof Blob)) throw new Error("Missing text download");
+      expect(file.type).toBe(mime);
+      const text = await file.text();
+      expect(text).toContain("Température au poignet");
+      for (const value of expected) expect(text).toContain(value);
+      expect(text).toContain("Données simulées. Ce relevé ne permet pas de poser un diagnostic.");
+      expect(text).not.toMatch(/cardiaque|respiratoire|oxygène|SDNN|Fatigue/);
+      jest.runOnlyPendingTimers();
+      expect(revoke).toHaveBeenCalledTimes(2);
+      expect(revoke).toHaveBeenLastCalledWith("blob:retry");
+    } finally {
+      jest.restoreAllMocks();
+      jest.useRealTimers();
+      restore();
+      await view.unmount();
+    }
+  },
+);

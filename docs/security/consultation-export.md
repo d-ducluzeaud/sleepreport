@@ -1,4 +1,14 @@
-# Consultation export pilot
+# Consultation exports
+
+## Minuit in the app
+
+The web route `/consultation` offers print, TXT and CSV only from the reviewed synthetic snapshot. The native app shares text on explicit request. Both exclude the journal. All five optional readings start off. Editing removes the preview, and returning from the browser cache resets the selection. These actions cannot retract a file already downloaded or shared. The browser or recipient may keep copies.
+
+CSV uses only the selected typed fields. It neither reads the year again nor parses display labels to recover numbers. A click creates a UTF-8 file with a BOM, semicolon delimiters and CRLF rows. The writer quotes every field, doubles embedded quotes, collapses control characters and whitespace, and prefixes formula-like text with an apostrophe. Only typed numbers use decimal commas and numeric signs. The temporary object URL is scheduled for revocation even if the click fails. No application storage, clipboard, upload or permission change is involved.
+
+Check the [patient and clinician scenarios](../product/rapport-medecin.md) alongside the four periods and 32 selections in `test/report/consultation-sleep.test.ts`. After cancellation, withdrawal or history restoration, verify that no stale snapshot is downloadable.
+
+## Standalone browser pilot
 
 [Issue #76](https://github.com/d-ducluzeaud/sleepreport/issues/76) is an isolated browser experiment. Open [index.html](../../prototypes/export/index.html) directly from disk with JavaScript enabled, even when offline. The file embeds all its code and synthetic values. Do not send the HTML itself as a report. Its source includes every optional field.
 
@@ -26,7 +36,7 @@ These tests exercise the embedded scripts with browser operations simulated. In 
 
 ## Native proposal requiring owner approval
 
-Keep export disconnected from Expo pending [human review](approval-policy.md). Agree on recipients, eligible fields, retention, file protection and cancellation behavior before enabling an adapter. Keep HealthKit and permission changes separate.
+Keep native **file** export disabled pending [human review](approval-policy.md). Agree on recipients, eligible fields, retention, file protection and cancellation behavior before enabling an adapter. Keep HealthKit and permission changes separate.
 
 1. Have the feature construct a typed, allowlisted snapshot with explicit units, time zone and provenance. Start with optional fields off each time. Invalidate the preview if data or selection changes. Send only the reviewed snapshot to the chosen formatter.
 2. Use a narrow platform port for a user-initiated system destination picker. Keep values out of logs, URLs, filenames, metadata, clipboard and diagnostics. Explain that copies can outlive the app and go to third-party services.

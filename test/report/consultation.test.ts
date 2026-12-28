@@ -7,6 +7,7 @@ import {
   present,
   makeConsultation,
   type Metric,
+  weeklyReadings,
 } from "../../src/features/vitals/model/consultation.ts";
 
 function rowsForWeek() {
@@ -14,6 +15,8 @@ function rowsForWeek() {
     date: `2026-12-${String(day).padStart(2, "0")}`,
     sleep: "7 h 30",
     awake: "15 min",
+    sleepMinutes: 450,
+    awakeMinutes: 15,
     onset: `${day - 1} déc. 23:00`,
     wake: `${day} déc. 06:45`,
   }));
@@ -26,12 +29,14 @@ function week(nights = rowsForWeek()) {
     total: 7,
     sleep: "7 h 30",
     awake: "15 min",
+    sleepMinutes: 450,
+    awakeMinutes: 15,
     nights,
     months: [],
   } as const;
 }
 
-test("a sleep-only snapshot retains only the five sleep fields, detached from the source", () => {
+test("a sleep-only snapshot retains only the reviewed sleep fields, detached from the source", () => {
   const nights = rowsForWeek().map((row) => ({ ...row, raw: "synthetic-marker", heartBpm: 99 }));
   const report = makeConsultation(week(nights), new Set());
   for (const night of nights) night.sleep = "changed";
@@ -45,6 +50,7 @@ const expected = [
     unit: "Battements par minute",
     short: "bpm",
     color: "#ffb2a1",
+    points: [58, 55, null, 61, 63, 56, 59],
     values: ["58", "55", "—", "61", "63", "56", "59"],
     spoken: [
       "58 battements par minute",
@@ -63,6 +69,7 @@ const expected = [
     unit: "Respirations par minute",
     short: "resp./min",
     color: "#94dffe",
+    points: [16, 15, 14.5, 17, null, 13, 15],
     values: ["16", "15", "14,5", "17", "—", "13", "15"],
     spoken: [
       "16 respirations par minute",
@@ -81,6 +88,7 @@ const expected = [
     unit: "SpO₂ en pourcentage",
     short: "%",
     color: "#7ce6ce",
+    points: [98, null, 97, 98, 96, 97, 98],
     values: ["98", "—", "97", "98", "96", "97", "98"],
     spoken: [
       "98 pour cent",
@@ -99,6 +107,7 @@ const expected = [
     unit: "Écart en °C par rapport à une référence simulée identique pour les sept nuits.",
     short: "°C",
     color: "#ffd294",
+    points: [-0.2, 0, 0.1, null, 0.3, -0.1, 0.2],
     values: ["−0,2", "0", "+0,1", "—", "+0,3", "−0,1", "+0,2"],
     spoken: [
       "moins 0,2 degré Celsius par rapport à la référence simulée",
@@ -117,6 +126,7 @@ const expected = [
     unit: "SDNN en millisecondes",
     short: "ms",
     color: "#b9afff",
+    points: [48, 52, 46, 44, 51, null, 49],
     values: ["48", "52", "46", "44", "51", "—", "49"],
     spoken: [
       "SDNN, 48 millisecondes",
@@ -224,5 +234,43 @@ test("a non-text sleep field cannot carry an object into the report", () => {
     assert.throws(() => makeConsultation(week(nights), new Set()), {
       message: "Invalid consultation row",
     });
+  }
+});
+
+test("an invalid selected reading is distinguishable from a missing one without retaining its value", () => {
+  const original = weeklyReadings.spo2Percent;
+  try {
+    Object.assign(weeklyReadings, { spo2Percent: { ...original, 7: 101 } });
+    const [series] = makeConsultation(week(), new Set(["spo2Percent"])).series;
+    assert.deepEqual(series?.points, ["invalid", null, 97, 98, 96, 97, 98]);
+    assert.deepEqual(series?.values.slice(0, 2), ["N/D", "—"]);
+    assert.equal(series?.count, 5);
+  } finally {
+    Object.assign(weeklyReadings, { spo2Percent: original });
+  }
+});
+
+test("typed durations cannot carry hidden objects, negative or fractional minutes", () => {
+  for (const key of ["sleepMinutes", "awakeMinutes"]) {
+    const nightsWithGap = rowsForWeek();
+    Object.assign(nightsWithGap[3]!, { [key]: null });
+    assert.throws(() => makeConsultation(week(nightsWithGap), new Set()), {
+      message: "Invalid consultation row",
+    });
+    const shortMean = Object.assign(week(), { [key]: "<1" });
+    assert.throws(() => makeConsultation(shortMean, new Set()), {
+      message: "Invalid consultation row",
+    });
+    for (const invalid of [undefined, -1, 0.1, Infinity, "1", { raw: "synthetic-marker" }]) {
+      const nights = rowsForWeek();
+      Object.assign(nights[3]!, { [key]: invalid });
+      assert.throws(() => makeConsultation(week(nights), new Set()), {
+        message: "Invalid consultation row",
+      });
+      const invalidWeek = Object.assign(week(), { [key]: invalid });
+      assert.throws(() => makeConsultation(invalidWeek, new Set()), {
+        message: "Invalid consultation row",
+      });
+    }
   }
 });
