@@ -57,6 +57,8 @@ Dans le tableur, choisir UTF-8, le séparateur point-virgule et la langue franç
 | Généraliste         | Reprendre les 30 jours dans un tableur.                                                                                                             | La synthèse donne 451 minutes de sommeil et 20 minutes d’éveil par nuit complète sur 28 nuits. Les deux lignes mensuelles couvrent le 14 au 30 novembre et le 1er au 13 décembre.        |
 | Médecin du sommeil  | Ouvrir les 12 mois avec les cinq constantes.                                                                                                        | La moyenne de 449 minutes porte sur 341 nuits sur 365. Chaque constante a six mesures sur sept réveils en décembre. L’écart de température vaut −0,2 °C le 7, zéro le 8 et manque le 10. |
 
-Les dates sont celles du réveil à Paris, bornes incluses. Une case vide indique une valeur absente ou sans objet. « N/D » signale une mesure invalide et « <1 » une durée positive inférieure à une minute. Les périodes longues contiennent des moyennes mensuelles arrondies. Elles ne permettent pas de reconstituer les nuits individuelles ni de recalculer la moyenne exacte de la période.
+Les dates sont celles du réveil à Paris, bornes incluses. Une case vide indique une valeur absente ou sans objet. « N/D » signale une mesure invalide. La mention « <1 » est réservée aux durées strictement positives de moins d’une minute sur les lignes « Nuit ».
+
+Les moyennes mensuelles et la moyenne de la période sont arrondies à la minute la plus proche. Une moyenne de 20 secondes donne donc 0 min. Les moyennes mensuelles ne permettent pas de reconstituer les nuits individuelles ni de recalculer la moyenne exacte de la période.
 
 Les captures proviennent de Chrome avec données simulées, sur 390 px au clavier et 320 px avec texte standard ou forcé à 24 px. L’import dans un tableur ne démontre pas la compatibilité avec un logiciel médical.
