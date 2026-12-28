@@ -29,13 +29,21 @@ function stamp(ms: number) {
 
 const month = new Intl.DateTimeFormat("fr-FR", { timeZone: "UTC", month: "long" });
 
+// Nightly rows truncate to whole minutes, while the mean rounds once after aggregation.
+function nightMinutes(ms: number): number | "<1" {
+  return ms > 0 && ms < 60_000 ? "<1" : Math.floor(ms / 60_000);
+}
+
 function averages({ completeNights, days, mean }: ReturnType<typeof summarizeTrends>) {
-  const rounded = (ms: number) => duration(Math.round(ms / 60_000) * 60_000).text;
+  const sleepMinutes = mean ? Math.round(mean.asleepMs / 60_000) : null;
+  const awakeMinutes = mean ? Math.round(mean.stageMs.awake / 60_000) : null;
   return {
     complete: completeNights,
     total: days.length,
-    sleep: mean ? rounded(mean.asleepMs) : "Non disponible",
-    awake: mean ? rounded(mean.stageMs.awake) : "Non disponible",
+    sleepMinutes,
+    awakeMinutes,
+    sleep: sleepMinutes === null ? "Non disponible" : duration(sleepMinutes * 60_000).text,
+    awake: awakeMinutes === null ? "Non disponible" : duration(awakeMinutes * 60_000).text,
   };
 }
 
@@ -73,6 +81,8 @@ export async function readConsultationSleep(
             date,
             sleep: duration(night.asleepMs).text,
             awake: duration(night.stageMs.awake).text,
+            sleepMinutes: nightMinutes(night.asleepMs),
+            awakeMinutes: nightMinutes(night.stageMs.awake),
             onset: stamp(night.sleep.startMs),
             wake: stamp(night.sleep.endMs),
           };
@@ -92,7 +102,12 @@ export async function readConsultationSleep(
         Number(last.slice(-2)) +
         " " +
         month.format(Date.parse(first));
-      months.push({ label, ...averages(summarize({ kind: "custom", start: first, end: last })) });
+      months.push({
+        label,
+        start: first,
+        end: last,
+        ...averages(summarize({ kind: "custom", start: first, end: last })),
+      });
       first = trend.days[index + 1]?.date ?? end;
     }
   }

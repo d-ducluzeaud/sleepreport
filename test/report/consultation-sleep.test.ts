@@ -1,3 +1,4 @@
+import { reportCsv } from "../../src/features/vitals/report-csv.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { consultationPeriod, periods } from "../../src/domain/consultation/index.ts";
@@ -55,6 +56,8 @@ test("Paris week is ordered and includes only the selected sleep and reading fie
     complete: 7,
     sleep: "7 h 30",
     awake: "15 min",
+    sleepMinutes: 450,
+    awakeMinutes: 15,
     months: [],
     nights: Array.from({ length: 7 }, (_, i) => ({
       date: "2026-12-" + String(7 + i).padStart(2, "0"),
@@ -62,6 +65,8 @@ test("Paris week is ordered and includes only the selected sleep and reading fie
       wake: 7 + i + " déc. 06:30",
       sleep: "7 h 30",
       awake: "15 min",
+      sleepMinutes: 450,
+      awakeMinutes: 15,
     })),
   });
   assert.equal(
@@ -95,6 +100,31 @@ test("Paris week is ordered and includes only the selected sleep and reading fie
   );
   assert.equal(readingLabel("wristDeltaC", "Température"), "Température (écart)");
   assert.equal(readingLabel("heartBpm", "Fréquence"), "Fréquence");
+});
+
+test("weekly minutes preserve the preview precision, including a sub-minute duration and zero", async () => {
+  const sources = week();
+  sources.set("2026-12-07", night("2026-12-07", minute + 59_999, 30_000));
+  sources.set("2026-12-08", night("2026-12-08", 1, 0));
+  sources.set("2026-12-09", night("2026-12-09", minute, minute));
+  const data = await readConsultationSleep(() => sources);
+  assert.ok(data);
+  const { nights } = makeConsultation(data, new Set());
+  assert.deepEqual(
+    nights
+      .slice(0, 3)
+      .map(({ sleep, sleepMinutes, awake, awakeMinutes }) => [
+        sleep,
+        sleepMinutes,
+        awake,
+        awakeMinutes,
+      ]),
+    [
+      ["1 min", 1, "< 1 min", "<1"],
+      ["< 1 min", "<1", "0 min", 0],
+      ["1 min", 1, "1 min", 1],
+    ],
+  );
 });
 
 test("incomplete or fully awake weekly rows have no onset to print", async () => {
@@ -179,20 +209,66 @@ test("rounds raw elapsed means once, counting measured zero sleep and no unobser
     complete: 2,
     sleep: "4 min",
     awake: "16 min",
+    sleepMinutes: 4,
+    awakeMinutes: 16,
     nights: [],
     months: [
-      { label: "14–30 novembre", total: 17, complete: 1, sleep: "0 min", awake: "15 min" },
-      { label: "1–13 décembre", total: 13, complete: 1, sleep: "7 min", awake: "16 min" },
+      {
+        label: "14–30 novembre",
+        start: "2026-11-14",
+        end: "2026-11-30",
+        sleepMinutes: 0,
+        awakeMinutes: 15,
+        total: 17,
+        complete: 1,
+        sleep: "0 min",
+        awake: "15 min",
+      },
+      {
+        label: "1–13 décembre",
+        start: "2026-12-01",
+        end: "2026-12-13",
+        sleepMinutes: 7,
+        awakeMinutes: 16,
+        total: 13,
+        complete: 1,
+        sleep: "7 min",
+        awake: "16 min",
+      },
     ],
   });
-  const snapshot = makeConsultation(data, new Set());
+  const input = {
+    ...data,
+    raw: "synthetic-marker",
+    months: data.months.map((month) => ({ ...month, raw: "synthetic-marker", heartBpm: 99 })),
+  };
+  const snapshot = makeConsultation(input, new Set());
   assert.deepEqual(snapshot, { ...data, series: [] });
+  for (const key of ["start", "end", "sleepMinutes", "awakeMinutes"]) {
+    const month = Object.assign({ ...data.months[0]! }, { [key]: { raw: "synthetic-marker" } });
+    assert.throws(
+      () => makeConsultation({ ...data, months: [month, data.months[1]!] }, new Set()),
+      {
+        message: "Invalid consultation row",
+      },
+    );
+  }
   assert.throws(
     () =>
       makeConsultation(
         {
           ...data,
-          nights: [{ date: "synthetic-marker", onset: "", wake: "", sleep: "", awake: "" }],
+          nights: [
+            {
+              date: "synthetic-marker",
+              onset: "",
+              wake: "",
+              sleep: "",
+              awake: "",
+              sleepMinutes: 0,
+              awakeMinutes: 0,
+            },
+          ],
         },
         new Set(),
       ),
@@ -230,6 +306,10 @@ test("an absent month never creates a zero duration and an absent year offers no
   assert.equal(data.months.length, 6);
   assert.deepEqual(data.months.at(-1), {
     label: "1–31 décembre",
+    start: "2026-12-01",
+    end: "2026-12-31",
+    sleepMinutes: null,
+    awakeMinutes: null,
     total: 31,
     complete: 0,
     sleep: "Non disponible",
@@ -248,6 +328,55 @@ test("each period exports only the chosen metrics and only on their seven wake d
     for (let mask = 0; mask < 2 ** choices.length; mask++) {
       const selected = choices.filter((_, index) => (mask & (1 << index)) !== 0);
       const report = makeConsultation(data, new Set(selected.map(({ id }) => id)));
+      const csv = reportCsv(report);
+      const lines = csv.split("\r\n");
+      const width = 11 + selected.length;
+      assert.equal(lines.pop(), "");
+      assert.ok(lines.every((line) => line.split(";").length === width));
+      const readings = lines.filter((line) => line.startsWith('"Constantes";'));
+      assert.equal(readings.length, selected.length ? 7 : 0);
+      assert.equal(lines.length, 2 + data.nights.length + data.months.length + readings.length);
+      for (const choice of choices)
+        assert.equal(csv.includes(choice.title), selected.includes(choice));
+      const headings = [
+        "Fréquence cardiaque (bpm)",
+        "Fréquence respiratoire (resp./min)",
+        "Saturation en oxygène (%)",
+        "Température au poignet (écart en °C, référence simulée fixe)",
+        "Variabilité de la fréquence cardiaque (SDNN en ms)",
+      ];
+      assert.deepEqual(
+        lines[0]?.split(";").slice(9, -2),
+        headings.filter((_, i) => mask & (1 << i)).map((title) => '"' + title + '"'),
+      );
+      for (const row of lines.slice(1, 2 + data.nights.length + data.months.length)) {
+        assert.deepEqual(row.split(";").slice(9, -2), Array<string>(selected.length).fill('""'));
+      }
+      assert.equal(
+        csv.includes("Constantes du 7 au 13 décembre 2026 uniquement."),
+        selected.length > 0,
+      );
+      if (selected.length) {
+        const coverage = selected.map(({ title }) => title + " (6/7)").join(", ");
+        assert.ok(readings.every((row) => row.includes(coverage + ".")));
+      }
+      assert.ok(!csv.includes("journal"));
+      for (const [index, line] of readings.entries()) {
+        const date = "2026-12-" + String(7 + index).padStart(2, "0");
+        const cells = line.split(";");
+        assert.deepEqual(cells.slice(1, 9), [
+          '"' + date + '"',
+          '"' + date + '"',
+          ...Array<string>(6).fill('""'),
+        ]);
+        assert.deepEqual(
+          cells.slice(9, -2),
+          report.series.map(({ values }) => {
+            const value = values[index]!;
+            return '"' + (value === "—" ? "" : value.replace("−", "-").replace("+", "")) + '"';
+          }),
+        );
+      }
       const text = reportText(report);
       const exported = text.split("\n").filter((line) => line.startsWith("2026-"));
       assert.equal(exported.length, selected.length * 7);
@@ -261,4 +390,83 @@ test("each period exports only the chosen metrics and only on their seven wake d
       assert.ok(exported.every((line) => /^2026-12-(07|08|09|10|11|12|13)   /.test(line)));
     }
   }
+});
+
+test("CSV keeps zero and sub-minute nights distinct and neutralizes spreadsheet text", async () => {
+  const sources = week();
+  sources.set("2026-12-07", night("2026-12-07", 30_000, 0));
+  const data = await readConsultationSleep(() => sources);
+  assert.ok(data);
+  const report = makeConsultation(data, new Set(["wristDeltaC"]));
+  const lines = reportCsv(report).split("\r\n");
+  assert.equal(
+    lines[0],
+    '\uFEFF"Type";"Réveils du (inclus)";"Au (inclus)";"Nuits complètes";"Nuits prévues";"Sommeil (min)";"Éveil cumulé (min)";"Endormissement";"Réveil";"Température au poignet (écart en °C, référence simulée fixe)";"Fuseau";"Limites"',
+  );
+  assert.ok(lines[2]?.startsWith('"Nuit";"2026-12-07";"2026-12-07";"1";"1";"<1";"0";'));
+  assert.ok(lines[2]?.includes("7 déc. 06:44"));
+  assert.ok(lines[2]?.includes("7 déc. 06:45"));
+  assert.ok(lines[9]?.includes(';"-0,2";'));
+  assert.ok(lines[10]?.includes(';"0";'));
+  assert.ok(
+    lines[12]?.endsWith(
+      ';"";"Europe/Paris";"Données simulées. Ce relevé ne permet pas de poser un diagnostic. Constantes du 7 au 13 décembre 2026 uniquement. Température au poignet (6/7). Une valeur fictive par nuit renseignée, sans horaire de mesure ni méthode d’agrégation définis."',
+    ),
+  );
+  const row = report.nights[0]!;
+  for (const sign of ["=", "+", "-", "@", "＝", "＋", "－", "＠"]) {
+    const csv = reportCsv({
+      ...report,
+      nights: [{ ...row, onset: " \t\u0000\u200B" + sign + '1;"a"\r\nb', wake: "  heure  " }],
+    });
+    assert.ok(csv.includes(";\"'" + sign + '1;""a"" b";"heure";'));
+  }
+  const first = report.series[0]!;
+  assert.throws(
+    () => reportCsv({ ...report, series: [{ ...first, points: [] }] }),
+    /Missing consultation reading/,
+  );
+  const invalid = reportCsv({
+    ...report,
+    series: [{ ...first, points: first.points.with(0, "invalid") }],
+  });
+  assert.ok(invalid.includes(';"N/D";'));
+});
+
+test("CSV clips partial months and preserves missing means", async () => {
+  const data = await readConsultationSleep(week, "30 jours");
+  assert.ok(data);
+  const csv = reportCsv(makeConsultation(data, new Set()));
+  const tail =
+    ';"";"";"Europe/Paris";"Données simulées. Ce relevé ne permet pas de poser un diagnostic."';
+  assert.deepEqual(csv.split("\r\n").slice(1), [
+    '"Moyenne de la période";"2026-11-14";"2026-12-13";"7";"30";"450";"15"' + tail,
+    '"Moyenne mensuelle";"2026-11-14";"2026-11-30";"0";"17";"";""' + tail,
+    '"Moyenne mensuelle";"2026-12-01";"2026-12-13";"7";"13";"450";"15"' + tail,
+    "",
+  ]);
+});
+
+test("the CSV mean weights all complete nights equally across unequal months", async () => {
+  const sources = new Map([
+    ["2026-11-30", night("2026-11-30", 300 * minute, 40 * minute)],
+    ...["2026-12-01", "2026-12-02", "2026-12-03"].map(
+      (date) => [date, night(date, 500 * minute, 12 * minute)] as const,
+    ),
+  ]);
+  const data = await readConsultationSleep(() => sources, "30 jours");
+  assert.ok(data);
+  const csv = reportCsv(makeConsultation(data, new Set()));
+  assert.deepEqual(
+    csv
+      .trimEnd()
+      .split("\r\n")
+      .slice(1)
+      .map((row) => row.split(";").slice(3, 7)),
+    [
+      ['"4"', '"30"', '"450"', '"19"'],
+      ['"1"', '"17"', '"300"', '"40"'],
+      ['"3"', '"13"', '"500"', '"12"'],
+    ],
+  );
 });

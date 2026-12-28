@@ -8,6 +8,8 @@ const nights = Array.from({ length: 7 }, (_, i) => ({
   date: "2026-12-" + String(7 + i).padStart(2, "0"),
   sleep: "7 h 28",
   awake: "24 min",
+  sleepMinutes: 448,
+  awakeMinutes: 24,
   onset: 6 + i + " déc. 23:12",
   wake: 7 + i + " déc. 07:04",
 }));
@@ -17,6 +19,8 @@ const week = {
   total: 7,
   sleep: "7 h 28",
   awake: "24 min",
+  sleepMinutes: 448,
+  awakeMinutes: 24,
   nights: nights,
   months: [],
 } as const;

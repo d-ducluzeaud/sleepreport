@@ -8,7 +8,16 @@ import {
   readingPeriod,
   reportText,
 } from "./report-text";
+import { reportCsv } from "./report-csv";
 import { OutputButton } from "./output-button";
+
+const note = {
+  color: "#c3cae0",
+  fontSize: 14,
+  fontFamily: "system-ui, sans-serif",
+  lineHeight: 1.45,
+  margin: 0,
+};
 
 const paper = `
 #minuit-paper {display:none}
@@ -132,12 +141,15 @@ function Paper({ report }: { report: Consultation }) {
   );
 }
 
-function download(report: Consultation) {
-  const file = new Blob([reportText(report)], { type: "text/plain;charset=utf-8" });
+function download(report: Consultation, format: "text" | "csv") {
+  const csv = format === "csv";
+  const file = new Blob([csv ? reportCsv(report) : reportText(report)], {
+    type: csv ? "text/csv;charset=utf-8" : "text/plain;charset=utf-8",
+  });
   const url = URL.createObjectURL(file);
   try {
     const link = document.createElement("a");
-    link.download = "Minuit.txt";
+    link.download = csv ? "Minuit.csv" : "Minuit.txt";
     link.href = url;
     link.click();
   } finally {
@@ -152,7 +164,7 @@ export function PrintPrivacy() {
 
 export function DoctorOutput({ report }: { report: Consultation }) {
   const [error, setError] = useState<string>();
-  function output(format: "print" | "text") {
+  function output(format: "print" | "text" | "csv") {
     try {
       if (format === "print") {
         if (
@@ -166,7 +178,7 @@ export function DoctorOutput({ report }: { report: Consultation }) {
         }
         window.print();
       } else {
-        download(report);
+        download(report, format);
       }
       setError(undefined);
     } catch {
@@ -177,12 +189,17 @@ export function DoctorOutput({ report }: { report: Consultation }) {
     <>
       <style>{paper}</style>
       <Paper report={report} />
-      <p style={{ color: "#c3cae0", fontSize: 14, margin: 0 }}>
+      <p style={note}>
         Une copie peut être conservée hors de l’application. Vérifiez l’emplacement et le
         destinataire.
       </p>
       <OutputButton title="Imprimer ou enregistrer en PDF" onPress={() => output("print")} />
       <OutputButton title="Télécharger le texte" onPress={() => output("text")} />
+      <OutputButton title="Télécharger le CSV" onPress={() => output("csv")} />
+      <p style={note}>
+        Le CSV s’ouvre dans un tableur. Les durées sont en minutes. Une case vide indique une donnée
+        absente ou sans objet.
+      </p>
       {error && (
         <p role="alert" style={{ color: "#ffb2a1" }}>
           {error}

@@ -42,3 +42,21 @@ Ces parcours simulent des usages. Ils ne constituent ni un essai avec des patien
 - Texte agrandi · [Sélection](minuit-ios/consultation/choix-agrandi.png) · [Résumé annuel](minuit-ios/consultation/annee-agrandie.png)
 
 L’essai iOS 27.3 utilise le paquet JavaScript exporté dans une application de test Expo SDK 58 existante. Il couvre l’ouverture et l’annulation du partage. La lecture audio avec VoiceOver et l’essai sur appareil physique restent à faire.
+
+## Reprendre le relevé dans un tableur
+
+Sur le Web, choisir la période puis les constantes à inclure. Ouvrir « Voir l’aperçu » et relire le contenu avant de choisir « Télécharger le CSV ». Le navigateur peut conserver une copie du fichier `Minuit.csv`. Sur l’application native, le partage reste au format texte.
+
+Dans le tableur, choisir UTF-8, le séparateur point-virgule et la langue française pour les décimales. Importer les dates et les horaires comme du texte. Filtrer la colonne **Type** avant de faire des calculs pour éviter de compter à la fois la synthèse et ses détails.
+
+| Rôle simulé         | Essai                                                                                                                                               | Résultat attendu                                                                                                                                                                         |
+| ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Patient débutant    | Obtenir la semaine sans cocher de constante.                                                                                                        | La moyenne et les sept nuits incluent les durées. Seules les nuits donnent les horaires. Aucune colonne de constante ou du journal.                                                      |
+| Patiente au clavier | Sur 30 jours, cocher cœur et saturation, puis retirer la saturation dans « Modifier la sélection ». Revenir à l’aperçu et utiliser Tab puis Entrée. | Le [bouton CSV a le focus](minuit-web/csv-clavier.png). Seule la fréquence cardiaque accompagne le sommeil.                                                                              |
+| Patient malvoyant   | Avec du texte agrandi sur 320 px, lire l’avertissement et retrouver le téléchargement.                                                              | Les [trois actions](minuit-web/csv-agrandi.png) restent lisibles. Vérifier aussi la [taille standard](minuit-web/csv-compact.png).                                                       |
+| Généraliste         | Reprendre les 30 jours dans un tableur.                                                                                                             | La synthèse donne 451 minutes de sommeil et 20 minutes d’éveil par nuit complète sur 28 nuits. Les deux lignes mensuelles couvrent le 14 au 30 novembre et le 1er au 13 décembre.        |
+| Médecin du sommeil  | Ouvrir les 12 mois avec les cinq constantes.                                                                                                        | La moyenne de 449 minutes porte sur 341 nuits sur 365. Chaque constante a six mesures sur sept réveils en décembre. L’écart de température vaut −0,2 °C le 7, zéro le 8 et manque le 10. |
+
+Les dates sont celles du réveil à Paris, bornes incluses. Une case vide indique une valeur absente ou sans objet. « N/D » signale une mesure invalide et « <1 » une durée positive inférieure à une minute. Les périodes longues contiennent des moyennes mensuelles arrondies. Elles ne permettent pas de reconstituer les nuits individuelles ni de recalculer la moyenne exacte de la période.
+
+Les captures proviennent de Chrome avec données simulées, sur 390 px au clavier et 320 px avec texte standard ou forcé à 24 px. L’import dans un tableur ne démontre pas la compatibilité avec un logiciel médical.

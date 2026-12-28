@@ -84,6 +84,7 @@ type Choice = {
   readonly color: string;
 };
 type Series = Choice & {
+  readonly points: readonly (number | null | "invalid")[];
   readonly values: readonly string[];
   readonly spoken: readonly string[];
   readonly count: number;
@@ -100,11 +101,23 @@ const order: readonly Metric[] = [
 ];
 export const choices: readonly Choice[] = order.map((id) => ({ id, ...metrics[id] }));
 
+function wholeMinutes(value: number) {
+  return Number.isSafeInteger(value) && value >= 0;
+}
+
+function copyAverages(data: ConsultationSleep | ConsultationSleep["months"][number]) {
+  const { complete, total, sleep, awake, sleepMinutes, awakeMinutes } = data;
+  if (![sleepMinutes, awakeMinutes].every((value) => value === null || wholeMinutes(value))) {
+    throw new Error("Invalid consultation row");
+  }
+  return { complete, total, sleep, awake, sleepMinutes, awakeMinutes };
+}
+
 export function makeConsultation(
   data: ConsultationSleep,
   selected: ReadonlySet<Metric>,
 ): Consultation {
-  const { period, nights, months, complete, total, sleep, awake } = data;
+  const { period, nights, months } = data;
   const weekly = period === "7 jours";
   if (nights.length !== (weekly ? days.length : 0))
     throw new Error("Unexpected consultation dates");
@@ -115,11 +128,14 @@ export function makeConsultation(
         if (row?.date !== date) {
           throw new Error("Unexpected consultation dates");
         }
-        const { sleep, awake, onset, wake } = row;
-        if (![sleep, awake, onset, wake].every((value) => typeof value === "string")) {
+        const { sleep, awake, sleepMinutes, awakeMinutes, onset, wake } = row;
+        if (
+          ![sleep, awake, onset, wake].every((value) => typeof value === "string") ||
+          ![sleepMinutes, awakeMinutes].every((value) => value === "<1" || wholeMinutes(value))
+        ) {
           throw new Error("Invalid consultation row");
         }
-        return { date, sleep, awake, onset, wake };
+        return { date, sleep, awake, sleepMinutes, awakeMinutes, onset, wake };
       })
     : [];
   const series = choices
@@ -128,6 +144,7 @@ export function makeConsultation(
       const points = days.map((day) => present(weeklyReadings[choice.id][day], choice.id));
       return {
         ...choice,
+        points: points.map((point) => (point.invalid ? ("invalid" as const) : point.value)),
         values: points.map((point) => point.text),
         spoken: points.map((point) => point.spoken),
         count: points.filter((point) => point.value !== null).length,
@@ -135,17 +152,14 @@ export function makeConsultation(
     });
   return {
     period,
-    complete,
-    total,
-    sleep,
-    awake,
-    months: months.map(({ label, complete, total, sleep, awake }) => ({
-      label,
-      complete,
-      total,
-      sleep,
-      awake,
-    })),
+    ...copyAverages(data),
+    months: months.map((month) => {
+      const { label, start, end } = month;
+      if (typeof start !== "string" || typeof end !== "string") {
+        throw new Error("Invalid consultation row");
+      }
+      return { label, start, end, ...copyAverages(month) };
+    }),
     nights: rows,
     series,
   };

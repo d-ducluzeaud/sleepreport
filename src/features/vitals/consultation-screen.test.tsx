@@ -23,6 +23,8 @@ const nights = [7, 8, 9, 10, 11, 12, 13].map((day) => ({
   wake: `${day} déc. 07:04`,
   sleep: "7 h 28",
   awake: "24 min",
+  sleepMinutes: 448,
+  awakeMinutes: 24,
 }));
 const week = {
   period: "7 jours",
@@ -30,6 +32,8 @@ const week = {
   total: 7,
   sleep: "7 h 28",
   awake: "24 min",
+  sleepMinutes: 448,
+  awakeMinutes: 24,
   nights: nights,
   months: [],
 } as const;
