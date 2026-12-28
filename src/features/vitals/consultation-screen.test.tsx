@@ -1,9 +1,16 @@
 import { beforeEach, expect, jest, test } from "@jest/globals";
 import { act, fireEvent, render, screen } from "@testing-library/react-native";
-import { AccessibilityInfo, Platform, useWindowDimensions } from "react-native";
+import { AccessibilityInfo, Platform, Share, useWindowDimensions } from "react-native";
 import { SafeAreaInsetsContext } from "react-native-safe-area-context";
 import { ConsultationScreen } from "./consultation-screen";
 import type { ConsultationSleep } from "@/domain/consultation";
+
+const mockSharePdf = jest.fn<(payload: string) => Promise<void>>();
+
+jest.mock("expo", () => ({
+  requireOptionalNativeModule: (name: string) =>
+    name === "ConsultationPdf" ? { share: (payload: string) => mockSharePdf(payload) } : null,
+}));
 
 jest.mock("react-native", () => {
   const mock = { useWindowDimensions: jest.fn<typeof useWindowDimensions>() };
@@ -12,6 +19,7 @@ jest.mock("react-native", () => {
 });
 
 beforeEach(() => {
+  mockSharePdf.mockReset().mockResolvedValue(undefined);
   jest
     .mocked(useWindowDimensions)
     .mockReturnValue({ width: 375, height: 667, fontScale: 1, scale: 2 });
@@ -274,4 +282,75 @@ test("switching periods cannot display or share a stale weekly response", async 
   await press("7 jours");
   await preview();
   expect(await screen.findByText("13 déc. 07:04")).toBeVisible();
+});
+
+const pdfButton = "Partager le PDF";
+const textButton = "Partager le texte";
+
+test("the iPhone PDF requires an explicit press after preview and omits withdrawn readings", async () => {
+  await show();
+  expect(screen.queryByRole("button", { name: pdfButton })).toBeNull();
+  await toggle(heart);
+  await preview();
+  expect(await screen.findByRole("button", { name: pdfButton })).toBeVisible();
+  expect(screen.getByText(/Une copie peut être conservée hors de l’application/)).toBeVisible();
+  await press("Modifier la sélection");
+  await toggle(heart);
+  await toggle("Température au poignet (écart)");
+  await preview();
+  expect(await screen.findByText("−0,2 °C")).toBeVisible();
+  expect(mockSharePdf).not.toHaveBeenCalled();
+  await press(pdfButton);
+  expect(mockSharePdf).toHaveBeenCalledTimes(1);
+  const payload = mockSharePdf.mock.calls[0]?.[0];
+  expect(payload).toContain('"values":["−0,2","0","+0,1","—","+0,3","−0,1","+0,2"]');
+  expect(payload).toContain('"onset":"12 déc. 23:12"');
+  expect(payload).toContain('"wake":"13 déc. 07:04"');
+  expect(payload).not.toMatch(/bpm|cardiaque|journal|points|spoken|color|sleepMinutes/);
+});
+
+test("a pending PDF blocks duplicate presses and text sharing until the sheet is dismissed", async () => {
+  const dismissal = Promise.withResolvers<void>();
+  mockSharePdf.mockReturnValueOnce(dismissal.promise);
+  const text = jest
+    .spyOn(Share, "share")
+    .mockResolvedValue({ action: Share.dismissedAction, activityType: undefined });
+  try {
+    await show();
+    await preview();
+    await screen.findByRole("button", { name: pdfButton });
+    await act(async () => {
+      await press(pdfButton);
+      await press(pdfButton);
+      await press(textButton);
+    });
+    expect(mockSharePdf).toHaveBeenCalledTimes(1);
+    expect(text).not.toHaveBeenCalled();
+    for (const name of [pdfButton, textButton]) {
+      expect(screen.getByRole("button", { name })).toBeDisabled();
+    }
+    await act(async () => {
+      dismissal.resolve();
+      await dismissal.promise;
+    });
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.getByRole("button", { name: pdfButton })).toBeEnabled();
+    await press(textButton);
+    expect(text).toHaveBeenCalledTimes(1);
+  } finally {
+    text.mockRestore();
+  }
+});
+
+test("PDF errors show only a fixed message and allow retry", async () => {
+  mockSharePdf.mockRejectedValueOnce(new Error("synthetic-marker"));
+  await show();
+  await preview();
+  await screen.findByRole("button", { name: pdfButton });
+  await press(pdfButton);
+  expect(await screen.findByRole("alert")).toHaveTextContent("Partage indisponible. Réessayez.");
+  expect(screen.queryByText(/synthetic-marker/)).toBeNull();
+  await press(pdfButton);
+  expect(mockSharePdf).toHaveBeenCalledTimes(2);
+  expect(screen.queryByRole("alert")).toBeNull();
 });

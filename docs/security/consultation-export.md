@@ -2,7 +2,7 @@
 
 ## Minuit in the app
 
-The web route `/consultation` offers print, TXT and CSV only from the reviewed synthetic snapshot. The native app shares text on explicit request. Both exclude the journal. All five optional readings start off. Editing removes the preview, and returning from the browser cache resets the selection. These actions cannot retract a file already downloaded or shared. The browser or recipient may keep copies.
+The web route `/consultation` offers print, TXT and CSV only from the reviewed synthetic snapshot. The native app shares text on explicit request. An iPhone build containing the local module also offers PDF sharing after preview. All outputs exclude the journal. All five optional readings start off. Editing removes the preview, and returning from the browser cache resets the selection. These actions cannot retract a file already downloaded or shared. The browser or recipient may keep copies.
 
 CSV uses only the selected typed fields. It neither reads the year again nor parses display labels to recover numbers. A click creates a UTF-8 file with a BOM, semicolon delimiters and CRLF rows. The writer quotes every field, doubles embedded quotes, collapses control characters and whitespace, and prefixes formula-like text with an apostrophe. Only typed numbers use decimal commas and numeric signs. The temporary object URL is scheduled for revocation even if the click fails. No application storage, clipboard, upload or permission change is involved.
 
@@ -34,9 +34,28 @@ node --test prototypes/export/export.test.mjs
 
 These tests exercise the embedded scripts with browser operations simulated. In a browser, check all four selections against the preview, printable page, TXT and CSV. Confirm that print has no report before preview or after cancellation, no output begins on selection or cancellation, and the network panel shows no external requests. Check keyboard navigation, narrow screens and enlarged text.
 
-## Native proposal requiring owner approval
+## iPhone PDF demonstration
 
-Keep native **file** export disabled pending [human review](approval-policy.md). Agree on recipients, eligible fields, retention, file protection and cancellation behavior before enabling an adapter. Keep HealthKit and permission changes separate.
+[ADR 0008](../adr/0008-iphone-consultation-pdf.md) limits the handoff to synthetic display strings and table structure. No raw samples, journal, hidden series, contact, destination or filesystem path crosses the bridge. The native decoder is internal to the app. It checks size, shape, date columns and layout fit. It relies on the typed projection for the meaning of the values and the user's selection. Never expose it as an external document reader.
+
+The user must first review the report, then press **Partager le PDF**. Both share actions lock during handoff. A failed operation displays a fixed retry message. The app neither writes a file nor logs the payload or the system error. It offers one PDF to the system with a neutral suggested name. The OS can request the data for preview and may stage copies. A user-selected service may upload, retain or forward the file. Dismissal cannot recall it. No delivery receipt is inferred.
+
+Use only the dedicated synthetic simulator. With a booted simulator selected by UDID in `SIMULATOR_ID`, run the isolated PDFKit checks from the repository root on Apple silicon.
+
+```sh
+out=$(mktemp -d)
+module=modules/consultation-pdf
+xcrun --sdk iphonesimulator swiftc -sdk "$(xcrun --sdk iphonesimulator --show-sdk-path)" \
+  -target arm64-apple-ios16.4-simulator "$module/ios/ConsultationDocument.swift" \
+  "$module/tests/main.swift" -o "$out/check"
+xcrun simctl spawn "$SIMULATOR_ID" "$out/check"
+```
+
+The simulator checks are local. Linux CI covers the projection and mocked handoff. The current Swift CodeQL pilot compiles only the Vision helper.
+
+## Before any real-data export
+
+Keep real-data export disabled pending [human review](approval-policy.md). Agree on recipients, eligible fields, retention, file protection and cancellation behavior before enabling an adapter. Keep HealthKit and permission changes separate.
 
 1. Have the feature construct a typed, allowlisted snapshot with explicit units, time zone and provenance. Start with optional fields off each time. Invalidate the preview if data or selection changes. Send only the reviewed snapshot to the chosen formatter.
 2. Use a narrow platform port for a user-initiated system destination picker. Keep values out of logs, URLs, filenames, metadata, clipboard and diagnostics. Explain that copies can outlive the app and go to third-party services.

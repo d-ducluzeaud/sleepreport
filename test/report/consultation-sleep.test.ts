@@ -1,3 +1,4 @@
+import { reportPdf } from "../../src/features/vitals/report-pdf.ts";
 import { reportCsv } from "../../src/features/vitals/report-csv.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -469,4 +470,56 @@ test("the CSV mean weights all complete nights equally across unequal months", a
       ['"3"', '"13"', '"500"', '"12"'],
     ],
   );
+});
+
+test("the PDF handoff allowlists only preview fields for all 128 period and reading selections", async () => {
+  const values = {
+    heartBpm: ["58", "55", "—", "61", "63", "56", "59"],
+    breathsPerMinute: ["16", "15", "14,5", "17", "—", "13", "15"],
+    spo2Percent: ["98", "—", "97", "98", "96", "97", "98"],
+    wristDeltaC: ["−0,2", "0", "+0,1", "—", "+0,3", "−0,1", "+0,2"],
+    sdnnMs: ["48", "52", "46", "44", "51", "—", "49"],
+  };
+  for (const { label, dates } of periods) {
+    const data = await readConsultationSleep(week, label);
+    assert.ok(data);
+    for (let mask = 0; mask < 2 ** choices.length; mask++) {
+      const selected = choices.filter((_, index) => (mask & (1 << index)) !== 0);
+      const report = makeConsultation(data, new Set(selected.map(({ id }) => id)));
+      const snapshot = {
+        ...report,
+        journal: "synthetic-marker",
+        nights: report.nights.map((row) => ({ ...row, journal: "synthetic-marker" })),
+        months: report.months.map((row) => ({ ...row, journal: "synthetic-marker" })),
+        series: report.series.map((row) => ({ ...row, journal: "synthetic-marker" })),
+      };
+      assert.deepEqual(reportPdf(snapshot), {
+        dates,
+        summary: doctorSummary(report),
+        disclaimer: "Données simulées. Ce relevé ne permet pas de poser un diagnostic.",
+        nights: data.nights.map(({ onset, wake, sleep, awake }) => ({ onset, wake, sleep, awake })),
+        months: data.months.map((month) => ({
+          label: month.label,
+          coverage: month.complete + "/" + month.total,
+          sleep: month.sleep,
+          awake: month.awake,
+        })),
+        readings:
+          selected.length === 0
+            ? null
+            : {
+                period: "Constantes du 7 au 13 décembre 2026 uniquement",
+                note: "Une valeur fictive par nuit renseignée, sans horaire de mesure ni méthode d’agrégation définis.",
+                days: [7, 8, 9, 10, 11, 12, 13],
+                series: selected.map(({ id, title, unit, short }) => ({
+                  title: id === "wristDeltaC" ? "Température au poignet (écart)" : title,
+                  unit,
+                  short,
+                  count: 6,
+                  values: values[id],
+                })),
+              },
+      });
+    }
+  }
 });
